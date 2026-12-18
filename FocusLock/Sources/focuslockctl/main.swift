@@ -116,6 +116,13 @@ usage: focuslockctl <command>
                                    rule back on (instant), `delete` deletes a paused rule
   limits [add <app> <minutes>|remove <app>]
                                    daily time limits for apps (shortcuts for `limit` rules); no arguments shows today's use
+  session [list|start <name>|end <name>]
+                                   focus sessions (`session deep 50m ...` rule lines): start is instant, end early
+                                   waits the Rules delay, a strict one can't be ended early
+  streak                           days in a row without loosening
+  sync [status|now|off]            gist sync with your other devices (set it up in the app: Settings > Sync);
+                                   off waits the longest delay
+  lock-everywhere <minutes> [why]  lock this Mac and every synced device (can't be ended early)
   end-downtime                     ask to end the downtime (schedule lock) that is running: waits the Schedules delay
   heartbeat [on|off]               Firefox must keep receiving a protected extension's heartbeat or it is closed: on is instant, off waits the Extensions delay
   protection [on|off]              show / set the always-on lock-down of FocusLock's own files: on is instant, off waits
@@ -400,6 +407,53 @@ case "limits":
         printStatus(call { client.updateRules(RulesUpdate(remove: lines), $0) })
     default: fail(usage)
     }
+
+case "session":
+    let action = arguments.count >= 2 ? arguments[1] : "list"
+    switch action {
+    case "start", "end":
+        guard arguments.count >= 3 else { fail(usage) }
+        let status: EngineStatus = call { client.request(action == "start" ? "startSession" : "endSession", body: ["name": arguments[2]], as: EngineStatus.self, $0) }
+        printStatus(status)
+    case "list":
+        let status: EngineStatus = call { client.status($0) }
+        let sessions = status.focusSessions ?? []
+        if sessions.isEmpty { print("No focus sessions. Add one with: focuslockctl rules add \"session deep 50m block app:Steam\"") }
+        for s in sessions {
+            let state = s.endsAt.map { "running, \(hms($0.timeIntervalSince(status.now ?? Date()))) left" + (s.endingEarly ? " (ending early after the delay)" : "") } ?? "not running"
+            print("\(s.name)  \(RuleParser.formatDuration(s.minutes))\(s.strict ? " strict" : "")  \(s.blocks.isEmpty ? "" : "blocks " + s.blocks + "  ")\(state)")
+        }
+    default: fail(usage)
+    }
+
+case "streak":
+    let status: EngineStatus = call { client.status($0) }
+    guard let streak = status.streak else { fail("error: the daemon is older than this command") }
+    print("Streak: \(streak.current) day\(streak.current == 1 ? "" : "s") without loosening (best \(streak.best)).")
+    print("\(streak.sessionsThisWeek) focus session(s) this week, \(streak.sessionMinutesThisWeek) minutes.")
+
+case "sync":
+    let action = arguments.count >= 2 ? arguments[1] : "status"
+    switch action {
+    case "off":
+        let _: Void = call { client.command("disableSync", $0) }
+        print("Sync turns off after its delay (see: focuslockctl status).")
+    case "now", "status":
+        let info: SyncInfo = call { client.request(action == "now" ? "syncNow" : "syncInfo", as: SyncInfo.self, $0) }
+        print("Sync: \(info.enabled ? "on" : "off")\(info.disablePending ? " (turning off)" : "")  gist: \(info.gistID ?? "-")  this Mac: \(info.deviceID ?? "-")")
+        if let last = info.lastSync { print("Last synced: \(last)") }
+        if let error = info.lastError { print("Problem: \(error)") }
+        for d in info.devices {
+            print("  \(d.name) [\(d.kind)]  \(d.locked ? "locked" + (d.lockUntil.map { " until " + $0 } ?? "") : (d.downtime ? "downtime" : "fine"))  seen \(d.at)")
+        }
+    default: fail(usage)
+    }
+
+case "lock-everywhere":
+    guard arguments.count >= 2, let minutes = Int(arguments[1]) else { fail(usage) }
+    let reason = arguments.dropFirst(2).joined(separator: " ")
+    let _: Void = call { client.command("lockEverywhere", body: ["minutes": String(minutes), "reason": reason], $0) }
+    print("Locked everywhere for \(minutes) minutes.")
 
 case "end-downtime":
     printStatus(call { client.requestEndDowntime($0) })
