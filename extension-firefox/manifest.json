@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Focus Filter Suite",
-  "version": "2.79.1",
+  "version": "2.80.0",
   "description": "Block distractions with written rules: sites, time limits, scrolling and more. Loosening waits out a delay; tightening is instant.",
   "permissions": [
     "storage",
