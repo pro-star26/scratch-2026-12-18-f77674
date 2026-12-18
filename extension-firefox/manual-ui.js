@@ -9,14 +9,14 @@
     ["Basics", ["Blocking and allowing", "How addresses match", "Comments and pausing", "When a rule applies", "Everything except", "Same site"]],
     ["Time", ["Time limits", "Downtime", "Scroll limit", "Goals"]],
     ["Sites and AI", ["AI category", "Search terms", "Reddit communities", "YouTube creators", "Hiding parts", "AI budget", "Archive"]],
-    ["Commitment", ["Delays and locks", "Commitment until", "Friction when", "Friction on", "Precedence", "Trying something", "Dry run", "Escalation", "Slippery", "Groups", "Ask why", "Partner lock", "Accountability"]],
+    ["Commitment", ["Delays and locks", "No loosening until", "Friction when", "Friction on", "Precedence", "Trying something", "Dry run", "Escalation", "Slippery", "Groups", "Ask why", "Partner lock", "Accountability"]],
     ["Using the app", ["Finding your way", "While writing", "Search, block", "Tools in", "FocusLock link", "Pixel app"]],
     ["Recipes", ["Recipes"]]
   ];
   const WORDS = { "#": "Comments and pausing", block: "Blocking and allowing", allow: "Blocking and allowing", unblock: "Blocking and allowing", unallow: "Blocking and allowing",
     when: "When a rule applies", define: "When a rule applies", except: "Everything except", limit: "Time limits", usage: "Time limits", downtime: "Downtime", scroll: "Scroll limit", goal: "Goals",
     check: "AI category", uncheck: "AI category", search: "Search terms", subreddit: "Reddit communities", creator: "YouTube creators", hide: "Hiding parts", unhide: "Hiding parts",
-    fallback: "AI budget", prefilter: "AI budget", words: "AI budget", instant: "AI budget", "ai budget": "AI budget", delay: "Delays and locks", lock: "Delays and locks", "lock until": "Commitment until",
+    fallback: "AI budget", prefilter: "AI budget", words: "AI budget", instant: "AI budget", "ai budget": "AI budget", delay: "Delays and locks", lock: "Delays and locks", "lock until": "No loosening until",
     friction: "Friction when", "friction all": "Friction on", priority: "Precedence", trial: "Trying something", dry: "Dry run", "dry run": "Dry run", strikes: "Escalation",
     group: "Groups", use: "Groups", intent: "Ask why", ask: "Ask why", "partner lock": "Partner lock" };
   const topics = [];

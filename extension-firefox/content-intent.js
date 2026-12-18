@@ -48,7 +48,7 @@
     const back = document.createElement("button");
     back.type = "button";
     back.textContent = "Go back";
-    back.style.cssText = "margin-top:22px;padding:10px 18px;border-radius:8px;border:1px solid #4b4580;background:#241f4a;color:#fff;font-size:14px;cursor:pointer;";
+    back.style.cssText = "margin-top:22px;padding:10px 18px;border-radius:8px;border:1px solid #35353a;background:#1f1f22;color:#fff;font-size:14px;cursor:pointer;";
     back.addEventListener("click", () => { try { history.back(); } catch (e) { /* ignore */ } });
     inner.appendChild(back);
     ov.appendChild(inner);

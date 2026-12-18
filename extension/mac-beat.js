@@ -32,13 +32,28 @@
         cache: "no-store",
         signal: ctl ? ctl.signal : undefined,
       });
-      return !!(r && (r.ok || r.status === 204));
+      var ok = !!(r && (r.ok || r.status === 204));
+      note(ok);
+      return ok;
     } catch (e) {
+      note(false);
       return false;                       // FocusLock not running: nothing to do
     } finally {
       if (timer) clearTimeout(timer);
       busy = false;
     }
+  }
+
+  // Protection > This device shows whether the Mac app is hearing from this browser.
+  // { ok, at }: at is the last time it answered (or, before it ever did, the first try).
+  function note(ok) {
+    try {
+      chrome.storage.local.get("ffs_mac_beat_v1", function (o) {
+        var cur = (o && o.ffs_mac_beat_v1) || null;
+        if (ok) chrome.storage.local.set({ ffs_mac_beat_v1: { ok: true, at: Date.now() } });
+        else if (!cur || cur.ok) chrome.storage.local.set({ ffs_mac_beat_v1: { ok: false, at: cur ? cur.at : Date.now() } });
+      });
+    } catch (e) { /* ignore */ }
   }
 
   function ensureAlarm() {

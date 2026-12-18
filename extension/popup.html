@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Focus Filter Suite</title>
 <style>
-  :root { color-scheme: light dark; --accent:#0062cc; --orange:#9a5200; --red:#c4231a; --bg:#f2f2f7; --card:#fff; --line:#e3e3e8; --soft:#e9e9ee; --text:#111113; --muted:#5f5f64; }
-  @media (prefers-color-scheme: dark) { :root { --accent:#4a9cff; --orange:#ffa53d; --red:#ff6961; --bg:#111113; --card:#1f1f22; --line:#35353a; --soft:#2b2b2f; --text:#f4f4f6; --muted:#a4a4ab; } }
+  :root { color-scheme: light dark; --accent:#0062cc; --orange:#9a5200; --red:#c4231a; --green:#1e7a34; --bg:#f2f2f7; --card:#ffffff; --line:#e3e3e8; --soft:#e3e3e8; --text:#111113; --muted:#5f5f64; }
+  @media (prefers-color-scheme: dark) { :root { --accent:#4a9cff; --orange:#ffa53d; --red:#ff6961; --green:#4cd471; --bg:#111113; --card:#1f1f22; --line:#35353a; --soft:#35353a; --text:#f4f4f6; --muted:#a4a4ab; } }
   body { font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; width: 330px; max-width: 100%; padding: 14px 12px; box-sizing: border-box; background: var(--bg); color: var(--text); }
   h1 { font-size: 22px; font-weight: 700; margin: 0 4px 10px; display: flex; justify-content: space-between; align-items: baseline; }
   h1 small { font-weight: 400; font-size: 12px; color: var(--muted); }
@@ -33,7 +33,7 @@
 </style>
 </head>
 <body>
-  <h1>Focus Filter <small id="today"></small></h1>
+  <h1>Focus Filter Suite <small id="today"></small></h1>
   <div id="warn" class="warn" hidden></div>
   <div class="stats">
     <div class="stat"><b id="s-time">–</b><span>on watched sites</span></div>

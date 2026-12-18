@@ -130,7 +130,7 @@
       if (localUp === false) issues.push({ text: key ? "The local model isn't running, so AI checks are going to Claude, which costs money" : "The local model isn't running and there's no API key, so AI checks are off", tone: "orange", fix: () => goto("settings/ai") });
     }
     if (st.ffs_pixel_token && (st.ffs_pixel_state || {}).link && st.ffs_pixel_state.link !== "ok" && /android/i.test(navigator.userAgent)) {
-      issues.push({ text: "This browser can't reach the Pixel app, so the app can't see that the extension is running", tone: "orange", fix: () => goto("accountability/pixel") });
+      issues.push({ text: "This browser can't reach the Pixel app, so the app can't see that the extension is running", tone: "orange", fix: () => goto("accountability/device") });
     }
     try {
       const budget = T().aiBudget(rules);

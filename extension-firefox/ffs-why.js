@@ -91,11 +91,11 @@ async function ffsBlockDetails(inner, ruleNote, beforeEl) {
     if (!lines.length) return;
     const box = document.createElement("div");
     box.className = "ffs-next-box";
-    box.style.cssText = "margin:0 auto 14px;max-width:420px;text-align:left;font-size:13px;line-height:1.45;color:rgba(255,255,255,.75);border-left:3px solid #0a84ff;padding:2px 0 2px 10px;";
+    box.style.cssText = "margin:0 auto 14px;max-width:420px;text-align:left;font-size:13px;line-height:1.45;color:rgba(255,255,255,.75);border-left:3px solid #4a9cff;padding:2px 0 2px 10px;";
     lines.forEach((t) => { const d = document.createElement("div"); d.textContent = t; box.appendChild(d); });
     const a = document.createElement("button");
     a.type = "button"; a.textContent = "Open settings";
-    a.style.cssText = "margin-top:6px;background:none;border:none;color:#64adff;text-decoration:underline;font-size:13px;cursor:pointer;padding:0;";
+    a.style.cssText = "margin-top:6px;background:none;border:none;color:#4a9cff;text-decoration:underline;font-size:13px;cursor:pointer;padding:0;";
     a.addEventListener("click", () => { try { chrome.runtime.sendMessage({ type: "ffs-open-settings" }, () => { void chrome.runtime.lastError; }); } catch (e) { /* ignore */ } });
     box.appendChild(a);
     if (beforeEl && beforeEl.parentNode === inner) inner.insertBefore(box, beforeEl); else inner.appendChild(box);
