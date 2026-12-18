@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -21,7 +23,7 @@ android {
     //   FOCUSFILTER_DEBUG_STORE_PASSWORD, FOCUSFILTER_DEBUG_KEY_PASSWORD   for focusfilter.keystore (alias focusfilter)
     //   FOCUSFILTER_UPLOAD_STORE_PASSWORD, FOCUSFILTER_UPLOAD_KEY_PASSWORD for upload.keystore (alias upload)
     // Without them, debug builds use Android's own debug key and release builds are left unsigned.
-    val keyProps = java.util.Properties().apply {
+    val keyProps = Properties().apply {
         val f = rootProject.file("keystore.properties")
         if (f.exists()) f.inputStream().use { load(it) }
     }
