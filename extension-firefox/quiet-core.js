@@ -5,6 +5,7 @@
 // change's delay does not run down while the clock is inside the window: the
 // delay is not cancelled, it just waits and carries on afterwards.
 (function (root) {
+  if (root.FFSQuiet) return; // listed by several content-script entries: once per page is enough
   "use strict";
 
   function minutesOf(hhmm) {

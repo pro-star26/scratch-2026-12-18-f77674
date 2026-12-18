@@ -97,7 +97,7 @@
     countdownEl = el("div", "font-size:clamp(56px,14vw,96px);font-weight:200;font-variant-numeric:tabular-nums;line-height:1.1;margin-bottom:10px;");
     const back = el(
       "button",
-      "margin-top:22px;padding:10px 18px;border-radius:8px;border:1px solid #4b4580;background:#241f4a;color:#fff;font-size:14px;cursor:pointer;",
+      "margin-top:22px;padding:10px 18px;border-radius:8px;border:1px solid #35353a;background:#1f1f22;color:#fff;font-size:14px;cursor:pointer;",
       "Go back"
     );
     back.type = "button";
@@ -228,7 +228,7 @@
       const d = document.createElement("div");
       d.id = "ffs-goal-toast";
       d.textContent = text;
-      d.setAttribute("style", "all:initial;position:fixed;z-index:2147483646;right:16px;bottom:16px;max-width:320px;padding:12px 14px;border-radius:10px;background:#1f2937;color:#fff;font:14px/1.4 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35);cursor:pointer");
+      d.setAttribute("style", "all:initial;position:fixed;z-index:2147483646;right:16px;bottom:16px;max-width:320px;padding:12px 14px;border-radius:10px;background:#1f1f22;color:#fff;font:14px/1.4 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35);cursor:pointer");
       d.addEventListener("click", () => d.remove());
       (document.documentElement || document.body).appendChild(d);
       setTimeout(() => { try { d.remove(); } catch (e) { /* ignore */ } }, 9000);

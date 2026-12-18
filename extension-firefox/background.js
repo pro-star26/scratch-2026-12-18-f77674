@@ -14,7 +14,7 @@
 //      anything whose time has come, so it happens even if the options
 //      page isn't open.
 
-const MODEL = "claude-haiku-4-5-20251001"; // fast tier: instant title/channel/description checks, Reddit, web (proven)
+const MODEL = "claude-haiku-5-5"; // fast tier: instant title/channel/description checks, Reddit, web (proven)
 const MODEL_STRONG = "claude-sonnet-5-5";  // strong tier: YouTube transcript pass (the ambiguous cases)
 function allowedLine(allowed) {
   const a = (allowed || []).filter(Boolean);
@@ -22,7 +22,7 @@ function allowedLine(allowed) {
 }
 
 const BROAD = "Treat each blocked category as a topic area that includes closely related things: its competitions, teams, players, jargon and abbreviations (for example UCL means the Champions League for football), plus highlights, clips, news, analysis and discussion about it. ";
-const MODEL_FALLBACK = "claude-haiku-4-5-20251001"; // used if an API key/account can't use the above
+const MODEL_FALLBACK = "claude-haiku-5-5"; // used if an API key/account can't use the above
 // Bump the suffix to discard every saved verdict at once (2.25.7: verdicts saved
 // while a misbehaving model was in use were being reused forever).
 const CLASSIFY_CACHE_KEY = "ffs_classify_cache_v3";
@@ -267,7 +267,7 @@ async function updateBadge() {
       const allowed = await new Promise((res) => {
         try { const p = chrome.extension.isAllowedIncognitoAccess(res); if (p && p.then) p.then(res, () => res(true)); } catch (e) { res(true); }
       });
-      if (allowed === false) problems.push("private windows are not covered (allow the extension there in Add-ons)");
+      if (allowed === false) problems.push("private windows are not covered (allow the extension there: " + ((self.FFS_BROWSER && self.FFS_BROWSER.words.privateHow) || "the browser's extension settings") + ")");
     } catch (e) { /* ignore */ }
     try {
       const ps = ((await chrome.storage.local.get("ffs_pixel_state")).ffs_pixel_state) || {};
@@ -277,11 +277,12 @@ async function updateBadge() {
     const partner = await FFSPartner.load();
     const now = Date.now();
     const held = FFSPartner.active(partner) ? pending.filter((p) => FFSPartner.holdingReason(p, now, partner)).length : 0;
-    let text = "", color = "#c77700", title = "Focus Filter Suite: all is well";
-    if (problems.length) { text = "!"; color = "#c0392b"; title = "Focus Filter Suite: " + problems.join("; ") + "."; }
+    let text = "", color = "#9a5200", title = "Focus Filter Suite: all is well";
+    if (problems.length) { text = "!"; color = "#c4231a"; title = "Focus Filter Suite: " + problems.join("; ") + "."; }
     else if (pending.length) {
       text = String(pending.length); title = "Focus Filter Suite: " + pending.length + " change(s) waiting" + (held ? " (" + held + " need your partner's code)" : "") + ".";
     }
+    try { await chrome.storage.local.set({ ffs_protection_v1: { state: problems.length ? "warn" : "ok", problems, at: Date.now() } }); } catch (e) { /* ignore */ }
     await chrome.action.setBadgeText({ text });
     if (chrome.action.setBadgeBackgroundColor) await chrome.action.setBadgeBackgroundColor({ color });
     if (chrome.action.setTitle) await chrome.action.setTitle({ title });
@@ -739,6 +740,33 @@ try {
   }
 } catch (e) { /* best effort */ }
 
+// ---------- Guard: loosening written straight into storage is undone ----------
+// See FFSSuite.guardRules. Covers edits through the settings page's developer tools, a stale page writing old
+// settings back, and anything else that skips the waiting-change queue.
+try {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "sync" || !changes.sites || !self.FFSSuite) return;
+    guardChain = guardChain.then(async () => {
+      try {
+        const now = Date.now();
+        const oldPending = changes.pending ? (changes.pending.oldValue || []) : ((await chrome.storage.sync.get("pending")).pending || []);
+        const partner = await FFSPartner.load();
+        const g = FFSSuite.guardRules(FFSRulesText, changes.sites.oldValue, changes.sites.newValue, oldPending, now,
+          (p) => FFSPartner.itemDue(Object.assign({}, p, { applyAt: (p.applyAt || 0) - 60000 }), now, partner, false)); // a minute's slack for another device's clock
+        if (!g) return;
+        const cur = (await chrome.storage.sync.get("sites")).sites;
+        if (!cur || !cur.rules || JSON.stringify(cur.rules.lines) !== JSON.stringify(changes.sites.newValue.rules.lines)) return; // changed again since: the next event handles it
+        cur.rules.lines = g.lines;
+        cur.rules.delaySeconds = g.delaySeconds;
+        await chrome.storage.sync.set({ sites: cur });
+        console.warn("FFS: undid a loosening that skipped its delay:", g.undone);
+        try { FFSNotify.notify("settings", "Loosening undone", "A change skipped its delay and was undone: " + g.undone.join("; ").slice(0, 300)); } catch (e) { /* courtesy */ }
+      } catch (e) { /* never break storage handling */ }
+    });
+  });
+} catch (e) { /* ignore */ }
+let guardChain = Promise.resolve();
+
 // ---------- Messaging ----------
 // Registered FIRST and unconditionally, before anything alarms-related.
 // If chrome.alarms throws or misbehaves on some platform/version (which
@@ -878,7 +906,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (intentCache.size > 400) intentCache.clear();
       intentCache.set(key, off);
       sendResponse({ off });
-    })().catch(() => sendResponse({ off: false }));
+    })().catch(() => sendResponse({ error: true })); // the page shows "Couldn't check" with Retry: never let through
     return true;
   }
 
@@ -888,7 +916,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === "ffs-sync-now") {
-    syncRules(true).then(sendResponse, (e) => sendResponse({ ok: false, msg: String(e && e.message || e) }));
+    syncRules(true).then((r) => { try { if (self.FFSSuiteSync) self.FFSSuiteSync.sync(true); } catch (e) { /* settings and devices sync on their own too */ } return r; }).then(sendResponse, (e) => sendResponse({ ok: false, msg: String(e && e.message || e) }));
     return true;
   }
 
@@ -1192,7 +1220,8 @@ function installSnapchatUserAgentFix() {
   }
 }
 
-installSnapchatUserAgentFix();
+// Firefox only (browser.js says which browser this is): Edge and Chrome are let in by Snapchat as they are.
+if (self.FFS_BROWSER && self.FFS_BROWSER.id === "firefox") installSnapchatUserAgentFix();
 
 // ---------- Website time limits: usage counter ----------
 // Time used today lives in storage.local (per device) as

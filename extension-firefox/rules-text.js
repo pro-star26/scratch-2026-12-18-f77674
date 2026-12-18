@@ -26,7 +26,8 @@
 // subdomain or path part adds specificity; a rule with no website, or
 // `otherwise`, is the least specific). `unblock` / `unallow` cancel a `block` /
 // `allow` of the same or broader scope. At equal specificity, block beats allow.
-var FFSRulesText = (function () {
+// Listed by several content-script entries: parsed once per page, then reused.
+var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (function () {
   "use strict";
 
   var L = (typeof FFSLimits !== "undefined" ? FFSLimits : null);
@@ -797,6 +798,8 @@ var FFSRulesText = (function () {
   }
 
   function lockActive(rules, ctx) {
+    // "Lock everywhere" (suite-core.js) counts as a lock too: while it runs, no loosening can be started.
+    try { if (typeof FFSSuite !== "undefined" && FFSSuite.lockedNow(ctx && typeof ctx.now === "number" ? ctx.now : Date.now())) return true; } catch (e) { /* no suite here */ }
     var down = !!ctx.sleepActive || downtimeActive(rules, ctx);
     var cx = Object.assign({}, ctx, { sleepActive: down });
     return rules.some(function (r) { return r.action === "lock" && FFSRules.matches(r.when, cx); });

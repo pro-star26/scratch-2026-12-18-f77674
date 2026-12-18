@@ -1,4 +1,4 @@
-// pixel-ui.js — Settings > Global > "Pixel app pairing" (only shown on Firefox for Android).
+// pixel-ui.js — Settings > Global > "Pixel app pairing" (only shown on Android: Edge or Firefox).
 (async function () {
   const box = document.getElementById("pixel-box");
   if (!box) return;

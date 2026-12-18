@@ -1,0 +1,26 @@
+{
+  "_comment": "Read by scripts/build-extensions.sh: how the Firefox manifest differs from extension/manifest.json. Everything else is copied.",
+  "add_permissions": ["webRequest", "webRequestBlocking"],
+  "background_from_service_worker": true,
+  "remove_keys": ["minimum_chrome_version", "default_locale"],
+  "resolve_locale": "en",
+  "insert_content_scripts_before": {
+    "script": "content-snapchat.js",
+    "entry": {
+      "matches": ["https://www.snapchat.com/*", "https://snapchat.com/*", "https://web.snapchat.com/*"],
+      "js": ["content-snapchat-spoof.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  },
+  "set": {
+    "browser_specific_settings": {
+      "gecko": {
+        "id": "focus-filter-suite@local.extension",
+        "strict_min_version": "140.0",
+        "data_collection_permissions": { "required": ["none"], "optional": ["websiteContent"] }
+      },
+      "gecko_android": { "strict_min_version": "142.0" }
+    }
+  }
+}

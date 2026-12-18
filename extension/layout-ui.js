@@ -22,7 +22,9 @@
     friend: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 8h5"/>', send: '<path d="M21 3L3 10l7 3 3 7zM10 13l5-5"/>',
     phone: '<rect x="7" y="2" width="10" height="20" rx="3"/><path d="M11 18h2"/>', wand: '<path d="M4 20L15 9M14 4v4M12 6h4M19 11v4M17 13h4"/>'
   };
-  const DEFAULTS = { toolbar: "popup", density: "comfortable", colour: true, lines: true, motion: "system", accent: "blue", custom: "#7a5cff", bg: "plain", corners: "round", size: "normal", font: "system", cards: "filled", nav: "side", today: [], todayOff: [], tabs: [], order: {} };
+  // Look keeps only theme (theme.js + "theme" here, so it can sync), accent colour and the toolbar button; reduced motion
+  // follows the system. Older keys in saved prefs are left alone and ignored.
+  const DEFAULTS = { toolbar: "popup", accent: "blue", custom: "#7a5cff" };
   let prefs = Object.assign({}, DEFAULTS), active = "rules", built = false, pushed = 0;
   const rows = [];
 
@@ -33,14 +35,29 @@
 
   async function load() {
     try { prefs = Object.assign({}, DEFAULTS, (await chrome.storage.local.get(KEY))[KEY] || {}); } catch (e) { /* defaults */ }
+    applyTheme();
   }
+  // The theme lives in localStorage too (theme.js reads it before the page paints); a theme synced from another
+  // device arrives in storage.local, so bring the two in line.
+  function applyTheme() {
+    try {
+      if (!prefs.theme || !window.ffsSetTheme) return;
+      const want = prefs.theme === "system" ? "auto" : prefs.theme;
+      if ((document.documentElement.getAttribute("data-theme-pref") || "auto") !== want) window.ffsSetTheme(want);
+      if (typeof syncThemeButtons === "function") syncThemeButtons();
+    } catch (e) { /* cosmetic */ }
+  }
+  window.ffsSetPref = function (k, v) { prefs[k] = v; save(); };
+  try {
+    chrome.storage.onChanged.addListener((ch, area) => {
+      if (area !== "local" || !ch[KEY] || !ch[KEY].newValue) return;
+      const n = ch[KEY].newValue;
+      if (JSON.stringify(n) === JSON.stringify(prefs)) return;
+      prefs = Object.assign({}, DEFAULTS, n); applyTheme(); if (built) look();
+    });
+  } catch (e) { /* ignore */ }
   async function save() { try { await chrome.storage.local.set({ [KEY]: prefs }); } catch (e) { /* ignore */ } }
   function look() {
-    const c = document.body.classList;
-    c.toggle("ffs-compact", prefs.density === "compact");
-    c.toggle("ffs-nocolour", prefs.colour === false);
-    c.toggle("ffs-nolines", prefs.lines === false);
-    c.toggle("ffs-reduce", prefs.motion === "reduce");
     if (window.ffsLook) window.ffsLook(prefs);
     if (window.ffsHighlight) window.ffsHighlight();
   }
@@ -81,18 +98,45 @@
     });
     return g;
   }
-  // a page holding existing elements; long explanations go quietly to the bottom
+  // a page holding existing elements
   function page(id, title, sub, nodes) {
     const v = makeView(id, title, sub);
     nodes.forEach((n) => move(n, v));
-    const long = [].slice.call(v.querySelectorAll(".hint:not([id]), p.intro")).filter((h) => (h.textContent || "").length > 110 && !h.closest("#rules-reference") && (h.closest("[hidden]") || v) === v);
-    if (long.length) {
-      const how = el("div", "ffs-how"); how.appendChild(el("h3", "ffs-group-h", "How it works"));
-      const body = el("div", "ffs-how-body"); how.appendChild(body);
-      long.forEach((h) => body.appendChild(h));
-      v.appendChild(how);
-    }
     return v;
+  }
+  // Help text: one plain sentence, then "More" for the rest (SUITE-SPEC.md §2). The text itself stays in the page,
+  // so search still finds it. Only a sentence end in the help's own text counts (not inside a link or <code>).
+  function shortenHelp(root) {
+    if (!root) return;
+    root.querySelectorAll(".hint:not([id]), p.intro").forEach((h) => {
+      if (h.dataset.short || h.closest("#rules-reference, .ffs-more")) return;
+      h.dataset.short = "1";
+      const kids = [].slice.call(h.childNodes);
+      let before = 0, cutAt = -1, cutOff = -1;
+      for (let i = 0; i < kids.length && cutAt < 0; i++) {
+        const k = kids[i];
+        if (k.nodeType === 3) {
+          const re = /[.!?](\s+)(?=\S)/g; let m;
+          while ((m = re.exec(k.data))) {
+            const head = k.data.slice(0, m.index);
+            if (/\b(e\.g|i\.e|etc|vs|approx|incl)$/i.test(head)) continue;
+            if (before + head.trim().length < 20) continue;
+            cutAt = i; cutOff = m.index + 1; break;
+          }
+          before += k.data.trim().length;
+        } else if (k.nodeName === "BR" && before >= 20) { cutAt = i; cutOff = -1; }
+        else before += (k.textContent || "").length;
+      }
+      if (cutAt < 0) return;
+      const rest = document.createDocumentFragment();
+      if (cutOff >= 0) { const t = kids[cutAt]; const tail = t.splitText(cutOff); rest.appendChild(tail); }
+      kids.slice(cutAt + 1).forEach((n) => rest.appendChild(n));
+      if (cutOff < 0) kids[cutAt].remove();
+      if ((rest.textContent || "").trim().length < 25) { h.appendChild(rest); return; }
+      const d = el("details", "ffs-more"); d.appendChild(el("summary", "", "More"));
+      const body = el("span", "ffs-more-body"); body.appendChild(rest); d.appendChild(body);
+      h.appendChild(document.createTextNode(" ")); h.appendChild(d);
+    });
   }
   // a box's own title repeats the page title, so drop it
   const dropLabel = (boxId) => { const b = $(boxId); if (!b) return b; const l = b.querySelector(":scope > label:not([for]), :scope > h3"); if (l) l.remove(); return b; };
@@ -105,7 +149,7 @@
     const main = el("main", "ffs-main"); main.id = "ffs-main";
     shell.appendChild(nav); shell.appendChild(main);
     tabs.parentNode.insertBefore(shell, tabs); tabs.remove();
-    nav.appendChild(el("div", "ffs-brand", "Focus Filter"));
+    nav.appendChild(el("div", "ffs-brand", "Focus Filter Suite"));
     TABS.forEach(([id, label]) => {
       const b = el("button", "ffs-nav-btn"); b.type = "button"; b.dataset.sec = id; b.dataset.tab = id;
       b.appendChild(icon(id)); b.appendChild(el("span", "ffs-nav-label", label));
@@ -116,13 +160,13 @@
     const rulesPanel = document.querySelector('.ffs-tab-panel[data-tab="rules"]');
     const globalPanel = document.querySelector('.ffs-tab-panel[data-tab="global"]');
 
-    // a section is one block you can move (Appearance > order of sections)
+    // a section of a page
     const block = (to, id) => { const d = el("div", "ffs-block"); d.dataset.block = id; to.appendChild(d); return d; };
 
     // ---- Today: the same sections, in the same order, as the Pixel app's Today (drawn by today-ui.js)
     const todayView = makeView("today", "Today", SUBTITLES.today);
     const todayBlocks = {};
-    ["status", "stats", "waiting", "time", "quick", "weekly"].forEach((id) => { todayBlocks[id] = block(todayView, id); });
+    ["devices", "status", "stats", "waiting", "time", "quick", "weekly"].forEach((id) => { todayBlocks[id] = block(todayView, id); });
 
     // ---- Rules
     const rules = makeView("rules", "Rules", SUBTITLES.rules);
@@ -150,23 +194,33 @@
     opener.addEventListener("click", () => { if (active !== "rules/guide") open("rules/guide"); });
     new MutationObserver(() => { if (guide.hidden && active === "rules/guide") open("rules"); }).observe(guide, { attributes: true, attributeFilter: ["hidden"] });
 
-    // ---- Protection
+    // ---- Protection: Checks · This device · Browsers · Partner · Making loosening harder (SUITE-SPEC.md §2)
     const acc = makeView("accountability", "Protection", SUBTITLES.accountability);
     if (window.ffsDelayCard) block(acc, "delay").appendChild(window.ffsDelayCard(() => open("rules/delay")));
-    group(block(acc, "loosen"), "Making loosening harder", [
-      { go: "accountability/partner", icon: "friend", title: "Partner lock", sub: "A friend holds a code", value: () => state.partner ? "On" : "Off" },
-      { go: "accountability/messages", icon: "send", title: "Messages", sub: "Tell someone when rules loosen", value: () => state.notify ? "On" : "Off" }
+    group(block(acc, "pages"), "", [
+      { go: "accountability/checks", icon: "check", title: "Checks", sub: "Is everything working?" },
+      { go: "accountability/device", icon: "phone", title: "This device", sub: "The Mac or Pixel app", value: () => state.device },
+      { go: "accountability/browsers", icon: "web", title: "Browsers", sub: "Private windows and other browsers", value: () => state.priv },
+      { go: "accountability/partner", icon: "friend", title: "Partner", sub: "A friend holds a code", value: () => state.partner ? "On" : "Off" },
+      { go: "accountability/loosen", icon: "clock", title: "Making loosening harder", sub: "Delay and messages", value: () => state.notify ? "Messages on" : "" }
     ]);
-    const phoneApp = block(acc, "phone"); phoneApp.id = "ffs-pixel-group";
-    group(phoneApp, "This phone", [{ go: "accountability/pixel", icon: "phone", title: "Pixel app", sub: "Pairing with this browser", value: () => state.pixel }]);
     const note = $("ffs-note"); if (note) acc.appendChild(note);
-    page("accountability/partner", "Partner lock", "", [dropLabel("partner-box")]);
-    page("accountability/messages", "Messages", "Accountability messages", [dropLabel("notify-box")]);
-    page("accountability/pixel", "Pixel app", "", [dropLabel("pixel-box")]);
-    const pixel = $("pixel-box");
-    const syncPixel = () => { phoneApp.hidden = !!(pixel && pixel.hidden); };
-    if (pixel) new MutationObserver(syncPixel).observe(pixel, { attributes: true, attributeFilter: ["hidden"] });
-    syncPixel();
+    page("accountability/checks", "Checks", "", [dropLabel("selftest-box")]);
+    const devPage = page("accountability/device", "This device", "", [dropLabel("pixel-box")]);
+    const macNote = el("div", "ffs-shared"); macNote.id = "ffs-mac-link";
+    macNote.appendChild(el("div", "hint", "On a Mac, the Focus Filter Suite app checks once a minute that this extension is running. If it is removed or switched off, the app closes the browser."));
+    const macState = el("div", "ffs-td-sub"); macState.id = "ffs-mac-state"; macNote.appendChild(macState);
+    devPage.insertBefore(macNote, devPage.querySelector(".ffs-how"));
+    const brPage = page("accountability/browsers", "Browsers", "", []);
+    const br = el("div", "ffs-shared");
+    const privLine = el("div"); privLine.id = "ffs-priv-state"; br.appendChild(privLine);
+    br.appendChild(el("div", "hint", "Private windows are a way round every rule unless the extension is allowed there."));
+    br.appendChild(el("div", "hint", "Other browsers aren't covered: install Focus Filter Suite in each one, and let the Mac or Pixel app block the ones without it."));
+    brPage.appendChild(br);
+    page("accountability/partner", "Partner", "", [dropLabel("partner-box")]);
+    const loosen = page("accountability/loosen", "Making loosening harder", "", []);
+    group(loosen, "", [{ go: "rules/delay", icon: "clock", title: "Default delay", sub: "How long a loosening waits", value: () => state.delay }]);
+    const nb = dropLabel("notify-box"); if (nb) { loosen.appendChild(el("h3", "ffs-group-h", "Messages")); loosen.appendChild(nb); }
 
     // ---- History
     const rep = makeView("report", "History", SUBTITLES.report);
@@ -175,41 +229,40 @@
     // what is happening now: limits, what is blocked, anything else running
     const now = $("rules-today-wrap"); if (now) rep.appendChild(now);
 
-    // ---- Settings
+    // ---- Settings: Look · Sync · AI · Data · Help (SUITE-SPEC.md §2)
     const set = makeView("settings", "Settings", SUBTITLES.settings);
     const slot = el("div"); slot.id = "ffs-search-slot"; set.appendChild(slot);
-    group(block(set, "ai"), "AI", [{ go: "settings/ai", icon: "spark", title: "AI model and key", value: () => { const p = $("ai-provider"); return p ? ({ anthropic: "Anthropic", localfirst: "Local first", local: "Local" })[p.value] || "" : ""; } }]);
-    group(block(set, "devices"), "Your devices", [
-      { go: "settings/sync", icon: "share", title: "Sync between devices", value: () => state.sync },
-      { go: "settings/follow", icon: "web", title: "Follow a web address", sub: "Receive rules, read-only", value: () => state.follow },
-      { go: "settings/file", icon: "file", title: "Rules file", sub: "Share with the Mac and Pixel apps" },
-      { go: "settings/backup", icon: "box", title: "Backup and restore" }
-    ]);
-    group(block(set, "browser"), "This browser", [{ go: "settings/look", icon: "eye", title: "Appearance", sub: "Colours, shapes, order of sections" }]);
-    group(block(set, "help"), "Help", [
-      { go: "settings/manual", icon: "help", title: "Manual", sub: "Every command, with examples" },
-      { go: "settings/selftest", icon: "check", title: "Self-test" }
+    group(block(set, "pages"), "", [
+      { go: "settings/look", icon: "eye", title: "Look", sub: "Theme and accent colour" },
+      { go: "settings/sync", icon: "share", title: "Sync", sub: "Rules, delays and your devices", value: () => state.sync },
+      { go: "settings/ai", icon: "spark", title: "AI", sub: "Model and key", value: () => { const p = $("ai-provider"); return p ? ({ anthropic: "Anthropic", localfirst: "Local first", local: "Local" })[p.value] || "" : ""; } },
+      { go: "settings/data", icon: "box", title: "Data", sub: "Rules file, backup and restore" },
+      { go: "settings/help", icon: "help", title: "Help", sub: "Manual and setup guide" }
     ]);
     const ver = $("ffs-version"); if (ver) set.appendChild(ver);
     const api = $("apiKey");
-    page("settings/ai", "AI model and key", "", [api && api.closest(".ffs-shared")]);
-    page("settings/sync", "Sync between devices", "Two-way, on this device", [dropLabel("gist-box")]);
-    page("settings/follow", "Follow a web address", "Read-only, on this device", [dropLabel("rules-url-box")]);
-    page("settings/file", "Rules file", "focus-rules.json, for all three apps", [dropLabel("share-box")]);
-    page("settings/backup", "Backup and restore", "Settings as a file", [dropLabel("backup-box")]);
-    page("settings/selftest", "Self-test", "", [dropLabel("selftest-box")]);
-    buildLook(makeView("settings/look", "Appearance", "Only this browser"));
+    page("settings/ai", "AI", "Model and key", [api && api.closest(".ffs-shared")]);
+    const syncPage = page("settings/sync", "Sync", "Through a private GitHub gist", [dropLabel("gist-box")]);
+    const follow = dropLabel("rules-url-box");
+    if (follow) { syncPage.insertBefore(el("h3", "ffs-group-h", "Follow a web address (read-only)"), syncPage.querySelector(".ffs-how")); syncPage.insertBefore(follow, syncPage.querySelector(".ffs-how")); }
+    const dataPage = page("settings/data", "Data", "", []);
+    [["Rules file (focus-rules.json)", "share-box"], ["Backup and restore", "backup-box"]].forEach(([t, id]) => {
+      const b = dropLabel(id); if (!b) return;
+      dataPage.insertBefore(el("h3", "ffs-group-h", t), dataPage.querySelector(".ffs-how")); dataPage.insertBefore(b, dataPage.querySelector(".ffs-how"));
+    });
+    const helpPage = page("settings/help", "Help", "", []);
+    group(helpPage, "", [
+      { go: "settings/manual", icon: "help", title: "Manual", sub: "Every rule, with examples" },
+      { go: "rules/guide", icon: "wand", title: "Setup guide", sub: "Writes starter rules for you", then: () => $("guide-open").click() }
+    ]);
+    buildLook(makeView("settings/look", "Look", "Only this browser, unless Sync is on"));
     const ref = $("rules-reference");
     const manual = makeView("settings/manual", "Manual", "");
     move(ref, manual);
     if (window.ffsBuildManual) window.ffsBuildManual(manual, ref);
+    // a long help text shows its first sentence, the rest behind "More" (SUITE-SPEC.md §2)
+    shortenHelp($("ffs-main"));
 
-    // every screen says where its sections can be moved
-    [["today", todayView], ["rules", rules], ["accountability", acc], ["report", rep], ["settings", set]].forEach(([id, v]) => {
-      const b = el("button", "secondary ffs-arrange", "Arrange this page"); b.type = "button";
-      b.addEventListener("click", () => { open("settings/look"); setTimeout(() => { const t = document.querySelector('[data-arrange="' + id + '"]'); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); });
-      v.appendChild(b);
-    });
     if (globalPanel) globalPanel.hidden = true;
     rulesPanel.hidden = true;
     const top = document.querySelector("body > h1"); if (top) top.hidden = true;
@@ -245,12 +298,9 @@
     
     const theme = document.querySelector(".ffs-theme");
     if (theme) { v.appendChild(el("h3", "ffs-group-h", "Theme")); v.appendChild(theme); }
-    v.appendChild(choice("Spacing", [["comfortable", "Comfortable"], ["compact", "Compact"]], () => prefs.density, (x) => set("density", x)));
-    v.appendChild(choice("Colour in the rules editor", [["on", "On"], ["off", "Off"]], () => prefs.colour === false ? "off" : "on", (x) => set("colour", x === "on")));
-    v.appendChild(choice("Line numbers", [["on", "On"], ["off", "Off"]], () => prefs.lines === false ? "off" : "on", (x) => set("lines", x === "on")));
-    v.appendChild(choice("Animations", [["system", "Follow device"], ["reduce", "Off"]], () => prefs.motion, (x) => set("motion", x)));
-    v.appendChild(choice("Toolbar button opens", [["popup", "Quick panel"], ["settings", "These settings"]], () => prefs.toolbar, (x) => set("toolbar", x)));
     if (window.ffsLookControls) window.ffsLookControls(v, prefs, set, choice);
+    v.appendChild(choice("Toolbar button opens", [["popup", "Quick panel"], ["settings", "These settings"]], () => prefs.toolbar, (x) => set("toolbar", x)));
+    v.appendChild(el("p", "hint", "Animations follow your device's reduced-motion setting."));
   }
 
   // ---------- every drop-down becomes buttons (short choices) or a short list; the <select> stays underneath
@@ -281,10 +331,10 @@
   }
 
   // ---------- what the rows say
-  const state = { partner: false, notify: false, sync: "", follow: "", pixel: "" };
+  const state = { partner: false, notify: false, sync: "", follow: "", pixel: "", device: "", priv: "", delay: "" };
   async function readState() {
     let L = {}, S = {};
-    try { L = await chrome.storage.local.get(["ffs_gist_cfg", "ffs_gist_status", "ffs_rules_url", "ffs_rules_url_status", "ffs_pixel_token", "ffs_pixel_state"]); } catch (e) { /* ignore */ }
+    try { L = await chrome.storage.local.get(["ffs_gist_cfg", "ffs_gist_status", "ffs_rules_url", "ffs_rules_url_status", "ffs_pixel_token", "ffs_pixel_state", "ffs_mac_beat_v1"]); } catch (e) { /* ignore */ }
     try { S = await chrome.storage.sync.get(["partner", "notify"]); } catch (e) { /* ignore */ }
     const g = L.ffs_gist_cfg || {}, gs = L.ffs_gist_status;
     state.sync = !g.token && !g.id ? "Off" : gs && gs.ok === false ? "Problem" : "On";
@@ -293,6 +343,25 @@
     state.notify = !!(S.notify && S.notify.on && S.notify.url);
     const p = L.ffs_pixel_state || {};
     state.pixel = !L.ffs_pixel_token ? "Not paired" : p.link === "ok" ? "Connected" : "Not connected";
+    // This device: the Pixel app on Android, the Mac app on a computer (mac-beat.js saves how its last check-in went)
+    const mb = L.ffs_mac_beat_v1;
+    const macOk = !!(mb && mb.ok && Date.now() - mb.at < 3 * 60000);
+    const pixelShown = !!($("pixel-box") && !$("pixel-box").hidden);
+    state.device = pixelShown ? state.pixel : !mb ? "Not linked" : macOk ? "Mac app linked" : "Mac app not answering";
+    const ms = $("ffs-mac-state");
+    if (ms) { ms.textContent = !mb ? "Not linked to the Mac app on this browser." : macOk ? "Linked: the Mac app heard from this browser at " + new Date(mb.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + "." : "The Mac app hasn't answered since " + new Date(mb.at).toLocaleString() + "."; ms.parentNode.hidden = pixelShown && !mb; }
+    try {
+      const d = typeof currentSettings !== "undefined" && currentSettings && currentSettings.sites && currentSettings.sites.rules ? currentSettings.sites.rules.delaySeconds : null;
+      state.delay = d === null ? "" : duration(d || 0);
+    } catch (e) { /* ignore */ }
+    try {
+      const f = chrome.extension && chrome.extension.isAllowedIncognitoAccess;
+      const allowed = f ? await new Promise((res) => { let pr; try { pr = chrome.extension.isAllowedIncognitoAccess(res); } catch (e) { res(null); return; } if (pr && pr.then) pr.then(res, () => res(null)); }) : null;
+      const W = (window.FFS_BROWSER && FFS_BROWSER.words) || { private: "private windows", privateHow: "the browser's extension settings" };
+      state.priv = allowed === true ? "Covered" : allowed === false ? "Not covered" : "";
+      const pl = $("ffs-priv-state");
+      if (pl) { pl.textContent = allowed === true ? "Allowed in " + W.private + "." : allowed === false ? "Not allowed in " + W.private + ". Turn it on: " + W.privateHow + "." : "Couldn't check " + W.private + "."; pl.className = allowed === false ? "ffs-err" : ""; }
+    } catch (e) { /* ignore */ }
     paintRows();
   }
   function paintRows() {
@@ -333,7 +402,9 @@
   // Go to whichever view holds an element (by element or id) or a view by name.
   window.ffsGoto = function (target) {
     if (typeof target === "string") {
-      const alias = { "settings-box-help": "settings/manual", devices: "settings/sync", help: "settings/manual", "simple-panel": "rules" }[target] || target;
+      const alias = { "settings-box-help": "settings/manual", devices: "settings/sync", help: "settings/help", "simple-panel": "rules",
+        "accountability/pixel": "accountability/device", "accountability/messages": "accountability/loosen", "settings/selftest": "accountability/checks",
+        "settings/follow": "settings/sync", "settings/file": "settings/data", "settings/backup": "settings/data" }[target] || target;
       if (view(alias)) { open(alias); return true; }
     }
     const n = typeof target === "string" ? $(target) : target;

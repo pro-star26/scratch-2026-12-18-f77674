@@ -27,7 +27,7 @@
   line-height: 1.4;
 }
 #wff-block-overlay #wff-block-back {
-  background: #3a3a3c;
+  background: #1f1f22;
   color: #fff;
   border: none;
   padding: 9px 18px;
@@ -36,7 +36,7 @@
   cursor: pointer;
 }
 #wff-block-overlay #wff-block-back:hover {
-  background: #48484a;
+  background: #35353a;
 }
 
 /* While a block screen is up, the page underneath is not rendered at all (also keeps Reader View empty). */

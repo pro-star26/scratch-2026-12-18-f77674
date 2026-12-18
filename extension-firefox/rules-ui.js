@@ -1436,10 +1436,10 @@ async function runSelfTest() {
     const d = (currentSettings.sites && currentSettings.sites.rules && currentSettings.sites.rules.delaySeconds) || 0;
     add(d > 0 ? "ok" : "warn", d > 0 ? "Loosening delay is " + waitText(d) : "No delay is set, so loosening changes are instant");
   } catch (e) { /* ignore */ }
-  // 5. private windows
+  // 5. private windows (InPrivate in Edge, Incognito in Chrome)
   try {
     const allowed = await (chrome.extension.isAllowedIncognitoAccess ? chrome.extension.isAllowedIncognitoAccess() : Promise.resolve(null));
-    add(allowed === true ? "ok" : allowed === false ? "warn" : "warn", allowed === true ? "Allowed in private windows" : allowed === false ? "Not allowed in private windows, so they are a way round every rule (about:addons > this extension > Run in Private Windows)" : "Couldn't check private-window access");
+    add(allowed === true ? "ok" : allowed === false ? "warn" : "warn", allowed === true ? "Allowed in " + FFS_BROWSER.words.private : allowed === false ? "Not allowed in " + FFS_BROWSER.words.private + ", so they are a way round every rule (" + FFS_BROWSER.words.privateHow + ")" : "Couldn't check private-window access");
   } catch (e) { add("warn", "Couldn't check private-window access"); }
   // 6. AI
   try {

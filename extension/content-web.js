@@ -23,6 +23,9 @@
 // wrapper the second script dies with "Identifier ... has already been declared" and rules such as
 // `block reddit.com when 23:00-07:00` are never applied on those four sites.
 (function () {
+// Once per frame: an extension reload can inject this again into a page that is already open.
+if (window.__ffsRan && window.__ffsRan.web) return;
+(window.__ffsRan = window.__ffsRan || {}).web = true;
 const DEFAULT_SETTINGS = {
   apiKey: "",
   sites: {
@@ -253,6 +256,7 @@ function clearBlockOverlay() {
 // One strike each time a block screen appears for a page (once per address, so a reload counts again).
 let lastStrikeHref = null;
 function reportStrike() {
+  if (IN_FRAME) return; // a blocked embed is not a visit: only the page you opened counts
   try {
     if (lastStrikeHref === location.href) return;
     lastStrikeHref = location.href;
@@ -312,14 +316,23 @@ function closeAsk() {
 function askCheck(again) {
   const a = askState && askState.rules[0];
   if (!a || askState.asking) return;
+  // The page stays hidden until the answer is known; a check that fails or doesn't answer asks (never lets through).
+  document.documentElement.classList.add("wff-asking");
+  let done = false;
+  const finish = (r) => {
+    if (done) return; done = true;
+    clearTimeout(t);
+    if (!askState) { document.documentElement.classList.remove("wff-asking"); return; }
+    if (r && r.ok && r.until > Date.now()) { document.documentElement.classList.remove("wff-asking"); askState.answer = r.text || null; scheduleAsk(r.until); return; }
+    showAsk(a, again, r && r.text);
+  };
+  const t = setTimeout(() => finish(null), 5000);
   try {
     chrome.runtime.sendMessage({ type: "ffs-ask-check", host: a.site }, (r) => {
       void chrome.runtime.lastError;
-      if (!askState) return;
-      if (r && r.ok && r.until > Date.now()) { askState.answer = r.text || null; scheduleAsk(r.until); return; }
-      showAsk(a, again, r && r.text);
+      finish(r);
     });
-  } catch (e) { /* extension reloaded */ }
+  } catch (e) { finish(null); }
 }
 function scheduleAsk(until) {
   askState.until = until;
@@ -332,17 +345,17 @@ function showAsk(a, again, previous) {
   document.documentElement.classList.add("wff-asking");
   pauseMedia();
   const mk = (tag, css, text) => { const n = document.createElement(tag); if (css) n.setAttribute("style", css); if (text) n.textContent = text; return n; };
-  const el = mk("div", "position:fixed !important;inset:0 !important;z-index:2147483647 !important;display:flex !important;opacity:1 !important;visibility:visible !important;pointer-events:auto !important;align-items:center;justify-content:center;background:#10131c !important;color:#fff;font:16px/1.5 system-ui,sans-serif;");
+  const el = mk("div", "position:fixed !important;inset:0 !important;z-index:2147483647 !important;display:flex !important;opacity:1 !important;visibility:visible !important;pointer-events:auto !important;align-items:center;justify-content:center;background:#111113 !important;color:#fff;font:16px/1.5 system-ui,sans-serif;");
   el.id = "ffs-ask-overlay";
   const box = mk("div", "max-width:460px;width:calc(100% - 40px);text-align:center;");
   box.appendChild(mk("div", "font-size:13px;opacity:.7;letter-spacing:.04em;text-transform:uppercase;margin-bottom:8px", a.site));
   box.appendChild(mk("div", "font-size:22px;font-weight:600;margin-bottom:6px", again ? "Still here? What are you doing now?" : "What are you here to do?"));
   if (again && previous) box.appendChild(mk("div", "font-size:14px;opacity:.75;margin-bottom:10px", "Last time you said: \u201c" + previous + "\u201d"));
-  const inp = mk("input", "box-sizing:border-box;width:100%;padding:11px 12px;border-radius:8px;border:1px solid #4b5566;background:#1b2030;color:#fff;font:inherit;margin:10px 0");
+  const inp = mk("input", "box-sizing:border-box;width:100%;padding:11px 12px;border-radius:8px;border:1px solid #35353a;background:#1f1f22;color:#fff;font:inherit;margin:10px 0");
   inp.type = "text"; inp.maxLength = 140; inp.placeholder = "e.g. watch the lecture on integration, check one message";
   box.appendChild(inp);
-  const go = mk("button", "padding:10px 18px;border-radius:8px;border:0;background:#0a84ff;color:#fff;font:inherit;cursor:pointer;margin:4px");
-  const leave = mk("button", "padding:10px 18px;border-radius:8px;border:1px solid #4b5566;background:transparent;color:#fff;font:inherit;cursor:pointer;margin:4px", "Actually, leave");
+  const go = mk("button", "padding:10px 18px;border-radius:8px;border:0;background:#4a9cff;color:#000;font:inherit;cursor:pointer;margin:4px");
+  const leave = mk("button", "padding:10px 18px;border-radius:8px;border:1px solid #35353a;background:transparent;color:#fff;font:inherit;cursor:pointer;margin:4px", "Actually, leave");
   const hint = mk("div", "font-size:13px;opacity:.65;margin-top:8px");
   box.appendChild(go); box.appendChild(leave); box.appendChild(hint);
   el.appendChild(box);
@@ -367,11 +380,13 @@ function showAsk(a, again, previous) {
     try {
       chrome.runtime.sendMessage({ type: "ffs-ask-answer", host: a.site, text, every: a.every, rule: a.rule }, (r) => {
         void chrome.runtime.lastError;
+        // Not saved (background asleep or the answer refused): stay on the question, never open the page anyway.
+        if (!r || !r.ok) { hint.textContent = "Couldn't save your answer. Try again."; return; }
         clearInterval(tick);
         closeAsk();
-        if (askState) { askState.answer = text; scheduleAsk((r && r.until) || Date.now() + a.every * 60000); }
+        if (askState) { askState.answer = text; scheduleAsk(r.until || Date.now() + a.every * 60000); }
       });
-    } catch (e) { /* extension reloaded */ }
+    } catch (e) { hint.textContent = "Couldn't save your answer. Reload the page and try again."; }
   });
   leave.addEventListener("click", () => {
     try { chrome.runtime.sendMessage({ type: "ffs-ask-leave", host: a.site, rule: a.rule }, () => { void chrome.runtime.lastError; }); } catch (e) { /* ignore */ }
@@ -766,7 +781,7 @@ try {
     settings = JSON.parse(JSON.stringify({ ...DEFAULT_SETTINGS, ...stored }));
     ffsApplyWebRules();
     settingsReady = true;
-    safeSendMessage({ type: "ffs-sweep-nudge" }, () => {});
+    if (!IN_FRAME) safeSendMessage({ type: "ffs-sweep-nudge" }, () => {}); // once per tab, not once per embed
     onNewPage();
   });
 

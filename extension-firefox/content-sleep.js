@@ -30,6 +30,11 @@
   let titleEl = null;
   let subEl = null;
   let countdownEl = null;
+  let footEl = null;
+  let lockState = null; // "Lock everywhere" (storage.local ffs_lock_v1, see suite-core.js)
+  let lockReady = false;
+  const FOOT_SLEEP = "Focus Filter Suite · Sleep. Schedules are set in the extension’s settings; ending one early is delayed by your Sleep delay.";
+  const FOOT_LOCK = "Focus Filter Suite · Lock everywhere. A lock can’t be ended early, from here or from any of your devices.";
   let timer = null;
   let engaged = false;
   const inertTouched = [];
@@ -94,7 +99,7 @@
     titleEl = el("div", "font-size:28px;font-weight:500;margin-bottom:10px;", "Downtime");
     subEl = el("div", "font-size:15px;color:rgba(255,255,255,.6);line-height:1.5;max-width:420px;");
     countdownEl = el("div", "font-size:clamp(56px,14vw,96px);font-weight:200;font-variant-numeric:tabular-nums;line-height:1.1;margin-bottom:10px;");
-    const foot = el(
+    footEl = el(
       "div",
       "font-size:11px;color:rgba(255,255,255,.35);margin-top:28px;max-width:360px;line-height:1.5;",
       "Focus Filter Suite · Sleep. Schedules are set in the extension’s settings; ending one early is delayed by your Sleep delay."
@@ -102,7 +107,7 @@
     wrap.appendChild(titleEl);
     wrap.appendChild(countdownEl);
     wrap.appendChild(subEl);
-    wrap.appendChild(foot);
+    wrap.appendChild(footEl);
     root.appendChild(wrap);
   }
 
@@ -123,7 +128,12 @@
 
   function updateText(st, now) {
     if (!subEl) return;
-    if (st.indefinite) {
+    if (titleEl) titleEl.textContent = st.lock ? "Locked" : "Downtime";
+    if (footEl) footEl.textContent = st.lock ? FOOT_LOCK : FOOT_SLEEP;
+    if (st.lock) {
+      subEl.textContent = "Locked everywhere until " + FFSSleep.formatClock(st.until, now) + "." + (st.reason ? " " + st.reason : "");
+      countdownEl.textContent = clockText(st.until - now);
+    } else if (st.indefinite) {
       subEl.textContent = "Browsing is paused. Your schedules cover the clock, so there’s no end time.";
       countdownEl.textContent = "";
     } else {
@@ -216,8 +226,15 @@
 
   function evaluate() {
     clearTimeout(timer);
-    if (!settingsReady) return;
     const now = Date.now();
+    // Lock everywhere comes first and needs no settings: it blocks every page until it ends.
+    const lockUntil = lockReady && typeof FFSSuite !== "undefined" ? FFSSuite.lockedUntil(lockState, now) : 0;
+    if (lockUntil) {
+      engage({ lock: true, until: lockUntil, reason: (lockState && lockState.reason) || "" }, now);
+      timer = setTimeout(evaluate, 1000);
+      return;
+    }
+    if (!settingsReady) return;
     let st;
     try {
       st = FFSSleep.status(entries, now);
@@ -253,7 +270,15 @@
       evaluate();
     });
 
+    chrome.storage.local.get("ffs_lock_v1", (o) => {
+      if (chrome.runtime && chrome.runtime.lastError) return;
+      lockState = (o && o.ffs_lock_v1) || null;
+      lockReady = true;
+      evaluate();
+    });
+
     chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && changes.ffs_lock_v1) { lockState = changes.ffs_lock_v1.newValue || null; lockReady = true; evaluate(); return; }
       if (area !== "sync" || !changes.sites) return;
       entries = readEntries(changes.sites.newValue);
       blockAll = readBlockAll(changes.sites.newValue);

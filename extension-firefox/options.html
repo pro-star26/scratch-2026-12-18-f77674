@@ -5,29 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Focus Filter Suite — Settings</title>
 <script src="theme.js"></script>
+<script src="browser.js"></script>
 <style>
   html { color-scheme: light; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     max-width: 640px;
     margin: 40px auto;
-    color: #1a1a1a;
+    color: var(--text);
     padding: 0 16px;
   }
-  .ffs-theme { display: flex; align-items: center; gap: 4px; justify-content: flex-end; font-size: 12px; color: #555; margin-bottom: 8px; }
-  .ffs-theme button { background: #eee; color: #333; padding: 4px 10px; font-size: 12px; border-radius: 14px; }
-  .ffs-theme button:hover { background: #ddd; }
-  .ffs-theme button[aria-pressed="true"] { background: #0066d6; color: #fff; }
+  .ffs-theme { display: flex; align-items: center; gap: 4px; justify-content: flex-end; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .ffs-theme button { background: var(--line); color: var(--text); padding: 4px 10px; font-size: 12px; border-radius: 14px; }
+  .ffs-theme button:hover { background: var(--line); }
+  .ffs-theme button[aria-pressed="true"] { background: var(--accent); color: #fff; }
   h1 { font-size: 20px; margin-bottom: 4px; }
   h2 { font-size: 16px; margin-top: 0; }
-  .intro { font-size: 13px; color: #555; line-height: 1.5; }
+  .intro { font-size: 13px; color: var(--muted); line-height: 1.5; }
   .warning {
-    background: #fff4e5;
-    border: 1px solid #f0c36d;
+    background: color-mix(in srgb, var(--orange) 14%, var(--surface));
+    border: 1px solid var(--orange);
     border-radius: 6px;
     padding: 10px 12px;
     font-size: 12px;
-    color: #6b4b00;
+    color: var(--orange);
     margin: 16px 0;
     line-height: 1.5;
   }
@@ -38,14 +39,14 @@
     box-sizing: border-box;
     padding: 8px 10px;
     font-size: 13px;
-    border: 1px solid #ccc;
+    border: 1px solid var(--line);
     border-radius: 6px;
   }
   input[type=number] { max-width: 120px; }
-  .hint, .ffs-hint { font-size: 12px; color: #777; margin-top: 4px; margin-bottom: 8px; }
+  .hint, .ffs-hint { font-size: 12px; color: var(--muted); margin-top: 4px; margin-bottom: 8px; }
   .row { display: flex; align-items: center; gap: 10px; }
   button {
-    background: #0066d6;
+    background: var(--accent);
     color: white;
     border: none;
     padding: 8px 14px;
@@ -53,86 +54,86 @@
     font-size: 13px;
     cursor: pointer;
   }
-  button:hover { background: #0055b3; }
+  button:hover { background: var(--accent); }
   button.secondary {
-    background: #eee;
-    color: #333;
+    background: var(--line);
+    color: var(--text);
   }
-  button.secondary:hover { background: #ddd; }
-  #status { margin-left: 4px; font-size: 12px; color: #2a7a2a; }
+  button.secondary:hover { background: var(--line); }
+  #status { margin-left: 4px; font-size: 12px; color: var(--green); }
 
-  .ffs-shared { border-bottom: 1px solid #e2e2e2; padding-bottom: 12px; margin-bottom: 8px; }
+  .ffs-shared { border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 8px; }
 
-  .ffs-tabs { display: flex; gap: 4px; margin-top: 20px; border-bottom: 1px solid #e2e2e2; }
+  .ffs-tabs { display: flex; gap: 4px; margin-top: 20px; border-bottom: 1px solid var(--line); }
   .ffs-ref h4 { margin: 14px 0 4px; font-size: 14px; }
-  .ffs-ref pre { background: #f6f6f8; border: 1px solid #e2e2e8; border-radius: 6px; padding: 8px 10px; font-size: 12.5px; overflow-x: auto; margin: 4px 0 6px; white-space: pre-wrap; }
-  html[data-theme="dark"] .ffs-ref pre { background: #1e1e26; border-color: #34343f; }
+  .ffs-ref pre { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 12.5px; overflow-x: auto; margin: 4px 0 6px; white-space: pre-wrap; }
+  html[data-theme="dark"] .ffs-ref pre { background: var(--surface); border-color: var(--line); }
   .ffs-today > summary { cursor: pointer; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; list-style: none; }
   .ffs-today > summary::-webkit-details-marker { display: none; }
-  .ffs-today > summary::before { content: "\25B8"; font-size: 12px; color: #777; transition: transform .15s; }
+  .ffs-today > summary::before { content: "\25B8"; font-size: 12px; color: var(--muted); transition: transform .15s; }
   .ffs-today[open] > summary::before { transform: rotate(90deg); }
   .ffs-today-title { font-size: 16px; font-weight: 600; }
   .ffs-today-summary { display: flex; gap: 6px; flex-wrap: wrap; }
   .ffs-today-sec { margin-top: 12px; }
-  .ffs-today-h { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #777; margin-bottom: 5px; }
+  .ffs-today-h { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
   .ffs-chips { display: flex; gap: 6px; flex-wrap: wrap; }
-  .ffs-chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 2px 10px; font-size: 12.5px; background: #eee; color: #333; }
-  .ffs-chip.on { background: #e3f4e3; color: #1d5e1d; }
-  .ffs-chip.warn { background: #fdf0d5; color: #7a5200; }
-  .ffs-chip.bad { background: #fbe4e1; color: #8a2a1f; }
-  .ffs-chip.off { background: #eee; color: #777; }
+  .ffs-chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 2px 10px; font-size: 12.5px; background: var(--line); color: var(--text); }
+  .ffs-chip.on { background: color-mix(in srgb, var(--green) 14%, var(--surface)); color: var(--green); }
+  .ffs-chip.warn { background: color-mix(in srgb, var(--orange) 14%, var(--surface)); color: var(--orange); }
+  .ffs-chip.bad { background: color-mix(in srgb, var(--red) 14%, var(--surface)); color: var(--red); }
+  .ffs-chip.off { background: var(--line); color: var(--muted); }
   .ffs-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
   .ffs-meter-row { display: grid; grid-template-columns: minmax(120px, 220px) 1fr auto; gap: 10px; align-items: center; padding: 3px 0; font-size: 13px; }
-  .ffs-meter { height: 8px; border-radius: 4px; background: #e6e6ea; overflow: hidden; }
-  .ffs-meter > i { display: block; height: 100%; background: #3a8f3a; }
-  .ffs-meter.warn > i { background: #d9961a; }
-  .ffs-meter.bad > i { background: #c8382a; }
+  .ffs-meter { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .ffs-meter > i { display: block; height: 100%; background: var(--green); }
+  .ffs-meter.warn > i { background: var(--orange); }
+  .ffs-meter.bad > i { background: var(--red); }
   .ffs-simple-add { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 10px 0 4px; }
   .ffs-simple-add input[type=text] { flex: 1; min-width: 160px; }
-  .ffs-simple-h { margin: 14px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #666; }
+  .ffs-simple-h { margin: 14px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
   .ffs-simple-row { display: flex; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid rgba(128,128,128,.2); }
   .ffs-simple-row code { flex: 1; font-size: 13px; word-break: break-word; }
   .ffs-simple-row.off code { opacity: .5; text-decoration: line-through; }
-  .ffs-simple-row.bad code { color: #b3261e; }
+  .ffs-simple-row.bad code { color: var(--red); }
   .ffs-simple-del, .ffs-simple-try { padding: 2px 8px; font-size: 12px; }
   .ffs-simple-feats { display: flex; flex-wrap: wrap; gap: 4px 16px; }
   .ffs-today-row { font-size: 13px; padding: 2px 0; }
-  html[data-theme="dark"] .ffs-chip { background: #34343f; color: #ddd; }
-  html[data-theme="dark"] .ffs-chip.on { background: #1f3a1f; color: #9be09b; }
-  html[data-theme="dark"] .ffs-chip.warn { background: #44360f; color: #f0c775; }
-  html[data-theme="dark"] .ffs-chip.bad { background: #4a1f1a; color: #f2a79e; }
-  html[data-theme="dark"] .ffs-meter { background: #34343f; }
+  html[data-theme="dark"] .ffs-chip { background: var(--line); color: var(--text); }
+  html[data-theme="dark"] .ffs-chip.on { background: color-mix(in srgb, var(--green) 14%, var(--surface)); color: var(--green); }
+  html[data-theme="dark"] .ffs-chip.warn { background: color-mix(in srgb, var(--orange) 14%, var(--surface)); color: var(--orange); }
+  html[data-theme="dark"] .ffs-chip.bad { background: color-mix(in srgb, var(--red) 14%, var(--surface)); color: var(--red); }
+  html[data-theme="dark"] .ffs-meter { background: var(--line); }
   .ffs-stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
-  .ffs-stat { border: 1px solid #e2e2e8; border-radius: 8px; padding: 8px 10px; }
+  .ffs-stat { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
   .ffs-stat b { display: block; font-size: 20px; }
-  .ffs-stat span { font-size: 12px; color: #777; }
-  .ffs-stat .up { color: #8a2a1f; } .ffs-stat .down { color: #1d5e1d; }
+  .ffs-stat span { font-size: 12px; color: var(--muted); }
+  .ffs-stat .up { color: var(--red); } .ffs-stat .down { color: var(--green); }
   .ffs-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; height: 120px; margin-top: 6px; }
-  .ffs-day { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; font-size: 11px; color: #777; text-align: center; }
-  .ffs-day i { display: block; width: 70%; background: #c8382a; border-radius: 3px 3px 0 0; min-height: 2px; }
-  .ffs-day.empty i { background: #d9d9df; }
+  .ffs-day { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; font-size: 11px; color: var(--muted); text-align: center; }
+  .ffs-day i { display: block; width: 70%; background: var(--red); border-radius: 3px 3px 0 0; min-height: 2px; }
+  .ffs-day.empty i { background: var(--line); }
   .ffs-day.future { opacity: .35; }
-  .ffs-day.today b { color: #0066d6; }
+  .ffs-day.today b { color: var(--accent); }
   .ffs-hours { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; align-items: end; height: 46px; margin-top: 6px; }
-  .ffs-hours i { display: block; background: #c8382a; border-radius: 2px 2px 0 0; min-height: 2px; }
-  .ffs-hours i.zero { background: #d9d9df; }
-  .ffs-hours-legend { display: flex; justify-content: space-between; font-size: 10.5px; color: #777; }
-  html[data-theme="dark"] .ffs-stat { border-color: #34343f; }
-  html[data-theme="dark"] .ffs-day.empty i, html[data-theme="dark"] .ffs-hours i.zero { background: #34343f; }
-  .ffs-subtabs { display: flex; gap: 4px; margin: 14px 0 6px; border-bottom: 1px solid #ddd; }
-  .ffs-subtab-btn { background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 12px; font: inherit; color: #555; cursor: pointer; }
-  .ffs-subtab-btn.active { color: #0066d6; border-bottom-color: #0066d6; font-weight: 600; }
-  .ffs-badge { background: #6b4b00; color: #fff; border-radius: 9px; padding: 0 6px; font-size: 11px; margin-left: 4px; }
+  .ffs-hours i { display: block; background: var(--red); border-radius: 2px 2px 0 0; min-height: 2px; }
+  .ffs-hours i.zero { background: var(--line); }
+  .ffs-hours-legend { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); }
+  html[data-theme="dark"] .ffs-stat { border-color: var(--line); }
+  html[data-theme="dark"] .ffs-day.empty i, html[data-theme="dark"] .ffs-hours i.zero { background: var(--line); }
+  .ffs-subtabs { display: flex; gap: 4px; margin: 14px 0 6px; border-bottom: 1px solid var(--line); }
+  .ffs-subtab-btn { background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 12px; font: inherit; color: var(--muted); cursor: pointer; }
+  .ffs-subtab-btn.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .ffs-badge { background: var(--orange); color: #fff; border-radius: 9px; padding: 0 6px; font-size: 11px; margin-left: 4px; }
   .ffs-change-row { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; padding: 3px 0; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-  .ffs-change-row .tag { font-family: inherit; font-size: 11px; border-radius: 4px; padding: 0 6px; background: #eee; color: #444; }
-  .ffs-change-row .tag.add { background: #e3f4e3; color: #1d5e1d; }
-  .ffs-change-row .tag.remove { background: #fbe4e1; color: #8a2a1f; }
-  html[data-theme="dark"] .ffs-subtab-btn { color: #aaa; }
-  html[data-theme="dark"] .ffs-subtab-btn.active { color: #7db8ff; border-bottom-color: #7db8ff; }
-  html[data-theme="dark"] .ffs-change-row .tag { background: #333; color: #ccc; }
+  .ffs-change-row .tag { font-family: inherit; font-size: 11px; border-radius: 4px; padding: 0 6px; background: var(--line); color: var(--text); }
+  .ffs-change-row .tag.add { background: color-mix(in srgb, var(--green) 14%, var(--surface)); color: var(--green); }
+  .ffs-change-row .tag.remove { background: color-mix(in srgb, var(--red) 14%, var(--surface)); color: var(--red); }
+  html[data-theme="dark"] .ffs-subtab-btn { color: var(--muted); }
+  html[data-theme="dark"] .ffs-subtab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  html[data-theme="dark"] .ffs-change-row .tag { background: var(--line); color: var(--text); }
   .ffs-tab-btn {
     background: none;
-    color: #555;
+    color: var(--muted);
     border: none;
     border-bottom: 2px solid transparent;
     border-radius: 0;
@@ -140,12 +141,12 @@
     font-size: 13px;
     cursor: pointer;
   }
-  .ffs-tab-btn:hover { background: #f5f5f5; color: #1a1a1a; }
-  .ffs-tab-btn.active { color: #0066d6; border-bottom-color: #0066d6; font-weight: 600; }
+  .ffs-tab-btn:hover { background: var(--line); color: var(--text); }
+  .ffs-tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
 
   .ffs-tab-panel { padding-top: 16px; }
 
-  .ffs-list-editor { margin-bottom: 24px; padding: 12px; background: #fafafa; border: 1px solid #eee; border-radius: 8px; }
+  .ffs-list-editor { margin-bottom: 24px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
   .ffs-list-editor h3 { font-size: 13px; margin: 0 0 4px; }
 
   .ffs-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
@@ -153,13 +154,13 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background: #e5f0ff;
-    color: #0055b3;
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    color: var(--accent);
     border-radius: 14px;
     padding: 4px 6px 4px 12px;
     font-size: 12px;
   }
-  .ffs-chip-pending { background: #f0f0f0; color: #888; font-style: italic; }
+  .ffs-chip-pending { background: var(--line); color: var(--muted); font-style: italic; }
   .ffs-chip-note { font-size: 11px; }
   .ffs-chip-remove {
     background: none;
@@ -174,42 +175,42 @@
   .ffs-chip-remove:hover { background: rgba(0,0,0,0.08); }
 
   .ffs-paused { margin: 6px 0 10px; }
-  .ffs-paused-hint { font-size: 11px; color: #777; margin: 0 0 4px; }
-  .ffs-chip-paused { background: #fff4d6; color: #5c4a10; border: 1px dashed #d4b24a; }
+  .ffs-paused-hint { font-size: 11px; color: var(--muted); margin: 0 0 4px; }
+  .ffs-chip-paused { background: color-mix(in srgb, var(--orange) 14%, var(--surface)); color: var(--orange); border: 1px dashed var(--orange); }
   .ffs-chip-paused .ffs-chip-label { text-decoration: line-through; opacity: 0.75; }
   .ffs-chip-restore {
-    background: #0055b3; color: #fff; border: none; border-radius: 10px;
+    background: var(--accent); color: #fff; border: none; border-radius: 10px;
     padding: 2px 8px; font-size: 11px; cursor: pointer;
   }
-  .ffs-chip-restore:hover { background: #3f2f85; }
+  .ffs-chip-restore:hover { background: var(--accent); }
 
   .ffs-pending-list { margin: 8px 0; }
   .ffs-pending-item {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: #fff4e5;
-    border: 1px solid #f0c36d;
+    background: color-mix(in srgb, var(--orange) 14%, var(--surface));
+    border: 1px solid var(--orange);
     border-radius: 6px;
     padding: 6px 10px;
     font-size: 12px;
-    color: #6b4b00;
+    color: var(--orange);
     margin-bottom: 6px;
   }
   .ffs-pending-item button {
     background: none;
-    color: #6b4b00;
-    border: 1px solid #6b4b00;
+    color: var(--orange);
+    border: 1px solid var(--orange);
     padding: 3px 8px;
     font-size: 11px;
   }
-  .ffs-pending-item button:hover { background: #6b4b00; color: #fff; }
+  .ffs-pending-item button:hover { background: var(--orange); color: #fff; }
 
   .ffs-add-form { display: flex; gap: 6px; margin-top: 8px; }
   .ffs-add-form input { flex: 1; }
   .ffs-add-form button { white-space: nowrap; }
 
-  .ffs-toggles { margin-bottom: 20px; padding: 12px; background: #fafafa; border: 1px solid #eee; border-radius: 8px; }
+  .ffs-toggles { margin-bottom: 20px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
   .ffs-toggles h3 { font-size: 13px; margin: 0 0 8px; }
   .ffs-toggle-row { margin-bottom: 10px; }
   .ffs-toggle-row:last-child { margin-bottom: 0; }
@@ -220,18 +221,18 @@
     font-weight: 400;
     font-size: 13px;
     cursor: pointer;
-    color: #1a1a1a;
+    color: var(--text);
   }
   .ffs-toggle-label input[type=checkbox] {
     width: 20px;
     height: 20px;
     flex-shrink: 0;
     cursor: pointer;
-    accent-color: #0066d6;
+    accent-color: var(--accent);
   }
   .ffs-toggle-row .ffs-pending-item { margin-top: 6px; margin-left: 30px; }
 
-  /* Mobile (Firefox for Android and small windows) */
+  /* Mobile (phones and small windows) */
   @media (max-width: 480px) {
     body { margin: 16px auto; padding: 0 12px; }
     h1 { font-size: 18px; }
@@ -260,110 +261,110 @@
   input[type=time], select {
     padding: 8px 10px;
     font-size: 13px;
-    border: 1px solid #ccc;
+    border: 1px solid var(--line);
     border-radius: 6px;
-    background: #fff;
-    color: #1a1a1a;
+    background: var(--surface);
+    color: var(--text);
     font-family: inherit;
   }
   .ffs-sleep-status {
     font-size: 13px;
-    background: #f3f3f6;
-    border: 1px solid #e2e2ea;
+    background: var(--surface);
+    border: 1px solid var(--line);
     border-radius: 6px;
     padding: 10px 12px;
     margin: 12px 0;
     line-height: 1.5;
-    color: #333;
+    color: var(--text);
   }
-  .ffs-sleep-status-active { background: #e5f0ff; border-color: #b9b0f0; color: #0055b3; font-weight: 600; }
-  .ffs-sleep-form { margin-top: 14px; padding-top: 12px; border-top: 1px solid #e6e6e6; }
-  .ffs-sleep-sublabel { font-size: 12px; font-weight: 600; margin-bottom: 8px; color: #333; }
+  .ffs-sleep-status-active { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .ffs-sleep-form { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .ffs-sleep-sublabel { font-size: 12px; font-weight: 600; margin-bottom: 8px; color: var(--text); }
   .ffs-sleep-days { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
   .ffs-sleep-day {
     display: inline-flex; align-items: center; gap: 5px; margin: 0; font-weight: 400; font-size: 12px;
-    padding: 5px 9px; border: 1px solid #d6d6d6; border-radius: 14px; background: #fff; cursor: pointer;
+    padding: 5px 9px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); cursor: pointer;
   }
-  .ffs-sleep-day input { margin: 0; accent-color: #0066d6; }
+  .ffs-sleep-day input { margin: 0; accent-color: var(--accent); }
   .ffs-sleep-times { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 4px; }
   .ffs-sleep-time { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; font-size: 13px; }
   .ffs-sleep-form > button { margin-top: 6px; }
   #sleep-oneoff-unit { min-width: 110px; }
-  .ffs-version { margin: 28px 0 8px; padding-top: 12px; border-top: 1px solid #ddd; text-align: center; font-size: 12px; color: #888; }
+  .ffs-version { margin: 28px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); text-align: center; font-size: 12px; color: var(--muted); }
 
   /* Dark theme (theme.js sets data-theme on <html>) */
   html[data-theme="dark"] { color-scheme: dark; }
-  html[data-theme="dark"] body { background: #14131a; color: #e6e4f0; }
-  html[data-theme="dark"] a { color: #a9a0ff; }
-  html[data-theme="dark"] code { background: #26242f; color: #e6e4f0; padding: 0 3px; border-radius: 3px; }
+  html[data-theme="dark"] body { background: var(--bg); color: var(--text); }
+  html[data-theme="dark"] a { color: var(--accent); }
+  html[data-theme="dark"] code { background: var(--surface); color: var(--text); padding: 0 3px; border-radius: 3px; }
   html[data-theme="dark"] .intro,
-  html[data-theme="dark"] .ffs-theme { color: #b3b0c4; }
+  html[data-theme="dark"] .ffs-theme { color: var(--muted); }
   html[data-theme="dark"] .hint, html[data-theme="dark"] .ffs-hint,
   html[data-theme="dark"] .ffs-paused-hint, html[data-theme="dark"] .ffs-muted,
-  html[data-theme="dark"] .ffs-version { color: #a09db3 !important; }
+  html[data-theme="dark"] .ffs-version { color: var(--muted) !important; }
   html[data-theme="dark"] .warning,
-  html[data-theme="dark"] .ffs-pending-item { background: #2e2512; border-color: #7a5f1c; color: #f0d79a; }
-  html[data-theme="dark"] .ffs-pending-item button { color: #f0d79a; border-color: #f0d79a; }
-  html[data-theme="dark"] .ffs-pending-item button:hover { background: #f0d79a; color: #2e2512; }
+  html[data-theme="dark"] .ffs-pending-item { background: color-mix(in srgb, var(--orange) 14%, var(--surface)); border-color: var(--orange); color: var(--orange); }
+  html[data-theme="dark"] .ffs-pending-item button { color: var(--orange); border-color: var(--orange); }
+  html[data-theme="dark"] .ffs-pending-item button:hover { background: var(--orange); color: var(--surface); }
   html[data-theme="dark"] input[type=text], html[data-theme="dark"] input[type=password],
   html[data-theme="dark"] input[type=number], html[data-theme="dark"] input[type=time],
-  html[data-theme="dark"] select { background: #1f1d28; color: #e6e4f0; border-color: #433f55; }
-  html[data-theme="dark"] textarea { background: #1f1d28; color: #e6e4f0; border-color: #433f55 !important; }
-  html[data-theme="dark"] summary { color: #e6e4f0; }
-  html[data-theme="dark"] input::placeholder { color: #7d7a90; }
-  html[data-theme="dark"] button { background: #5a48b8; color: #fff; }
-  html[data-theme="dark"] button:hover { background: #6d5bd0; }
+  html[data-theme="dark"] select { background: var(--surface); color: var(--text); border-color: var(--line); }
+  html[data-theme="dark"] textarea { background: var(--surface); color: var(--text); border-color: var(--line) !important; }
+  html[data-theme="dark"] summary { color: var(--text); }
+  html[data-theme="dark"] input::placeholder { color: var(--muted); }
+  html[data-theme="dark"] button { background: var(--accent); color: #fff; }
+  html[data-theme="dark"] button:hover { background: var(--accent); }
   html[data-theme="dark"] button.secondary,
-  html[data-theme="dark"] .ffs-theme button { background: #2d2b3a; color: #dcd9ea; }
+  html[data-theme="dark"] .ffs-theme button { background: var(--line); color: var(--text); }
   html[data-theme="dark"] button.secondary:hover,
-  html[data-theme="dark"] .ffs-theme button:hover { background: #3a3749; }
-  html[data-theme="dark"] .ffs-theme button[aria-pressed="true"] { background: #5a48b8; color: #fff; }
+  html[data-theme="dark"] .ffs-theme button:hover { background: var(--line); }
+  html[data-theme="dark"] .ffs-theme button[aria-pressed="true"] { background: var(--accent); color: #fff; }
   html[data-theme="dark"] .ffs-shared, html[data-theme="dark"] .ffs-tabs,
-  html[data-theme="dark"] .ffs-version, html[data-theme="dark"] .ffs-sleep-form { border-color: #34323f; }
-  html[data-theme="dark"] .ffs-tab-btn { background: none; color: #a09db3; }
-  html[data-theme="dark"] .ffs-tab-btn:hover { background: #22202c; color: #e6e4f0; }
-  html[data-theme="dark"] .ffs-tab-btn.active { color: #b8abff; border-bottom-color: #b8abff; background: none; }
-  html[data-theme="dark"] .ffs-list-editor, html[data-theme="dark"] .ffs-toggles { background: #1b1a23; border-color: #302e3b; }
-  html[data-theme="dark"] .ffs-chip { background: #2b2745; color: #d9d3ff; }
-  html[data-theme="dark"] .ffs-chip-pending { background: #26242f; color: #8d8aa0; }
+  html[data-theme="dark"] .ffs-version, html[data-theme="dark"] .ffs-sleep-form { border-color: var(--line); }
+  html[data-theme="dark"] .ffs-tab-btn { background: none; color: var(--muted); }
+  html[data-theme="dark"] .ffs-tab-btn:hover { background: var(--surface); color: var(--text); }
+  html[data-theme="dark"] .ffs-tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); background: none; }
+  html[data-theme="dark"] .ffs-list-editor, html[data-theme="dark"] .ffs-toggles { background: var(--surface); border-color: var(--line); }
+  html[data-theme="dark"] .ffs-chip { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--text); }
+  html[data-theme="dark"] .ffs-chip-pending { background: var(--surface); color: var(--muted); }
   html[data-theme="dark"] .ffs-chip-remove { background: none; color: inherit; }
   html[data-theme="dark"] .ffs-chip-remove:hover { background: rgba(255,255,255,0.12); }
-  html[data-theme="dark"] .ffs-chip-paused { background: #33290f; color: #ecd58f; border-color: #8a6f22; }
-  html[data-theme="dark"] .ffs-chip-restore { background: #5a48b8; color: #fff; }
-  html[data-theme="dark"] .ffs-toggle-label { color: #e6e4f0; }
-  html[data-theme="dark"] .ffs-toggle-label input[type=checkbox] { accent-color: #8a78f0; }
-  html[data-theme="dark"] .ffs-sleep-status { background: #1f1e29; border-color: #34323f; color: #d5d2e4; }
-  html[data-theme="dark"] .ffs-sleep-status-active { background: #2b2745; border-color: #5a4fa8; color: #d9d3ff; }
-  html[data-theme="dark"] .ffs-sleep-sublabel { color: #d5d2e4; }
-  html[data-theme="dark"] .ffs-sleep-day { background: #1f1d28; border-color: #433f55; color: #e6e4f0; }
-  html[data-theme="dark"] .ffs-sleep-day input { accent-color: #8a78f0; }
+  html[data-theme="dark"] .ffs-chip-paused { background: color-mix(in srgb, var(--orange) 14%, var(--surface)); color: var(--orange); border-color: var(--orange); }
+  html[data-theme="dark"] .ffs-chip-restore { background: var(--accent); color: #fff; }
+  html[data-theme="dark"] .ffs-toggle-label { color: var(--text); }
+  html[data-theme="dark"] .ffs-toggle-label input[type=checkbox] { accent-color: var(--accent); }
+  html[data-theme="dark"] .ffs-sleep-status { background: var(--surface); border-color: var(--line); color: var(--text); }
+  html[data-theme="dark"] .ffs-sleep-status-active { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); border-color: var(--accent); color: var(--text); }
+  html[data-theme="dark"] .ffs-sleep-sublabel { color: var(--text); }
+  html[data-theme="dark"] .ffs-sleep-day { background: var(--surface); border-color: var(--line); color: var(--text); }
+  html[data-theme="dark"] .ffs-sleep-day input { accent-color: var(--accent); }
 
-    .ffs-preview { border: 1px solid #c9c9d6; border-radius: 8px; padding: 10px 12px; margin-top: 8px; background: #fafaff; }
+    .ffs-preview { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-top: 8px; background: var(--surface); }
     .ffs-preview-title { font-weight: 600; margin-bottom: 6px; }
-    .ffs-preview-sec { margin: 6px 0; padding-left: 8px; border-left: 3px solid #999; }
-    .ffs-preview-sec.ok { border-left-color: #2e7d32; }
-    .ffs-preview-sec.warn { border-left-color: #b26a00; }
-    .ffs-preview-h { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #555; }
+    .ffs-preview-sec { margin: 6px 0; padding-left: 8px; border-left: 3px solid var(--line); }
+    .ffs-preview-sec.ok { border-left-color: var(--green); }
+    .ffs-preview-sec.warn { border-left-color: var(--orange); }
+    .ffs-preview-h { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
     .ffs-preview-line { font-size: 13px; padding: 1px 0; }
-    @media (prefers-color-scheme: dark) { .ffs-preview { background: #23232d; border-color: #444; } .ffs-preview-h { color: #aaa; } }
+    @media (prefers-color-scheme: dark) { .ffs-preview { background: var(--surface); border-color: var(--line); } .ffs-preview-h { color: var(--muted); } }
 
-    .ffs-conflicts .ffs-conflict { margin: 4px 0; padding: 6px 8px; border-left: 3px solid #999; font-size: 13px; background: rgba(128,128,128,.08); border-radius: 0 6px 6px 0; }
-    .ffs-conflicts .ffs-conflict.warn { border-left-color: #b26a00; }
+    .ffs-conflicts .ffs-conflict { margin: 4px 0; padding: 6px 8px; border-left: 3px solid var(--line); font-size: 13px; background: rgba(128,128,128,.08); border-radius: 0 6px 6px 0; }
+    .ffs-conflicts .ffs-conflict.warn { border-left-color: var(--orange); }
     .ffs-conflicts .ffs-conflict code { display: block; font-size: 12px; opacity: .85; }
-    .ffs-why-row { margin: 3px 0; padding: 4px 8px; border-left: 3px solid #999; font-size: 13px; }
-    .ffs-why-row.wins { border-left-color: #2e7d32; background: rgba(46,125,50,.08); }
-    .ffs-why-row.lost, .ffs-why-row.cancelled { border-left-color: #b26a00; }
+    .ffs-why-row { margin: 3px 0; padding: 4px 8px; border-left: 3px solid var(--line); font-size: 13px; }
+    .ffs-why-row.wins { border-left-color: var(--green); background: rgba(46,125,50,.08); }
+    .ffs-why-row.lost, .ffs-why-row.cancelled { border-left-color: var(--orange); }
     .ffs-why-row.inactive { opacity: .6; }
     .ffs-why-verdict { font-weight: 600; margin-bottom: 6px; }
   /* ---- layouts (see layout-ui.js) ---- */
   .ffs-choice { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 10px; }
-  .ffs-choice-btn.active { background: #007aff; color: #fff; }
+  .ffs-choice-btn.active { background: var(--accent); color: #fff; }
   .ffs-dev-off { display: none !important; }
   .ffs-warn-short { padding: 6px 12px !important; font-size: 13px; }
   .ffs-warn-short button { padding: 2px 8px; font-size: 12px; margin-left: 6px; }
   .ffs-order { list-style: none; padding: 0; margin: 6px 0 12px; }
   .ffs-order li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid rgba(128,128,128,.3); border-radius: 6px; margin-bottom: 4px; background: rgba(128,128,128,.06); }
-  .ffs-order li.over { border-color: #007aff; }
+  .ffs-order li.over { border-color: var(--accent); }
   .ffs-order-label { flex: 1; }
   .ffs-order button { padding: 2px 9px; }
   .ffs-grip { cursor: grab; opacity: .5; }
@@ -371,10 +372,10 @@
   .ffs-cust-row label { margin: 0; min-width: 190px; }
   .ffs-home-waiting { margin-top: 10px; }
   .ffs-help { margin: 6px 0 2px; min-height: 22px; }
-  #rules-help-text.err { color: #b3261e; }
+  #rules-help-text.err { color: var(--red); }
   .ffs-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
   .ffs-chips button { font-size: 12px; padding: 2px 9px; border-radius: 12px; }
-  @media (prefers-color-scheme: dark) { #rules-help-text.err { color: #ff8a80; } }
+  @media (prefers-color-scheme: dark) { #rules-help-text.err { color: var(--red); } }
 </style>
 <link rel="stylesheet" href="ui-family.css">
 </head>
@@ -550,7 +551,8 @@
     <h2>Snapchat</h2>
     <p class="intro">No AI classification here — purely structural blocking based on the page you're on, same approach as Instagram, so no API key is needed for this tab to work. Each block is independently toggleable, same instant-on/delayed-off rule as everything else. Spotlight and Stories are blocked by redirecting away (and muting/stopping any video) the moment you land on one of those pages.</p>
 
-    <div class="warning">
+    <div class="warning" data-b-only="chromium"><span data-b="snapchat">Edge is accepted by Snapchat on the web as it is, so nothing extra is needed to open it.</span></div>
+    <div class="warning" data-b-only="firefox">
       Re-added in 2.9.0, revised through 2.9.8. Targets <strong>Firefox on both desktop and Android</strong>. Getting past Snapchat's "unsupported browser" wall is handled two ways: a background User-Agent rewrite for the network request itself (conflict-safe against any separate extension you already use for this — it only acts when nothing else has already rewritten the header), and, as of 2.9.7, a page-level spoof of <code>navigator.userAgent</code> and related properties that runs before Snapchat's own script does — since a browser check can just as easily run client-side in the page's own JS as on the server. Both <strong>Spotlight</strong> and <strong>Stories</strong> are matched against confirmed markup, with hiding reasserted continuously to survive Snapchat's own React re-renders. On Android, use "Request desktop site" so the page you get matches the markup this was built against.
     </div>
 
@@ -749,7 +751,7 @@
     </div>
 
     <div class="ffs-subtabs">
-      <button type="button" class="ffs-subtab-btn active" data-sub="commands">Commands</button>
+      <button type="button" class="ffs-subtab-btn active" data-sub="commands">Rules</button>
       <button type="button" class="ffs-subtab-btn" data-sub="changes">Changes <span id="rules-changes-badge" class="ffs-badge" hidden></span></button>
     </div>
 
@@ -1020,7 +1022,7 @@ group ai-out when ai-budget-out:           # on once today's budget is used up
         <p><strong>AI blocks on your other devices.</strong> With two-way gist sync set up, a video or page the AI blocks on one device is blocked on the others too, usually within a minute or two, without asking the AI again. The gist holds only fingerprints and category names (no titles or addresses) in <code>ai-blocks.json</code>, for 30 days. Only blocks are shared, never "allowed".</p>
         <p>History shows how many checks went to Anthropic, the local model, memory, the words filter, or were refused by the budget.</p>
 
-        <h4 aria-level="3">10f. Commitment until a date: <code>lock until</code></h4>
+        <h4 aria-level="3">10f. No loosening until a date: <code>lock until</code></h4>
 <pre>lock until 2026-12-20                # no loosening edits at all until the end of that day
 lock when 23:00-07:00                # or by time of day; the word when is optional</pre>
         <p>While a lock is on, nothing can be loosened or removed (tightening still works). <code>until</code>, <code>from</code> and <code>on</code> dates work as in any condition.</p>
@@ -1063,17 +1065,17 @@ block reddit.com when strikes reddit.com 5 per hour message "Five tries in an ho
         <p><code>goal reddit.com, youtube.com under 2h per week</code> (or <code>per day</code>) and <code>goal clean 5 days per week</code> (days with no block screen). A goal only measures: it never blocks, so adding or removing one is instant. Progress shows in Today and Report; a small note appears on the page at 80% and again at 100%. The Report also gets a long view (months, current and best run) from up to 400 days of history (days older than 70 days keep only totals).</p>
         <h4 aria-level="3">10p. Accountability messages</h4>
         <p>Protection &gt; Accountability messages sends a phone notification (ntfy topic) or webhook when you queue a loosening change (with the reason), when it applies, when the partner lock or these settings change, on 10/25/50/100 block screens in a day, and a weekly summary. Changing or switching it off tells the old address first, and needs the partner's code if the partner lock is on. Failed messages are retried.</p>
-        <h4 aria-level="3">10q. Ask why before opening: <code>intent</code></h4>
+        <h4 aria-level="3">10q. Ask why first: <code>intent</code> and <code>ask</code></h4>
         <pre>intent reddit.com, youtube.com
 intent x.com pause 15s every 1h</pre>
         <p>A screen asks what you are here to do before the page shows. You must type a few words and wait out the pause (default 10 seconds) before Go on works. The same answer covers the site for <code>every</code> (default 30 minutes), then it asks again. Answers and walk-aways appear in History under "What you said you were here for". Removing an <code>intent</code> line is a loosening, so it waits out your delay. The older word <code>ask</code> still works and means the same.</p>
         <h4 aria-level="3">10r. FocusLock link (Firefox and Edge on a Mac)</h4>
         <p>Nothing to set up in the extension. When FocusLock (the Mac app) protects this extension, it hands the browser a port and a secret, and the extension tells FocusLock once a minute that it is installed and running. If that stops while the browser is open, FocusLock closes the browser, so removing or switching off the extension gains nothing. Without FocusLock nothing is sent and nothing changes. The secret is never in the extension itself.</p>
-        <h4 aria-level="3">10s. Pixel app link (Firefox for Android)</h4>
-        <p>Protection &gt; Pixel app (only shown on Android). Paste the token from the Focus Filter Suite app (Protection &gt; Browser extension). The extension then tells the app every 5 seconds that it is running and allowed in private windows (the app blocks the browser otherwise), sends it a backup of your rules (blocks, limits, downtime) after every change and every 5 minutes, and after a reinstall adds back any rule the app has that this device lacks. A change that is still waiting out its delay is not sent until it applies. There is no off switch on purpose.</p>
+        <h4 aria-level="3">10s. Pixel app link (<span data-b="android">Edge for Android</span>)</h4>
+        <p>Protection &gt; Pixel app (only shown on Android). Paste the token from the Focus Filter Suite app (Protection &gt; Browser extension). The extension then tells the app every 5 seconds that it is running and allowed in <span data-b="private">InPrivate windows</span> (the app blocks the browser otherwise), sends it a backup of your rules (blocks, limits, downtime) after every change and every 5 minutes, and after a reinstall adds back any rule the app has that this device lacks. A change that is still waiting out its delay is not sent until it applies. There is no off switch on purpose.</p>
         <h4 aria-level="3">10t. Finding your way around</h4>
         <p>The settings have five tabs: <strong>Today, Rules, Protection, History, Settings</strong>, and open on Today. On a phone they sit along the bottom, so every one is a single tap. A row with an arrow opens its own page; the link at the top (or your phone's Back button) returns.</p>
-        <p><strong>Today</strong> is laid out like the Pixel app's Today: a status card (Protected, or what needs attention, including private windows not being allowed, with the steps to fix it), a Getting started list that ticks itself and goes away when done (starter rules, private windows, test an address), the next downtime and blocks today, changes waiting out their delay (with Cancel), time on sites today, quick actions (test an address, focus session and search by default; tap Edit to show or hide any of seven, including Rules, Protection, History and Settings) and, on Sundays, the weekly report. <strong>Rules</strong>: the default delay, then <em>Commands</em> (the written rules) and <em>Changes</em> (unsaved and waiting edits, saved versions), what is blocked right now, focus session, import a blocklist, test an address and the setup guide. <strong>Protection</strong>: the default delay, partner lock, messages and, on Android, the Pixel app. <strong>History</strong>: this week or last week, your limits, who checked (how many AI checks the local model and Claude each answered in the last 7 days, and which answered last, with a rough figure for what the local ones saved), with export. <strong>Settings</strong>: search, AI model and key, sync, following a web address, the rules file, backup, appearance, this manual and the self-test.</p>
+        <p><strong>Today</strong>: all your devices (locked in red, downtime in orange, fine in green, grey when not seen for 15 minutes) with <em>Lock everywhere</em>, then the status card (Protected, or what needs attention, including <span data-b="private">InPrivate windows</span> not being allowed), a Getting started list, the next downtime and blocks today, changes waiting out their delay (with Cancel), time on sites today, quick actions and, on Sundays, the weekly report. <strong>Rules</strong>: the default delay, then <em>Rules</em> (the written rules) and <em>Changes</em>, what is blocked right now, focus session, import a blocklist, test an address and the setup guide. <strong>Protection</strong>: Checks (the self-test), This device (the Mac or Pixel app), Browsers (<span data-b="private">InPrivate windows</span> and other browsers), Partner, and Making loosening harder (the delay and messages). <strong>History</strong>: this week or last week, your limits, who checked, with export. <strong>Settings</strong>: Look (theme and accent colour), Sync (gist sync, this device's name, following a web address), AI, Data (the rules file, backup and restore) and Help (this manual and the setup guide).</p>
         <p><strong>Settings &gt; Appearance</strong> sets the theme, accent colour, background, card style, corners, text size, font, where the tabs sit, the order of the tabs, the order of the sections on every page, the order of the sections on Today, and which sections show on History. <strong>Arrange this page</strong>, at the bottom of each page, jumps straight there. It changes only how things look. Underlined keywords in explanations open their topic in this manual.</p>
         <h4 aria-level="3">10u. While writing rules</h4>
         <p>Under the box, the line your cursor is on is explained in plain English, misspelt words get a &ldquo;Did you mean&hellip;&rdquo; fix, and chips offer what usually comes next. The box shows <strong>line numbers</strong>: a red dot marks a line that can't be read (click it to select the line), an amber one a line that works but has a note. Before a save that removes, pauses or waits, <strong>Review before saving</strong> says how many changes apply now and how many wait. After a save, <strong>Go back to the version before</strong> (a small bar at the bottom of Rules, for a day) puts the earlier lines back as an unsaved edit; anything that loosens still waits out its delay.</p>
@@ -1237,7 +1239,7 @@ use exams priority 2                  # groups don't take a priority</pre>
 
     <div class="ffs-shared" id="selftest-box">
       <label>Self-test</label>
-      <div class="hint" style="margin-top:0">Checks that your rules parse, a dummy block fires, sync has room, the AI is reachable (free local model only) and private windows are allowed.</div>
+      <div class="hint" style="margin-top:0">Checks that your rules parse, a dummy block fires, sync has room, the AI is reachable (free local model only) and <span data-b="private">InPrivate windows</span> are allowed.</div>
       <div style="margin-top:6px"><button type="button" id="selftest-run">Run self-test</button></div>
       <div id="selftest-out" style="margin-top:6px"></div>
     </div>
@@ -1290,7 +1292,7 @@ use exams priority 2                  # groups don't take a priority</pre>
 
     <div class="ffs-shared" id="pixel-box" hidden>
       <label>Pixel app pairing</label>
-      <div class="hint" style="margin-top:0">Pairs this browser with the Focus Filter Suite app on this phone. The app blocks Firefox unless this extension is running and allowed in private windows, and keeps a backup of your rules so a reinstall brings them back. In the app open Status &gt; Browser extension, tap the token to copy it, and paste it here. There is no off switch on purpose: turning the extension off is what the app notices.</div>
+      <div class="hint" style="margin-top:0">Pairs this browser with the Focus Filter Suite app on this phone. The app blocks <span data-b="name">Edge</span> unless this extension is running and allowed in <span data-b="private">InPrivate windows</span>, and keeps a backup of your rules so a reinstall brings them back. In the app open Status &gt; Browser extension, tap the token to copy it, and paste it here. There is no off switch on purpose: turning the extension off is what the app notices.</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
         <input type="text" id="pixel-token" autocomplete="off" style="flex:1;min-width:220px">
         <button type="button" id="pixel-save">Save token</button>
@@ -1339,6 +1341,15 @@ use exams priority 2                  # groups don't take a priority</pre>
       <label class="ffs-toggle-label" style="margin-top:6px"><input type="checkbox" id="gist-auto" checked><span>Sync automatically</span></label>
       <div class="hint" id="gist-status" style="margin-top:6px"></div>
       <div id="gist-url-row" hidden style="margin-top:6px"><span class="hint">Gist id for your other devices:</span> <input type="text" id="gist-url" readonly style="width:100%"></div>
+      <div id="suite-box" style="margin-top:10px">
+        <label for="device-name">This device's name</label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+          <input type="text" id="device-name" maxlength="60" autocomplete="off" style="flex:1;min-width:200px">
+          <button type="button" id="device-name-save" class="secondary">Save name</button>
+        </div>
+        <div class="hint" id="suite-status" style="margin-top:6px"></div>
+        <div class="hint">Also synced: your delay (longer wins at once, shorter waits), theme, accent, quick actions, messages to your partner (switching them off waits) and the partner lock (on only). Your GitHub token, the gist id, your AI key and AI setup stay on this device.</div>
+      </div>
     </div>
 
   <div class="ffs-shared ffs-quiet" hidden>
@@ -1463,6 +1474,7 @@ use exams priority 2                  # groups don't take a priority</pre>
   <script src="partner-core.js"></script>
   <script src="limits-core.js"></script>
   <script src="rules-core.js"></script>
+  <script src="suite-core.js"></script>
   <script src="rules-text.js"></script>
   <script src="rules-explain.js"></script>
   <script src="rules-edits.js"></script>
@@ -1489,5 +1501,6 @@ use exams priority 2                  # groups don't take a priority</pre>
   <script src="search-ui.js"></script>
   <script src="tools-ui.js"></script>
   <script src="guide-ui.js"></script>
+  <script src="suite-ui.js"></script>
 </body>
 </html>

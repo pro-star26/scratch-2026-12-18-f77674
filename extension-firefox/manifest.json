@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Focus Filter Suite",
-  "version": "2.79.1",
+  "version": "2.80.0",
   "description": "Block distractions with written rules: sites, time limits, scrolling and more. Loosening waits out a delay; tightening is instant.",
   "permissions": [
     "storage",
@@ -16,6 +16,7 @@
   ],
   "background": {
     "scripts": [
+      "browser.js",
       "clock.js",
       "quiet-core.js",
       "limits-core.js",
@@ -28,9 +29,11 @@
       "notify-core.js",
       "rules-share.js",
       "rules-apply.js",
+      "suite-core.js",
       "background.js",
       "mac-beat.js",
-      "pixel-core.js"
+      "pixel-core.js",
+      "suite-sync.js"
     ]
   },
   "content_scripts": [
@@ -178,6 +181,7 @@
       "js": [
         "clock.js",
         "sleep-core.js",
+        "suite-core.js",
         "content-sleep.js"
       ],
       "run_at": "document_start"
