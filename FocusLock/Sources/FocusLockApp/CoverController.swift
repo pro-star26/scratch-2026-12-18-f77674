@@ -282,7 +282,7 @@ final class CoverController {
             if let rect = isBlanked(cover.spec, app: app) ? window.bounds
                 : rect(for: cover.spec, index: index, pid: app.processIdentifier, window: window.bounds) {
                 let label = isBlanked(cover.spec, app: app)
-                    ? "Turn Accessibility back on for FocusLock to use this app" : cover.spec.label
+                    ? "Turn Accessibility back on for Focus Filter Suite to use this app" : cover.spec.label
                 show(index: index, label: label, rect: rect)
                 visible.insert(index)
             }

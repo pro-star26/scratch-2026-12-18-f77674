@@ -201,9 +201,9 @@ public enum ConfigDiff {
         case .disableHeartbeatGuard:
             return "Stop closing Firefox when a protected extension's heartbeat stops"
         case .disableProtection:
-            return "Turn off FocusLock's self-protection (its files could then be deleted)"
+            return "Turn off Focus Filter Suite's self-protection (its files could then be deleted)"
         case .uninstall:
-            return "Uninstall FocusLock"
+            return "Uninstall Focus Filter Suite"
         }
     }
 }

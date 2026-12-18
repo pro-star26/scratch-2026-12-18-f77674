@@ -31,18 +31,18 @@ public enum EngineError: Error, Equatable, CustomStringConvertible {
         case .notLocked: return "Nothing is locked right now, so there is nothing to unlock."
         case .alreadyPending: return "That is already waiting. Cancel it first if you want to ask again."
         case .nothingPending: return "That change is no longer waiting."
-        case .curfewActive: return "Quiet hours are on right now, so nothing that loosens FocusLock can be started. Stricter changes still work."
+        case .curfewActive: return "Quiet hours are on right now, so nothing that loosens Focus Filter Suite can be started. Stricter changes still work."
         case .aiNeedsKey: return "Save an API key first."
         case .invalidKey: return "That doesn't look like an API key."
         case .invalidCriteria: return "Write what the AI should block."
-        case .unknownApp: return "FocusLock doesn't know that app."
+        case .unknownApp: return "Focus Filter Suite doesn't know that app."
         case .badRule(let message): return message
         case .frictionWait(let seconds):
             return "\(Self.frictionPrefix) this loosens a rule with friction. Wait \(seconds) more second\(seconds == 1 ? "" : "s"), then ask again and confirm."
         case .noDowntime: return "There is no downtime running that can be ended. A timer lock can't be ended early."
         case .invalidPercent: return "The percentage must be between 100 and 1000."
         case .invalidCurfew: return "The curfew needs different start and end times."
-        case .lockActive: return "FocusLock can't be uninstalled while a lock is running. Wait for it to end."
+        case .lockActive: return "Focus Filter Suite can't be uninstalled while a lock is running. Wait for it to end."
         }
     }
 }

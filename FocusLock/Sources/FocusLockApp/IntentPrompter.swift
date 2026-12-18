@@ -86,7 +86,7 @@ final class IntentPrompter {
         if spec.contains("."), !spec.contains(" ") { url = workspace.urlForApplication(withBundleIdentifier: spec) }
         if url == nil, let path = AppLocator.find(spec) { url = URL(fileURLWithPath: path) }
         guard let found = url else {
-            toast.show(title: "\(spec) is allowed now", message: "Open it yourself: FocusLock couldn't find where it is installed.")
+            toast.show(title: "\(spec) is allowed now", message: "Open it yourself: Focus Filter Suite couldn't find where it is installed.")
             return
         }
         workspace.openApplication(at: found, configuration: NSWorkspace.OpenConfiguration()) { _, _ in }

@@ -42,12 +42,12 @@ enum AliveWatch {
             if whileLocked { engine.recordEvent("restartedWhileLocked", "The Mac restarted while a lock was on; the lock carried on.") }
         case .stopped(let seconds):
             guard !kit.isStandingDown else { return }       // an install or an uninstall on purpose
-            engine.recordEvent("serviceGap", "FocusLock was not running for about \(seconds) seconds while the Mac was awake.")
-            respond(engine, "FocusLock was stopped")
+            engine.recordEvent("serviceGap", "Focus Filter Suite was not running for about \(seconds) seconds while the Mac was awake.")
+            respond(engine, "Focus Filter Suite was stopped")
         case .unseenBoots(let count):
             guard !kit.isStandingDown else { return }
-            engine.recordEvent("unseenBoot", "The Mac started \(count) time(s) without FocusLock running (Safe Mode, or the service failed to start).")
-            respond(engine, "The Mac started without FocusLock")
+            engine.recordEvent("unseenBoot", "The Mac started \(count) time(s) without Focus Filter Suite running (Safe Mode, or the service failed to start).")
+            respond(engine, "The Mac started without Focus Filter Suite")
         }
     }
 

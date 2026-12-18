@@ -358,13 +358,13 @@ struct SetupChecklist: View {
                 Spacer()
                 Button("Hide") { hide() }.buttonStyle(.link)
             }
-            Text("FocusLock makes it slow to undo your own rules: making things stricter is instant, but loosening them waits out a delay you choose. This list goes away when the first three are done.")
+            Text("Focus Filter Suite makes it slow to undo your own rules: making things stricter is instant, but loosening them waits out a delay you choose. This list goes away when the first three are done.")
                 .font(.caption).foregroundColor(.secondary)
             item("The background service is running", done: SetupSteps.serviceRunning(model),
                  help: "It does the blocking, so closing this window changes nothing. If this stays unticked, run scripts/install-dev.sh.",
                  button: nil)
             item("Choose how long loosening waits", done: SetupSteps.hasDelay(model),
-                 help: "With no wait, everything can be undone instantly and FocusLock is only a suggestion.",
+                 help: "With no wait, everything can be undone instantly and Focus Filter Suite is only a suggestion.",
                  button: ("Set it", { model.section = .rules }))
             item("Add your first rule", done: SetupSteps.hasRule(model),
                  help: "Pick a website or app to block. You can also bring your list across from the browser extension.",
@@ -373,9 +373,9 @@ struct SetupChecklist: View {
                 .font(.caption).foregroundColor(.orange).fixedSize(horizontal: false, vertical: true)
             Text("Also worth doing").font(.subheadline).foregroundColor(.secondary).padding(.top, 4)
             item("Keep the browser extension installed", done: !model.saved.protectedExtensions.isEmpty,
-                 help: "FocusLock can install it for you and close the browser if it is removed or switched off, so save what you are typing in the browser first. Chrome and Edge then say \"Managed by your organization\": that is just how the install is forced.",
+                 help: "Focus Filter Suite can install it for you and close the browser if it is removed or switched off, so save what you are typing in the browser first. Chrome and Edge then say \"Managed by your organization\": that is just how the install is forced.",
                  button: ("Browsers", { model.section = .protection }))
-            item("Let FocusLock cover parts of apps", done: model.accessibilityOK,
+            item("Let Focus Filter Suite cover parts of apps", done: model.accessibilityOK,
                  help: "Needs the Accessibility permission. Skip it if you will never use covers.",
                  button: ("Allow...", { AX.openSettings() }))
             item("Pick a partner", done: false,
@@ -410,7 +410,7 @@ enum ProtectionPage: String, CaseIterable, Identifiable {
 
 struct ProtectionView: View {
     @ObservedObject var model: SettingsModel
-    @StateObject private var order = SectionOrder("protection", [("checks", "Is everything working?"), ("limits", "What FocusLock can't stop")])
+    @StateObject private var order = SectionOrder("protection", [("checks", "Is everything working?"), ("limits", "What Focus Filter Suite can't stop")])
 
     var body: some View {
         VStack(spacing: 0) {
@@ -454,8 +454,8 @@ struct ProtectionView: View {
 struct LimitsNote: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("What FocusLock can't stop").font(.headline)
-            Text("FocusLock adds friction: it makes undoing your rules slow and deliberate. It is not a wall.")
+            Text("What Focus Filter Suite can't stop").font(.headline)
+            Text("Focus Filter Suite adds friction: it makes undoing your rules slow and deliberate. It is not a wall.")
                 .font(.callout)
             ForEach(Self.points, id: \.self) { point in
                 HStack(alignment: .top, spacing: 8) {
@@ -467,10 +467,10 @@ struct LimitsNote: View {
     }
 
     static let points = [
-        "Someone with this Mac's administrator password can remove FocusLock. The wait and a partner password make that slow, not impossible.",
-        "Starting the Mac in Recovery or Safe mode, or from another disk, runs without FocusLock.",
+        "Someone with this Mac's administrator password can remove Focus Filter Suite. The wait and a partner password make that slow, not impossible.",
+        "Starting the Mac in Recovery or Safe mode, or from another disk, runs without Focus Filter Suite.",
         "Other devices (your phone, another computer) are not covered by these rules.",
-        "A website, app or browser you haven't named or set up isn't blocked. FocusLock only knows what you tell it.",
+        "A website, app or browser you haven't named or set up isn't blocked. Focus Filter Suite only knows what you tell it.",
         "A browser that can't be forced to install the extension (some Chrome setups on a personal Mac) can't be watched, so it is left open.",
     ]
 }
@@ -516,7 +516,7 @@ struct SharingView: View {
                     Section("Bring rules in") {
                         row("Import from the browser extension...", "Reads a list of sites or rules exported from the Focus Filter extension and shows what it would add first.", "import-extension")
                         row("Import a focus-rules.json file...", "A shared file of blocks, limits and downtime. Anything that loosens your rules waits out your delay, like any other change.", "import-rules")
-                        row("Follow a shared link...", "Paste the raw link to a focus-rules.json once; FocusLock re-reads it every 30 minutes.", "gist")
+                        row("Follow a shared link...", "Paste the raw link to a focus-rules.json once; Focus Filter Suite re-reads it every 30 minutes.", "gist")
                     }
                 } else {
                     Section("Send rules out") {
@@ -580,7 +580,7 @@ struct WarningsView: View {
                 Toggle("5 minutes before", isOn: binding(5))
                 Toggle("1 minute before", isOn: binding(1))
                 Toggle("Also send a macOS notification", isOn: $notify)
-                Text("Time limits still warn at 5 and 1 minutes left. Notifications need FocusLock to be allowed in System Settings > Notifications.")
+                Text("Time limits still warn at 5 and 1 minutes left. Notifications need Focus Filter Suite to be allowed in System Settings > Notifications.")
                     .font(.caption).foregroundColor(.secondary)
             }
         }
@@ -673,7 +673,7 @@ struct NewRuleSheet: View {
             case .allow: return "An exception to a block."
             case .limit: return "Closed once you've used it for this long today. Apps only."
             case .lock: return "A full-screen lock at set times."
-            case .quiet: return "While it is on, nothing that loosens FocusLock can be started, and waiting changes stop counting down."
+            case .quiet: return "While it is on, nothing that loosens Focus Filter Suite can be started, and waiting changes stop counting down."
             case .intent: return "Opens only after you say what you're there for and for how long."
             }
         }
@@ -791,7 +791,7 @@ struct NewRuleSheet: View {
                 if kind == .quiet {
                     Picker("On", selection: $days) { ForEach(Days.allCases) { Text($0.rawValue).tag($0) } }
                         .pickerStyle(.segmented)
-                    Toggle("Don't allow starting anything that loosens FocusLock", isOn: $quietBlocks)
+                    Toggle("Don't allow starting anything that loosens Focus Filter Suite", isOn: $quietBlocks)
                     Toggle("Pause changes that are waiting (they don't count down)", isOn: $quietPauses)
                         .disabled(!quietBlocks && !quietPauses)
                 }

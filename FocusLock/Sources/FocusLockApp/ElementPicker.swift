@@ -35,7 +35,7 @@ struct PickedElement {
             let h = min(1 - y, frame.height / window.height)
             if w > 0.005, h > 0.005 { spec.region = [x, y, w, h] }
         }
-        spec.label = (title ?? textInside).map { "Covered: " + $0 } ?? "Covered by FocusLock"
+        spec.label = (title ?? textInside).map { "Covered: " + $0 } ?? "Covered by Focus Filter Suite"
         return spec
     }
 }

@@ -207,7 +207,7 @@ struct PartnerView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("A partner password is held by someone else. With it set, every change that loosens FocusLock needs the password as well as the delay: the delay runs first, then the change waits for your partner to type it. Making things stricter never needs it.")
+                Text("A partner password is held by someone else. With it set, every change that loosens Focus Filter Suite needs the password as well as the delay: the delay runs first, then the change waits for your partner to type it. Making things stricter never needs it.")
                     .font(.callout).foregroundColor(.secondary)
                 if !message.isEmpty { Text(message).foregroundColor(.orange) }
                 if !info.isSet {
@@ -295,7 +295,7 @@ struct PartnerView: View {
                 var parts = URLComponents()
                 parts.scheme = "mailto"
                 parts.path = address
-                parts.queryItems = [URLQueryItem(name: "subject", value: "My FocusLock week"), URLQueryItem(name: "body", value: body)]
+                parts.queryItems = [URLQueryItem(name: "subject", value: "My Focus Filter Suite week"), URLQueryItem(name: "body", value: body)]
                 if let url = parts.url { NSWorkspace.shared.open(url) }
             }
         }

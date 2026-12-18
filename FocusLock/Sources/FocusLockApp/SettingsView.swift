@@ -10,7 +10,7 @@ struct OfflineBanner: View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundColor(.orange)
-            Text("Can't reach the FocusLock background service. Locks and settings won't work until it is running.")
+            Text("Can't reach the Focus Filter Suite background service. Locks and settings won't work until it is running.")
                 .font(.callout)
             Spacer()
         }
@@ -283,7 +283,7 @@ struct DownloadGuardEditor: View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle("Check yt-dlp downloads", isOn: $enabled)
                 .disabled(!hasKey && !saved.enabled)
-            Text("When yt-dlp starts, FocusLock pauses it, looks the video up, and asks the AI whether it is in one of the categories below. If it is, the download is stopped; if not, it carries on. A download that can't be checked (no key, offline, a batch file, a search) is stopped. Only the video's title, channel and description are sent.")
+            Text("When yt-dlp starts, Focus Filter Suite pauses it, looks the video up, and asks the AI whether it is in one of the categories below. If it is, the download is stopped; if not, it carries on. A download that can't be checked (no key, offline, a batch file, a search) is stopped. Only the video's title, channel and description are sent.")
                 .font(.caption)
                 .foregroundColor(.secondary)
 
@@ -491,7 +491,7 @@ struct LockSections: View {
                     Text("Nothing is waiting.")
                         .foregroundColor(.secondary)
                 }
-                Text("Anything that makes FocusLock stricter happens straight away. Anything that makes it looser (removing a schedule, app, website or protected extension, shortening the delay, uninstalling) waits for the delay of the tab it belongs to (set at the bottom of each tab, none by default). Cancelling a waiting change is instant.")
+                Text("Anything that makes Focus Filter Suite stricter happens straight away. Anything that makes it looser (removing a schedule, app, website or protected extension, shortening the delay, uninstalling) waits for the delay of the tab it belongs to (set at the bottom of each tab, none by default). Cancelling a waiting change is instant.")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -509,17 +509,17 @@ struct LockSections: View {
             }
 
             Section("Protection") {
-                Toggle("Keep FocusLock's own files locked down all the time", isOn: Binding(
+                Toggle("Keep Focus Filter Suite's own files locked down all the time", isOn: Binding(
                     get: { model.status?.protectionOn ?? true },
                     set: { model.setProtection($0) }
                 ))
                 .disabled(!reachable)
-                Text("On: FocusLock's files can't be deleted or changed, even by an administrator, and a second background service restarts FocusLock if it is stopped. That holds all the time, and always during a lock. Turning it on is instant. Turning it off is a looser change: it waits the longest delay of all the tabs (\(model.longestDelayText)). Removing FocusLock works the same way: ask below and it happens after that delay, if nothing is locked then.")
+                Text("On: Focus Filter Suite's files can't be deleted or changed, even by an administrator, and a second background service restarts Focus Filter Suite if it is stopped. That holds all the time, and always during a lock. Turning it on is instant. Turning it off is a looser change: it waits the longest delay of all the tabs (\(model.longestDelayText)). Removing Focus Filter Suite works the same way: ask below and it happens after that delay, if nothing is locked then.")
                     .font(.caption)
                     .foregroundColor(.secondary)
                 Button("Show recent tamper events") { model.showEvents() }
                     .disabled(!reachable)
-                Button("Uninstall FocusLock...") { model.uninstall() }
+                Button("Uninstall Focus Filter Suite...") { model.uninstall() }
                     .disabled(!reachable || isLocked || model.status?.pendingUninstall != nil)
             }
         }
@@ -552,7 +552,7 @@ struct SchedulesTab: View {
                         .foregroundColor(.secondary)
                     Text("No schedules yet")
                         .font(.headline)
-                    Text("Add a downtime window, like every night from 22:00 to 07:00, and FocusLock locks by itself.")
+                    Text("Add a downtime window, like every night from 22:00 to 07:00, and Focus Filter Suite locks by itself.")
                         .multilineTextAlignment(.center)
                         .foregroundColor(.secondary)
                         .frame(maxWidth: 360)
@@ -605,7 +605,7 @@ struct ScheduleSections: View {
         Group {
             Section("Schedules") {
                 if model.draft.schedules.isEmpty {
-                    Text("No schedules yet. Add a downtime window, like every night from 22:00 to 07:00, and FocusLock locks by itself.")
+                    Text("No schedules yet. Add a downtime window, like every night from 22:00 to 07:00, and Focus Filter Suite locks by itself.")
                         .foregroundColor(.secondary)
                 }
                 ForEach(model.draft.schedules) { schedule in
@@ -1044,7 +1044,7 @@ struct ExtensionsTab: View {
                     set: { model.setHeartbeatGuard($0) }
                 ))
                 .disabled(model.status == nil)
-                Text("Only for extensions built to check in with FocusLock. Firefox is watched from the start; Zen and Chrome-style browsers are watched once their extension has checked in once. A browser with no check-in for about 90 seconds is closed. Switching this on is instant; switching it off waits this page's delay.")
+                Text("Only for extensions built to check in with Focus Filter Suite. Firefox is watched from the start; Zen and Chrome-style browsers are watched once their extension has checked in once. A browser with no check-in for about 90 seconds is closed. Switching this on is instant; switching it off waits this page's delay.")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -1087,7 +1087,7 @@ struct ExtensionsTab: View {
                 }
             }
             Divider()
-            Text("FocusLock tells Firefox to install these itself, which removes the Remove and Disable buttons. If one still goes missing, or isn't allowed in private windows, Firefox is closed until it is back. Firefox only installs signed extensions, so use a file signed on addons.mozilla.org. Adding one is instant; removing one waits for this tab's delay. With no schedule an extension is protected all the time; with schedules, only while one is open (and during any lock). Press Save to apply.")
+            Text("Focus Filter Suite tells Firefox to install these itself, which removes the Remove and Disable buttons. If one still goes missing, or isn't allowed in private windows, Firefox is closed until it is back. Firefox only installs signed extensions, so use a file signed on addons.mozilla.org. Adding one is instant; removing one waits for this tab's delay. With no schedule an extension is protected all the time; with schedules, only while one is open (and during any lock). Press Save to apply.")
                 .font(.caption)
                 .foregroundColor(.secondary)
                 .padding(10)
@@ -1137,7 +1137,7 @@ struct CurfewTab: View {
 
     private func curfewActiveText(_ ends: TimeInterval) -> String {
         var parts: [String] = []
-        if saved.blocksLoosening { parts.append("nothing that loosens FocusLock can be started") }
+        if saved.blocksLoosening { parts.append("nothing that loosens Focus Filter Suite can be started") }
         if saved.pausesDelays { parts.append("waiting delays are paused") }
         if parts.isEmpty { return "Both curfew rules are switched off. Curfew hours end in \(OverlayController.format(ends))." }
         let joined = parts.joined(separator: " and ")
@@ -1178,7 +1178,7 @@ struct CurfewTab: View {
                 }
                 Toggle("Block starting looser changes during these hours", isOn: $blocksLoosening)
                 Toggle("Pause waiting delays during these hours", isOn: $pausesDelays)
-                Text("Block starting: during these hours you can't start anything that loosens FocusLock (removing a schedule, app, website or extension, loosening a schedule, shortening any delay, uninstalling). Stricter changes still work. Pause delays: a change that is already waiting stops counting down during these hours and carries on afterwards (nothing is lost). Turning the curfew on, widening it or switching a toggle on is instant. Turning it off, narrowing it or switching a toggle off waits the delay below, and can be started at any time.")
+                Text("Block starting: during these hours you can't start anything that loosens Focus Filter Suite (removing a schedule, app, website or extension, loosening a schedule, shortening any delay, uninstalling). Stricter changes still work. Pause delays: a change that is already waiting stops counting down during these hours and carries on afterwards (nothing is lost). Turning the curfew on, widening it or switching a toggle on is instant. Turning it off, narrowing it or switching a toggle off waits the delay below, and can be started at any time.")
                     .font(.caption)
                     .foregroundColor(.secondary)
                 Button("Apply") {

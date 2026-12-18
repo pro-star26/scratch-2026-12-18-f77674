@@ -94,7 +94,7 @@ struct LocalModelWarning: View {
                 }
                 URLSession.shared.dataTask(with: url) { _, response, _ in
                     DispatchQueue.main.async {
-                        message = response != nil ? "" : "The local model isn't running. With an API key saved, AI checks are going to Claude, which costs money; without one they are off. FocusLock is trying to start it; if this stays, check that Ollama is installed."
+                        message = response != nil ? "" : "The local model isn't running. With an API key saved, AI checks are going to Claude, which costs money; without one they are off. Focus Filter Suite is trying to start it; if this stays, check that Ollama is installed."
                     }
                 }.resume()
             }

@@ -753,7 +753,7 @@ extension LockEngine {
            let verdict = record.verdict, verdict.blocked {
             return BlockExplanation(why: "The AI app filter blocked it: \(verdict.reason)")
         }
-        return BlockExplanation(why: "FocusLock blocked it.")
+        return BlockExplanation(why: "Focus Filter Suite blocked it.")
     }
 
     /// The enforcer calls this when it closes something. Writes the "why" log and feeds `strikes`; for an `intent`
@@ -838,7 +838,7 @@ extension LockEngine {
             let now = clock.now()
             // Only an answer to a question FocusLock asked (it asks when it has just closed the app).
             guard (state.intentPrompts ?? []).contains(where: { $0.spec.lowercased() == key && now.timeIntervalSince($0.at) < 120 }) else {
-                throw EngineError.badRule("Open \(spec) first: FocusLock asks what it is for when it closes it.")
+                throw EngineError.badRule("Open \(spec) first: Focus Filter Suite asks what it is for when it closes it.")
             }
             var sessions = (state.intentSessions ?? []).filter { $0.spec.lowercased() != key && $0.endsAt > now }
             sessions.append(IntentSession(spec: spec, endsAt: now.addingTimeInterval(TimeInterval(minutes * 60))))

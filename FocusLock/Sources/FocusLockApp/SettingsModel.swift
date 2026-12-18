@@ -105,7 +105,7 @@ final class SettingsModel: ObservableObject {
     // MARK: - Status text
 
     var statusHeadline: String {
-        guard let s = status else { return "Can't reach the FocusLock service" }
+        guard let s = status else { return "Can't reach the Focus Filter Suite service" }
         if s.isLocked {
             let left = [s.timerRemaining, s.scheduleEndsIn].compactMap { $0 }.max()
             return "Locked" + (left.map { " - \(OverlayController.format($0)) left" } ?? "")
@@ -122,7 +122,7 @@ final class SettingsModel: ObservableObject {
             parts.append(s.reason.isEmpty ? "Full lock" : "Full lock (" + s.reason + ")")
         }
         if !s.clockVerified { parts.append("Network time not confirmed yet") }
-        if s.tamperSuspected { parts.append("Your clock was changed, so FocusLock is using network time") }
+        if s.tamperSuspected { parts.append("Your clock was changed, so Focus Filter Suite is using network time") }
         return parts.joined(separator: " - ")
     }
 
@@ -215,14 +215,14 @@ final class SettingsModel: ObservableObject {
     /// Writes the saved settings (not unsaved edits) to a file the user picks.
     func exportSettings() {
         guard let status = status else {
-            flash("FocusLock's background service can't be reached, so there is nothing to export yet.", error: true)
+            flash("Focus Filter Suite's background service can't be reached, so there is nothing to export yet.", error: true)
             return
         }
         let file = SettingsBackup.make(config: saved, status: status, at: Date())
         let panel = NSSavePanel()
-        panel.title = "Export FocusLock settings"
+        panel.title = "Export Focus Filter Suite settings"
         panel.prompt = "Export"
-        panel.nameFieldStringValue = "FocusLock settings.json"
+        panel.nameFieldStringValue = "Focus Filter Suite settings.json"
         panel.allowedContentTypes = [.json]
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return }
@@ -238,7 +238,7 @@ final class SettingsModel: ObservableObject {
     /// delays and curfew follow the normal rules.
     func importSettings() {
         guard status != nil else {
-            flash("FocusLock's background service can't be reached, so settings can't be imported yet.", error: true)
+            flash("Focus Filter Suite's background service can't be reached, so settings can't be imported yet.", error: true)
             return
         }
         guard !isDirty else {
@@ -246,7 +246,7 @@ final class SettingsModel: ObservableObject {
             return
         }
         let panel = NSOpenPanel()
-        panel.title = "Import FocusLock settings"
+        panel.title = "Import Focus Filter Suite settings"
         panel.prompt = "Choose"
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
@@ -508,8 +508,8 @@ final class SettingsModel: ObservableObject {
 
     func uninstall() {
         let ok = Dialogs.confirm(
-            title: "Uninstall FocusLock?",
-            message: "FocusLock will remove itself \(afterLongest) (the longest delay of any tab), and only if nothing is locked then. You can cancel the request before that.",
+            title: "Uninstall Focus Filter Suite?",
+            message: "Focus Filter Suite will remove itself \(afterLongest) (the longest delay of any tab), and only if nothing is locked then. You can cancel the request before that.",
             yes: "Request uninstall", no: "Cancel"
         )
         guard ok else { return }
@@ -630,7 +630,7 @@ final class SettingsModel: ObservableObject {
             return nil
         }
         if BlockMatcher.protectedBundleIDs.contains(identifier.lowercased()) {
-            flash("\(fallback) can't be blocked because macOS or FocusLock needs it.", error: true)
+            flash("\(fallback) can't be blocked because macOS or Focus Filter Suite needs it.", error: true)
             return nil
         }
         return "block app:\(identifier) when locked   # \(fallback)"
@@ -675,7 +675,7 @@ final class SettingsModel: ObservableObject {
                 ?? (bundle.object(forInfoDictionaryKey: "CFBundleName") as? String)
                 ?? fallbackName
             if BlockMatcher.protectedBundleIDs.contains(identifier.lowercased()) {
-                flash("\(name) can't be blocked because macOS or FocusLock needs it.", error: true)
+                flash("\(name) can't be blocked because macOS or Focus Filter Suite needs it.", error: true)
                 continue
             }
             let alreadyThere = draft.blockedApps.contains { $0.bundleID?.lowercased() == identifier.lowercased() }
@@ -694,7 +694,7 @@ final class SettingsModel: ObservableObject {
         ) else { return }
         let text = typed.trimmingCharacters(in: .whitespaces)
         guard text.count >= 3 else {
-            flash("Use at least 3 letters so FocusLock doesn't block too much.", error: true)
+            flash("Use at least 3 letters so Focus Filter Suite doesn't block too much.", error: true)
             return
         }
         if !draft.blockedApps.contains(where: { $0.nameContains?.lowercased() == text.lowercased() }) {
@@ -710,11 +710,11 @@ final class SettingsModel: ObservableObject {
         ) else { return }
         let text = typed.trimmingCharacters(in: .whitespaces)
         guard text.count >= 3 else {
-            flash("Use at least 3 letters so FocusLock doesn't block too much.", error: true)
+            flash("Use at least 3 letters so Focus Filter Suite doesn't block too much.", error: true)
             return
         }
         if text.lowercased().contains("focuslock") {
-            flash("FocusLock can't block itself.", error: true)
+            flash("Focus Filter Suite can't block itself.", error: true)
             return
         }
         if !draft.blockedApps.contains(where: { $0.scriptContains?.lowercased() == text.lowercased() }) {

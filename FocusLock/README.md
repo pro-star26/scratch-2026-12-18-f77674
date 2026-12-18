@@ -1,9 +1,11 @@
-# FocusLock
+# Focus Filter Suite for Mac
+
+(The code, bundle IDs, launchd labels, `/var/db/focuslock`, binaries and `focuslockctl` keep the old FocusLock name so upgrades keep working.)
 
 A Cold Turkey-style blocker for macOS: block apps and sites on a schedule or for a fixed
 time ("lock me out for 20 minutes"), resistant to clock changes. Instead of a password it uses
 **delays**, the same model as the Focus Filter Suite extension: every tab has its own delay
-(default none). Anything that makes FocusLock stricter happens at once; anything that makes it
+(default none). Anything that makes Focus Filter Suite stricter happens at once; anything that makes it
 looser waits out the delay of the tab it belongs to.
 
 > **Status: early dev build.** The core logic and its unit tests (51) have been run on a real
@@ -22,7 +24,7 @@ the bottom of the tab. The default is 0, so nothing is slowed down until you rai
 | Add a schedule, app, website or protected Firefox extension | **Schedules / Apps / Websites / Extensions:** remove one (not during curfew hours) |
 | Make a schedule longer, add days, or strengthen its mode | **Schedules:** shorten it, remove days, disable it, weaken its mode |
 | Make a tab's delay longer | Make a tab's delay shorter (waits that tab's *current* delay) |
-| Cancel a waiting looser change ("I changed my mind") | **Uninstall FocusLock** waits the *longest* delay of all tabs (never while locked) |
+| Cancel a waiting looser change ("I changed my mind") | **Uninstall Focus Filter Suite** waits the *longest* delay of all tabs (never while locked) |
 
 **AI filter (AI tab).** Paste an Anthropic API key, write what should be blocked (there is a default
 you can edit) and switch it on. The background service lists every installed app
@@ -44,13 +46,13 @@ within a minute.
 - Not covered: Homebrew formulae, scripts and other command-line programs.
 
 **Curfew.** An optional daily window (say 22:00-06:00) during which you can't *start* anything
-that loosens FocusLock: removing things, loosening a schedule, shortening any delay, uninstalling.
+that loosens Focus Filter Suite: removing things, loosening a schedule, shortening any delay, uninstalling.
 Stricter changes still work and changes that were already waiting still finish. Turning the curfew
 on or widening it is instant. Turning it off or narrowing it waits the **Curfew tab's own delay**,
 and that request can be started at any time, even inside the window (otherwise you could never
 turn it off). `focuslockctl curfew on 22:00 06:00` / `curfew off`.
 
-**Always-on protection.** FocusLock's own files (the daemon, the watchdog, the app, the launch files and
+**Always-on protection.** Focus Filter Suite's own files (the daemon, the watchdog, the app, the launch files and
 the backups) carry the immutable flag all the time, not only during a lock, so they can't be deleted or
 changed, even with `sudo rm`, until the flag is cleared. A lock always forces it on. Turning it on is
 instant. Turning it off (Lock tab > Protection, or `focuslockctl protection off`) is a looser change: it
@@ -95,10 +97,10 @@ Waiting changes count down on the monotonic clock like a timer, so moving the da
 an offline reboot can't speed them up. They show in the Lock tab ("Waiting changes") and in
 `focuslockctl status`. There is no password any more: the delays are the only bypass.
 
-## The FocusLock app
+## The Focus Filter Suite app
 
 `scripts/install-dev.sh` installs **FocusLock.app** into /Applications and a background
-service. Open FocusLock from Applications / Spotlight / the Dock to get the settings window
+service. Open Focus Filter Suite from Applications / Spotlight / the Dock to get the settings window
 (there is no menu-bar icon; right-click the Dock icon for the quick lock actions):
 
 - **Lock** - status, start a lock now (20 min / 1 h / 2 h or any length), waiting changes (with Cancel), protection and uninstall. A running lock can't be ended early.
@@ -168,7 +170,7 @@ focuslockctl set-delay websites 600          # that tab's delay in seconds: long
 **Trying the delays quickly:** set a tab's delay low with `focuslockctl set-delay rules 60`
 (longer is instant, shorter waits the old delay), then watch a removal take effect. There is no kill switch
 and no dev removal script: protected files are restored and the services restart if they are stopped. Logs:
-`/var/log/focuslockd.log`. The supported way to remove FocusLock is `focuslockctl uninstall`.
+`/var/log/focuslockd.log`. The supported way to remove Focus Filter Suite is `focuslockctl uninstall`.
 
 ## How the requirements are met
 
@@ -180,7 +182,7 @@ and no dev removal script: protected files are restored and the services restart
 | Reboot / sleep tricks | Sleep counts (continuous clock). After a reboot only uptime is credited immediately; time spent off is credited only once network time confirms it. Unverified or offline => lock gets longer, never shorter. |
 | Looser changes are slow, stricter ones are instant | The delay rule above. Every looser change goes into a queue inside the daemon with a countdown on the monotonic clock; the app, CLI and overlay can only add to the queue or cancel from it. |
 | Can't shorten a running lock | `startTimer` only extends or upgrades; it never shortens or downgrades. |
-| Never kill the system | `BlockMatcher` has a protected list (Finder, loginwindow, Dock, WindowServer, `/System/Library`, `/usr/bin`... and FocusLock itself). |
+| Never kill the system | `BlockMatcher` has a protected list (Finder, loginwindow, Dock, WindowServer, `/System/Library`, `/usr/bin`... and Focus Filter Suite itself). |
 
 ## Honest limits
 
@@ -209,7 +211,7 @@ and no dev removal script: protected files are restored and the services restart
 
 ## Stage 4: hardening (built)
 
-What now happens while FocusLock is installed:
+What now happens while Focus Filter Suite is installed:
 
 | Attack | What stops or undoes it |
 |---|---|
@@ -237,7 +239,7 @@ on addons.mozilla.org (unlisted is fine). Another browser, or a fresh Firefox pr
 had the add-on, is not covered by the fallback (the policy still installs it there). Adding an
 extension is instant; removing one waits for the Extensions tab's delay.
 
-**Supported removal:** *Open FocusLock > Lock tab > Uninstall FocusLock...*, or `focuslockctl
+**Supported removal:** *Open Focus Filter Suite > Lock tab > Uninstall Focus Filter Suite...*, or `focuslockctl
 uninstall`. It is a looser change, so it waits for the longest delay of any tab, is refused while a lock is running
 (and dropped if one is running when the delay ends), and can be cancelled while it waits. When
 it fires, the daemon unlocks the files, tells both services to stand down, and runs a one-shot
@@ -277,14 +279,14 @@ A global setting (Lock tab, or `focuslockctl reduction percent N delay S`). Shor
 ## Curfew rules
 
 The curfew hours have two separate switches (Curfew tab, or `focuslockctl curfew blocks|pauses on|off`):
-- **Block starting looser changes** - during the hours, nothing that loosens FocusLock can be started (the original behaviour).
+- **Block starting looser changes** - during the hours, nothing that loosens Focus Filter Suite can be started (the original behaviour).
 - **Pause waiting delays** - during the hours, changes that are already waiting stop counting down and carry on afterwards. Only the time outside the hours counts; nothing is voided.
 
 Both are on by default (a curfew saved before this existed keeps both on). Switching a rule on is instant; switching one off, like narrowing or turning off the curfew, waits the Curfew delay (which itself pauses during the hours when pausing is on).
 
 ## Firefox heartbeat guard
 
-Besides the force-install policy and the profile watcher, FocusLock can require a heartbeat from the Focus Filter Suite extension: it sends a small request to a localhost-only listener once a minute (port and secret come from the policy file, see `docs/extension-heartbeat.md`). If Firefox is running and no valid beat arrives for 90 s (60 s after launch), Firefox is closed. This also catches safe mode, a disabled or broken extension and a profile without the policy. It applies from the first run, so until the extension is installed and beating, Firefox is closed again each time it is opened. The same listener lets the extension keep its settings with FocusLock (`PUT /state`) and take them back after a reinstall (`GET /state`, `GET /rules`); see `docs/extension-heartbeat.md`. Zen gets the same policy (`/Library/Preferences/app.zen-browser.zen.plist`) and is guarded from the moment it has sent a heartbeat while it was the only browser running; until then it is left alone. Toggle: Extensions tab or `focuslockctl heartbeat on|off`; on is instant, off waits the Extensions tab delay and can't be started during curfew.
+Besides the force-install policy and the profile watcher, Focus Filter Suite can require a heartbeat from the Focus Filter Suite extension: it sends a small request to a localhost-only listener once a minute (port and secret come from the policy file, see `docs/extension-heartbeat.md`). If Firefox is running and no valid beat arrives for 90 s (60 s after launch), Firefox is closed. This also catches safe mode, a disabled or broken extension and a profile without the policy. It applies from the first run, so until the extension is installed and beating, Firefox is closed again each time it is opened. The same listener lets the extension keep its settings with Focus Filter Suite (`PUT /state`) and take them back after a reinstall (`GET /state`, `GET /rules`); see `docs/extension-heartbeat.md`. Zen gets the same policy (`/Library/Preferences/app.zen-browser.zen.plist`) and is guarded from the moment it has sent a heartbeat while it was the only browser running; until then it is left alone. Toggle: Extensions tab or `focuslockctl heartbeat on|off`; on is instant, off waits the Extensions tab delay and can't be started during curfew.
 
 Limit: Firefox, running as you, has to read the secret from the policy file, so a determined local user could read it and send beats by hand. It stops accidents and casual bypasses, not a determined one.
 
@@ -326,7 +328,7 @@ block app:Steam when work delay 2h
 - **Conditions:** `09:00-17:00`, `weekdays`, `weekends`, `mon,tue`, `daily`, `downtime` (a downtime schedule is running, or a `downtime` rule matches), `usage app:Steam over 20m`, names from `define`, combined with `and` / `or` / `not` / brackets.
 - **Which rule wins:** the most specific target; `unblock` / `unallow` cancel a block / allow of the same or broader scope; at the same level block beats allow.
 - **Apps and sites:** apps are matched by bundle ID or name (3+ letters, contains). Websites are blocked as a whole domain by the browser extension. Rules can't hide parts of a web page (`hide`) or time a website: those need the browser extension.
-- **Time limits:** a limit is a rule that blocks the app once its time today is used up. The FocusLock app reports which app is in front every 5 seconds and the daemon counts it per local day. Killing the app stops the counting until it is relaunched.
+- **Time limits:** a limit is a rule that blocks the app once its time today is used up. The Focus Filter Suite app reports which app is in front every 5 seconds and the daemon counts it per local day. Killing the app stops the counting until it is relaunched.
 - **AI checks:** `check CATEGORIES on app:NAME` asks Claude (the same API key as the AI tab) whether the app is mainly about those categories, once per app and category list. Blocked if it matches, and blocked after 90 seconds if the AI can't be reached, until it answers. Only the app's name, bundle ID and store category are sent.
 - **Delays (own Rules tab delay):** adding a rule that restricts (block, limit, check, downtime) is instant. Adding `allow`, `unblock` or `uncheck`, widening a named condition, or removing a restricting rule waits the Rules delay (a line's own `delay 2h` can only make it longer). Removing a loosening rule is instant. Curfew's "block starting looser changes" applies.
 - **Ghost rules:** a restricting rule that was removed stays listed as paused. Restoring it is instant; deleting it is instant (it enforces nothing).
@@ -339,7 +341,7 @@ block app:Steam when work delay 2h
 `check gaming on downloads` makes the yt-dlp guard judge each video against those categories (add `when ...` to limit the hours); `uncheck gaming on downloads` excuses one.
 
 ### Covers (element picker)
-Use "Pick an element to cover..." (Rules tab, or the Dock icon's menu): move over any app to highlight a part, scroll up/down for a bigger/smaller piece, click to choose, Esc to cancel. In apps that do not expose their parts to macOS (Obsidian and other Electron apps), drag a box instead: the covered area is saved as a position and size within the window. FocusLock adds a rule such as
+Use "Pick an element to cover..." (Rules tab, or the Dock icon's menu): move over any app to highlight a part, scroll up/down for a bigger/smaller piece, click to choose, Esc to cancel. In apps that do not expose their parts to macOS (Obsidian and other Electron apps), drag a box instead: the covered area is saved as a position and size within the window. Focus Filter Suite adds a rule such as
 `cover app:md.obsidian label "Web viewer" element "AXWebArea" region 0.300,0.100,0.700,0.800`
 and draws a solid barrier over that part of the app's window whenever the app is in front. `when ...` limits it to times or downtime.
 Adding a cover is instant; removing one waits the Rules delay (like any restricting rule). Needs the Accessibility permission (System Settings > Privacy & Security > Accessibility).
@@ -357,7 +359,7 @@ The element is found again by role/identifier/title; if it can't be found the sa
 `focuslockctl rules check` reads every rule and says what it does or what is wrong; `focuslockctl rules test app:Steam` says what the rules do to that app right now.
 
 ### Scripts as rule targets
-`block script:yt-dlp when weekdays` blocks any program whose name or first words contain "yt-dlp" (so `python3 yt-dlp ...` too). Scripts work in groups (`group tools = script:yt-dlp, script:ffmpeg`), with `when`, `when locked`, timed blocks and `lock` rules. At least 3 letters, and not FocusLock itself.
+`block script:yt-dlp when weekdays` blocks any program whose name or first words contain "yt-dlp" (so `python3 yt-dlp ...` too). Scripts work in groups (`group tools = script:yt-dlp, script:ffmpeg`), with `when`, `when locked`, timed blocks and `lock` rules. At least 3 letters, and not Focus Filter Suite itself.
 
 ### Ending a `lock` rule early
 
@@ -390,7 +392,7 @@ Time is counted from the app in front, so a week of history builds up from when 
 ### Menu-bar icon
 
 A small padlock (outline when nothing is locked, filled during a lock) sits in the menu bar. Its menu shows the
-state, opens FocusLock, starts the element picker, shows the weekly report and lists waiting changes.
+state, opens Focus Filter Suite, starts the element picker, shows the weekly report and lists waiting changes.
 
 ### Shared limits, goals, warnings
 
@@ -411,7 +413,7 @@ block app:Steam when campus
 ```
 
 The menu-bar padlock > **Where am I?** shows the Wi-Fi name and coordinates and offers ready-made `define` lines.
-The app reads them (macOS only shows a Wi-Fi name to apps allowed to use Location Services, so allow FocusLock under
+The app reads them (macOS only shows a Wi-Fi name to apps allowed to use Location Services, so allow Focus Filter Suite under
 System Settings > Privacy & Security > Location Services) and tells the daemon every 30 seconds. If nothing was
 reported in the last 10 minutes, or the permission is off, the Wi-Fi/place is *unknown*: `wifi "X"` and `near ...` do
 not match, so `not wifi "Home"` does. Write rules so that unknown lands on the strict side.
@@ -431,13 +433,13 @@ intent app:Discord
 intent app:Discord, app:Slack when 20:00-23:00
 ```
 
-The app is closed as soon as it opens. FocusLock asks what you want it for (Message someone, Look something up, A specific
+The app is closed as soon as it opens. Focus Filter Suite asks what you want it for (Message someone, Look something up, A specific
 task, Just a short break) and for how long (5, 10, 15 or 30 minutes), then opens the app for that long. A minute before the
 end a small message appears; when time is up the app is closed and you are asked again ("Your time in X is up"). Your
 answers are counted in the **weekly report** (sessions, minutes asked for and the reasons, per app). Adding an `intent`
 line is instant, removing it waits the Rules delay. A plain `block` on the same app beats `intent`. Each answer is you
 choosing to let yourself in, so it is a prompt for a pause, not a lock. Press **Not now** and it stays closed.
-Apps only (a website can't ask). Needs the FocusLock app running (it is, in the menu bar).
+Apps only (a website can't ask). Needs the Focus Filter Suite app running (it is, in the menu bar).
 
 ### Strikes
 
@@ -446,7 +448,7 @@ block app:Steam when strikes 3 in 1h
 block app:Steam when strikes 3        (the window defaults to 1h)
 ```
 
-Every time FocusLock closes an app is a strike against it (see the log below; attempts under 20 seconds apart count
+Every time Focus Filter Suite closes an app is a strike against it (see the log below; attempts under 20 seconds apart count
 once). Once an app has `N` strikes in the window, the line blocks it, and it stays blocked until enough strikes age out of
 the window, so `3 in 2h` means up to two more hours. Closing it because of a `strikes` line doesn't add strikes. Use it
 next to a softer rule: `block app:Steam when 20:00-23:00` plus `block app:Steam when strikes 3 in 2h`.
@@ -475,21 +477,21 @@ protect "Visual Studio Code"
 While the line exists, the daemon makes the app's bundle (in /Applications or ~/Applications) immutable, so it can't be
 trashed, moved or edited, and it **can't update itself** either. Name it as its file name (without .app) or its bundle ID;
 nothing is guessed. Removing the line waits the Rules delay and then clears the flag. The folder
-`Contents/Resources/distribution` is left alone so the Firefox policy FocusLock writes keeps working. It is checked every
+`Contents/Resources/distribution` is left alone so the Firefox policy Focus Filter Suite writes keeps working. It is checked every
 10 seconds. Like every protection here it is friction: root can clear the flag.
 
 ### Why was this blocked?
 
 Menu-bar padlock > **Why was this blocked?...** (also in the Rules tab, and `focuslockctl blocks`) shows what is blocked
-right now with the rule behind each, and the last 50 times FocusLock closed an app, with the reason in plain words and the
+right now with the rule behind each, and the last 50 times Focus Filter Suite closed an app, with the reason in plain words and the
 rule line. It covers apps and commands; a website blocked by the extension leaves no record in the app.
 
 ## Staying in force
 
-- Rules, limits and day counters use the time zone the Mac had when FocusLock first ran. If the Mac's zone changes, the new one is used only after a full day (travel is fine; shifting a window by changing the zone is not). It shows up in the weekly report.
-- The FocusLock app reports in every few seconds. If it stops (quit, unloaded, frozen), the daemon starts it again, and until it is back it counts the apps your limits watch while they run.
+- Rules, limits and day counters use the time zone the Mac had when Focus Filter Suite first ran. If the Mac's zone changes, the new one is used only after a full day (travel is fine; shifting a window by changing the zone is not). It shows up in the weekly report.
+- The Focus Filter Suite app reports in every few seconds. If it stops (quit, unloaded, frozen), the daemon starts it again, and until it is back it counts the apps your limits watch while they run.
 - An app named in a rule is recognised by its bundle ID as well as its name, so a renamed copy is still that app.
-- An `intent` session only opens as the answer to a question FocusLock asked after closing the app.
+- An `intent` session only opens as the answer to a question Focus Filter Suite asked after closing the app.
 
 ## History, stats, partner password, local AI, setup, import
 
@@ -497,16 +499,16 @@ All of these are in the menu-bar menu.
 
 - **Rule history and undo.** Every change to the rule lines is recorded, including changes that happen when a delay ends. Undo puts the lines back through the normal rules path: putting back something stricter is instant, putting back something looser waits the Rules delay.
 - **Stats.** Charts of minutes per day, per app (this week against last), goals met, and what you opened intent apps for.
-- **Partner password.** Somebody else sets a password. From then on, any change that loosens FocusLock (including an uninstall) waits its delay and then waits for the password too; stricter changes never need it. Five wrong tries lock the prompt for ten minutes. "I forgot it" removes the password after a week. The weekly report can be opened as an email draft to your partner (nothing is sent by itself).
-- **Local AI model.** Point FocusLock at Ollama on this Mac (`ollama pull llama3.2`) and every AI check (apps, `check` rules, downloads) uses it, with no API key to delete. Turning it off waits the AI delay.
+- **Partner password.** Somebody else sets a password. From then on, any change that loosens Focus Filter Suite (including an uninstall) waits its delay and then waits for the password too; stricter changes never need it. Five wrong tries lock the prompt for ten minutes. "I forgot it" removes the password after a week. The weekly report can be opened as an email draft to your partner (nothing is sent by itself).
+- **Local AI model.** Point Focus Filter Suite at Ollama on this Mac (`ollama pull llama3.2`) and every AI check (apps, `check` rules, downloads) uses it, with no API key to delete. Turning it off waits the AI delay.
 - **Setup guide.** Opens the first time the app runs and any time from the menu. Each step turns green when it is done.
-- **Import from the extension.** Pick a JSON or text export (site lists, or rule lines); FocusLock shows what it will add and what it left out, then adds plain rule lines. It is one-way: nothing flows back.
+- **Import from the extension.** Pick a JSON or text export (site lists, or rule lines); Focus Filter Suite shows what it will add and what it left out, then adds plain rule lines. It is one-way: nothing flows back.
 
 ## The shared focus-rules file
 
-FocusLock reads and writes the `focus-rules` v1 file shared with the browser extension and the Pixel app (menu: Import focus-rules.json, Focus-rules gist link, Export focus-rules.json).
+Focus Filter Suite reads and writes the `focus-rules` v1 file shared with the browser extension and the Pixel app (menu: Import focus-rules.json, Focus-rules gist link, Export focus-rules.json).
 
-- **Reading** is checked entry by entry; anything not understood is ignored and listed. `block` sites become `block site` rules, `downtime` windows become `lock HH:MM-HH:MM daily`, and `apps.mac` blocks become `block app:<bundle id>`. Two things can't be expressed and are left out with a note: blocks on part of a site (`path`) because FocusLock only blocks whole sites, and website time limits because the Mac can only time apps.
+- **Reading** is checked entry by entry; anything not understood is ignored and listed. `block` sites become `block site` rules, `downtime` windows become `lock HH:MM-HH:MM daily`, and `apps.mac` blocks become `block app:<bundle id>`. Two things can't be expressed and are left out with a note: blocks on part of a site (`path`) because Focus Filter Suite only blocks whole sites, and website time limits because the Mac can only time apps.
 - **Tightening applies at once.** When a later copy of the file no longer has something the file brought in earlier, removing it waits the Rules delay like any other loosening. Rules you wrote yourself are never removed because a file stopped mentioning them, and an older file than the one last imported is refused.
 - **A pasted gist link** is read once at paste time and then every half hour while the app runs (https only).
 - **Export** writes your sites, downtime and Mac apps. If you choose an existing file, its other entries (the extension's blocks and limits, the Pixel app's `apps.android`) are kept and only `apps.mac` is replaced.
@@ -530,15 +532,15 @@ A sidebar with Today, Rules, Protection, History, Backup & sharing and Settings.
 what needs attention (the same checks as Protection > Health, including each browser's last check-in), quick actions, and a
 getting-started list that disappears by itself once the service is running, a wait is set and there is a first rule.
 Rules > New rule... writes a rule from plain choices and shows the text version it produced.
-The menu-bar menu is just: status, Open FocusLock, Cover part of an app, a "things need attention" line, and what is waiting.
-Protection > Health also lists what FocusLock can't stop.
+The menu-bar menu is just: status, Open Focus Filter Suite, Cover part of an app, a "things need attention" line, and what is waiting.
+Protection > Health also lists what Focus Filter Suite can't stop.
 
 ### Warnings before things start
 Settings > Warnings: a banner (and optionally a macOS notification) 15, 5 and/or 1 minute before a `lock`, `downtime`, a `block` with a time
 window, or an older schedule starts. Each shows once a day. Time limits still warn at 5 and 1 minutes left.
 
 ### Quiet hours (a command)
-`quiet 23:00-07:00 daily` (any times and days, like `lock`). While it is in effect nothing that loosens FocusLock can be started
+`quiet 23:00-07:00 daily` (any times and days, like `lock`). While it is in effect nothing that loosens Focus Filter Suite can be started
 (removing or pausing a rule, allowing something, shortening a delay ...) and changes that are already waiting stop counting down
 (paused, not cancelled). `nolock` keeps only the pause; `nopause` keeps only the refusal. Adding the line is instant, removing it
 waits like any other rule (and can't be started during quiet hours themselves). It is separate from `lock`, which is a full-screen lock.
@@ -550,7 +552,7 @@ Several `quiet` lines add up. The Protection > Health page shows when it is in e
   about 20 s. Stopping all three at once (naming all three labels) still works for anyone with admin rights.
 - **Gap detection.** The daemon saves a stamp every 10 s. At its next start: the same boot with more than 45 s awake and not running
   means it was held down; a different boot with more than one start in between (read from `last reboot`, best effort) means the Mac
-  started without FocusLock (Safe Mode loads no third-party services). Either is recorded (`focuslockctl log`) and answered with a
+  started without Focus Filter Suite (Safe Mode loads no third-party services). Either is recorded (`focuslockctl log`) and answered with a
   30-minute full lock. A normal restart is only noted. Installs and uninstalls (the stand-down marker) are exempt.
 - **What this can't do.** It can't prevent Safe Mode, Recovery or booting from another disk, and an admin can still remove everything.
   For protection that holds against the admin, use MDM with a removal password.

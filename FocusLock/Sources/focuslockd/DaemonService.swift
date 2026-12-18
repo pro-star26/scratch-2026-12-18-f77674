@@ -24,7 +24,7 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockXPC {
         // compiled out there (and never configured in release), so any local process could drive the root daemon.
         let (requirement, pinned) = clientRequirements.current()
         if requirement == nil {
-            print("focuslockd: WARNING - no signed, root-owned FocusLock client found to pin (\(ClientRequirement.clientPaths().joined(separator: ", "))); accepting any local client until one is installed.")
+            print("focuslockd: WARNING - no signed, root-owned Focus Filter Suite client found to pin (\(ClientRequirement.clientPaths().joined(separator: ", "))); accepting any local client until one is installed.")
         } else {
             print("focuslockd: XPC clients pinned to \(pinned.joined(separator: ", "))")
         }
@@ -47,7 +47,7 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockXPC {
             let first = !warnedUnpinned
             warnedUnpinned = true
             warnLock.unlock()
-            if first { engine.recordEvent("xpcUnpinned", "No installed FocusLock client could be pinned; any local process can talk to the daemon") }
+            if first { engine.recordEvent("xpcUnpinned", "No installed Focus Filter Suite client could be pinned; any local process can talk to the daemon") }
         }
         connection.exportedInterface = NSXPCInterface(with: FocusLockXPC.self)
         connection.exportedObject = self
@@ -221,7 +221,7 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockXPC {
         if engine.updateConfig(config) {
             reply(nil)
         } else {
-            reply("Part of that change loosens FocusLock, which can't be started during curfew hours. The stricter parts were saved.")
+            reply("Part of that change loosens Focus Filter Suite, which can't be started during curfew hours. The stricter parts were saved.")
         }
     }
 

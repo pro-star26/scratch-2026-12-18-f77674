@@ -43,7 +43,7 @@ public enum HealthChecks {
     public static func rows(status: EngineStatus?, health: ProtectionHealth?, accessibility: Bool, extensionsConfigured: Bool = true) -> [HealthRow] {
         guard let status = status else {
             return [HealthRow(id: "service", title: "Background service",
-                              detail: "FocusLock can't reach it, so nothing is being enforced. Run scripts/install-dev.sh.",
+                              detail: "Focus Filter Suite can't reach it, so nothing is being enforced. Run scripts/install-dev.sh.",
                               level: .problem)]
         }
         var rows: [HealthRow] = [HealthRow(id: "service", title: "Background service", detail: "Running.", level: .good)]
@@ -59,7 +59,7 @@ public enum HealthChecks {
         }
 
         if status.tamperSuspected {
-            rows.append(HealthRow(id: "clock", title: "Clock", detail: "Your clock was changed, so FocusLock is using network time instead.", level: .warning))
+            rows.append(HealthRow(id: "clock", title: "Clock", detail: "Your clock was changed, so Focus Filter Suite is using network time instead.", level: .warning))
         } else if !status.clockVerified {
             rows.append(HealthRow(id: "clock", title: "Clock", detail: "Not checked against network time yet. This needs internet.", level: .warning))
         } else {

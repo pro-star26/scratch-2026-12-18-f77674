@@ -26,8 +26,8 @@ public struct SettingsBackup: Codable, Equatable {
 
         public var description: String {
             switch self {
-            case .notASettingsFile: return "That doesn't look like a FocusLock settings file."
-            case .newerVersion(let v): return "That file was made by a newer FocusLock (format \(v)). Update FocusLock first."
+            case .notASettingsFile: return "That doesn't look like a Focus Filter Suite settings file."
+            case .newerVersion(let v): return "That file was made by a newer Focus Filter Suite (format \(v)). Update Focus Filter Suite first."
             }
         }
     }

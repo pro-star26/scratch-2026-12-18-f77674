@@ -82,7 +82,7 @@ public enum RuleWarnings {
             } else if let spec = rule.quiet {
                 var ctx = RuleContext(target: .app("quiet"), now: now, calendar: calendar)
                 if let minutes = minutesUntilStart({ ctx.now = $0; ctx.downtimeActive = RuleEngine.downtimeActive(allRules, ctx) || schedules.contains { $0.isActive(at: ctx.now) }; return RuleEngine.matches(when, ctx) }) {
-                    let what = spec.blocksLoosening ? "You won't be able to start anything that loosens FocusLock" : "Waiting changes will pause"
+                    let what = spec.blocksLoosening ? "You won't be able to start anything that loosens Focus Filter Suite" : "Waiting changes will pause"
                     out.append(RuleWarning(
                         key: "start:\(day):\(line):\(bucket(minutes))",
                         title: "The loosening lock starts in about \(plural(minutes))",

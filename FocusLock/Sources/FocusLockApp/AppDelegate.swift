@@ -176,7 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     @objc private func sharedURLFromMenu() {
         let current = UserDefaults.standard.string(forKey: Self.sharedURLKey) ?? ""
         guard let typed = prompt(title: "Focus-rules gist link",
-                                 message: "Paste the raw link of focus-rules.json from your gist. FocusLock reads it now and every half hour while it runs. Leave it empty to stop.",
+                                 message: "Paste the raw link of focus-rules.json from your gist. Focus Filter Suite reads it now and every half hour while it runs. Leave it empty to stop.",
                                  secure: false, placeholder: current.isEmpty ? "https://gist.githubusercontent.com/..." : current) else { return }
         let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty {
@@ -362,7 +362,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func explainAccessibility() {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "FocusLock needs the Accessibility permission"
+        alert.messageText = "Focus Filter Suite needs the Accessibility permission"
         alert.informativeText = """
         1. Open System Settings > Privacy & Security > Accessibility.
         2. Switch FocusLock on. If it is already on but this message keeps coming back, select it, press the minus (-) button to remove it, then press plus (+) and add FocusLock again. macOS forgets the permission when the app is rebuilt, because the new build has a different signature.
@@ -387,7 +387,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if settingsWindow == nil {
             let hosting = NSHostingController(rootView: SettingsView(model: model))
             let window = NSWindow(contentViewController: hosting)
-            window.title = "FocusLock"
+            window.title = "Focus Filter Suite"
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.setContentSize(NSSize(width: 900, height: 640))
             window.isReleasedWhenClosed = false
@@ -419,11 +419,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         main.addItem(appItem)
         let appMenu = NSMenu()
         appItem.submenu = appMenu
-        appMenu.addItem(withTitle: "About FocusLock", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(withTitle: "About Focus Filter Suite", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Hide FocusLock", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Hide Focus Filter Suite", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Quit FocusLock", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Quit Focus Filter Suite", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
         let editItem = NSMenuItem()
         main.addItem(editItem)
@@ -540,13 +540,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         environment.start()
         let snapshot = environment.snapshot()
         var lines: [String] = []
-        var text = "Wi-Fi: " + (snapshot.wifi ?? "not shown (macOS only shows it once FocusLock may use Location Services: System Settings > Privacy & Security > Location Services)")
+        var text = "Wi-Fi: " + (snapshot.wifi ?? "not shown (macOS only shows it once Focus Filter Suite may use Location Services: System Settings > Privacy & Security > Location Services)")
         if let name = snapshot.wifi { lines.append("define here = wifi \"\(name)\"") }
         if let lat = snapshot.lat, let lon = snapshot.lon {
             text += String(format: "\nPlace: %.4f, %.4f", lat, lon)
             lines.append(String(format: "define here = near %.4f %.4f 200m", lat, lon))
         } else {
-            text += "\nPlace: not known yet (allow Location for FocusLock, then try again in a minute)"
+            text += "\nPlace: not known yet (allow Location for Focus Filter Suite, then try again in a minute)"
         }
         if !lines.isEmpty { text += "\n\nRule lines you can use:\n" + lines.joined(separator: "\n") + "\n\nThen: block app:Steam when not here" }
         NSApp.activate(ignoringOtherApps: true)
@@ -577,11 +577,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         guard statusIconLocked != locked, let button = statusItem?.button else { return }
         statusIconLocked = locked
         let name = locked ? "lock.fill" : "lock"
-        let image = NSImage(systemSymbolName: name, accessibilityDescription: "FocusLock")
+        let image = NSImage(systemSymbolName: name, accessibilityDescription: "Focus Filter Suite")
         image?.isTemplate = true            // follows the menu bar's light / dark look
         button.image = image
         button.title = ""
-        button.toolTip = "FocusLock"
+        button.toolTip = "Focus Filter Suite"
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -603,7 +603,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         header.isEnabled = false
         menu.addItem(header)
 
-        let openItem = NSMenuItem(title: "Open FocusLock...", action: #selector(openSettings), keyEquivalent: ",")
+        let openItem = NSMenuItem(title: "Open Focus Filter Suite...", action: #selector(openSettings), keyEquivalent: ",")
         openItem.target = self
         menu.addItem(openItem)
         menu.addItem(.separator())

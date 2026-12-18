@@ -96,7 +96,7 @@ public struct CoverSpec: Codable, Equatable {
     /// Width and height of the picked element in points.
     public var size: [Double]?
 
-    public init(label: String = "Covered by FocusLock", role: String? = nil, title: String? = nil,
+    public init(label: String = "Covered by Focus Filter Suite", role: String? = nil, title: String? = nil,
                 identifier: String? = nil, region: [Double]? = nil) {
         self.label = label
         self.role = role
@@ -348,7 +348,7 @@ public enum RuleParser {
 
     static func scriptName(_ text: String) throws -> String {
         guard text.count >= 3 else { throw RuleError("`script:` needs at least 3 letters, like script:yt-dlp.") }
-        guard !text.lowercased().contains("focuslock") else { throw RuleError("A script rule can't name FocusLock itself.") }
+        guard !text.lowercased().contains("focuslock"), !text.lowercased().contains("focus filter suite") else { throw RuleError("A script rule can't name Focus Filter Suite itself.") }
         return text
     }
 
@@ -912,8 +912,8 @@ public enum RuleParser {
             guard !head.isEmpty else { throw RuleError("Write it as: protect app:Firefox") }
             let targets = try parseTargets(head, what: "protect")
             guard targets.allSatisfy({ $0.isApp }) else { throw RuleError("`protect` is for apps (the program in /Applications), not websites.") }
-            for case .app(let name) in targets where name.lowercased().contains("focuslock") {
-                throw RuleError("`protect` can't name FocusLock itself; it already guards its own files.")
+            for case .app(let name) in targets where name.lowercased().contains("focuslock") || name.lowercased().contains("focus filter suite") {
+                throw RuleError("`protect` can't name Focus Filter Suite itself; it already guards its own files.")
             }
             var guarded = ParsedRule(text: trimmed, action: .block, targets: targets, delayMinutes: delayMinutes)
             guarded.isProtect = true

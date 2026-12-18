@@ -8,7 +8,7 @@ public enum ClientError: Error, CustomStringConvertible {
 
     public var description: String {
         switch self {
-        case .unreachable(let why): return "Cannot reach the FocusLock daemon (\(why))."
+        case .unreachable(let why): return "Cannot reach the Focus Filter Suite daemon (\(why))."
         case .daemon(let message): return message
         case .badReply: return "Unexpected reply from the daemon."
         }

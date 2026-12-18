@@ -105,7 +105,7 @@ final class ConfigDiffTests: XCTestCase {
         XCTAssertEqual(ConfigDiff.summary(for: .setDelay(area: .apps, seconds: 0), in: config), "Remove the Apps delay")
         XCTAssertEqual(delayText(seconds: 45), "45 s")
         XCTAssertEqual(delayText(seconds: 0), "no delay")
-        XCTAssertEqual(ConfigDiff.summary(for: .uninstall, in: config), "Uninstall FocusLock")
+        XCTAssertEqual(ConfigDiff.summary(for: .uninstall, in: config), "Uninstall Focus Filter Suite")
     }
 }
 

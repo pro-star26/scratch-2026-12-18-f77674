@@ -48,7 +48,7 @@ public enum FocusRulesFile {
         guard (object["format"] as? String) == format else { throw FocusRulesError("That isn't a focus-rules file.") }
         guard let version = object["version"] as? Int, version >= 1 else { throw FocusRulesError("The file has no readable version.") }
         guard version <= knownVersion else {
-            throw FocusRulesError("That file is version \(version); this FocusLock only reads version \(knownVersion). Update FocusLock.")
+            throw FocusRulesError("That file is version \(version); this version of Focus Filter Suite only reads version \(knownVersion). Update Focus Filter Suite.")
         }
 
         var result = SharedRulesParse()
@@ -64,7 +64,7 @@ public enum FocusRulesFile {
                 skip("a block entry without a usable site"); continue
             }
             if let path = entry["path"] as? String, !path.isEmpty {
-                skip("\(host)\(path) (FocusLock blocks whole sites, not parts of a site, so it was left out rather than blocking all of \(host))")
+                skip("\(host)\(path) (Focus Filter Suite blocks whole sites, not parts of a site, so it was left out rather than blocking all of \(host))")
                 continue
             }
             wanted.append("block " + host)

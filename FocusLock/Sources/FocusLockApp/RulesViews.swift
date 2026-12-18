@@ -124,7 +124,7 @@ struct LimitsTab: View {
 
             Section("Used today") {
                 if usage.isEmpty {
-                    Text("Nothing counted yet. The FocusLock app reports which app is in front, so keep it running.")
+                    Text("Nothing counted yet. The Focus Filter Suite app reports which app is in front, so keep it running.")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
