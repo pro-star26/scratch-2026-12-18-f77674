@@ -114,17 +114,32 @@ object LockState {
         fun isSystemApp(p: String): Boolean = try {
             pm.getApplicationInfo(p, 0).flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
         } catch (e: Exception) { false }
+        // A chosen launcher or keyboard that didn't come with the phone counts only once it has been chosen for the
+        // Protection delay (GuardPolicy.chosenExempt); when it was first seen as the chosen one is kept here.
+        val s = try { Store.get(ctx) } catch (e: Exception) { null }
+        val seen = ctx.getSharedPreferences("lockstate_chosen", Context.MODE_PRIVATE)
+        val now = Clock.now(ctx)
+        fun opensWeb(p: String): Boolean = try {
+            pm.queryIntentActivities(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("http://example.com")).addCategory(Intent.CATEGORY_BROWSABLE), 0).any { it.activityInfo.packageName == p }
+        } catch (e: Exception) { true }
+        fun chosenOk(p: String): Boolean {
+            val sys = isSystemApp(p)
+            if (!sys && !seen.contains(p)) seen.edit().putLong(p, now).apply()
+            return app.focusfilter.core.GuardPolicy.chosenExempt(sys, !sys && opensWeb(p), seen.getLong(p, now), now,
+                s?.protection ?: false, (s?.delaySeconds(app.focusfilter.core.Groups.GUARD) ?: 0L) * 1000L)
+        }
         try {
             val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
             val chosen = pm.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
-            if (chosen != null && chosen != "android") set.add(chosen)
-            else pm.queryIntentActivities(home, 0).forEach { ri -> ri.activityInfo.packageName.let { if (isSystemApp(it)) set.add(it) } }
+            if (chosen != null && chosen != "android" && chosenOk(chosen)) set.add(chosen)
+            // Launchers that came with the phone always stay usable, so pressing Home never leads to a blocked screen loop.
+            pm.queryIntentActivities(home, 0).forEach { ri -> ri.activityInfo.packageName.let { if (isSystemApp(it)) set.add(it) } }
         } catch (e: Exception) {
             // keep what we have
         }
         try {
             val chosenIme = AndroidSettings.Secure.getString(ctx.contentResolver, AndroidSettings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
-            if (!chosenIme.isNullOrEmpty()) set.add(chosenIme)
+            if (!chosenIme.isNullOrEmpty() && chosenOk(chosenIme)) set.add(chosenIme)
             pm.queryIntentServices(Intent("android.view.InputMethod"), 0).forEach { ri ->
                 ri.serviceInfo.packageName.let { if (isSystemApp(it)) set.add(it) }
             }

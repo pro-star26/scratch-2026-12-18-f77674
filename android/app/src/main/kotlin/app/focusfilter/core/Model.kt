@@ -197,9 +197,14 @@ data class Change(val kind: String, val key: String = "", val value: String = ""
         const val TAG_ADD = "tag+"
         const val TAG_REMOVE = "tag-"
         const val OPT = "opt"
-        val kinds = setOf(OPT, AI_CLEAR, TAG_ADD, TAG_REMOVE, RULE_ADD, RULE_REMOVE, RULE_PAUSE, SESSION_START, SESSION_STOP, SESSION_BREAK, FRIEND_SET, FRIEND_CLEAR, BSCHED_ADD, BSCHED_REMOVE, USER_BLOCK, USER_UNBLOCK, AI_MODEL, AI_LOCAL, LIMIT, FREEZE_WINDOW, AI_ALLOW, AI_DISALLOW, AI_BLOCK, AI_KEY, AI_RULES, TOGGLE, DELAY, SCHED_ADD, SCHED_REMOVE, ALLOW_ADD, ALLOW_REMOVE, ALLOW_NOW_ADD, ALLOW_NOW_REMOVE, UNLOCK)
+        /** "Lock everywhere": a strict lock until [value] (epoch ms). Only ever extends, so it never waits. */
+        const val LOCK = "lock-until"
+        /** The session name a lock runs under: strict, so loosening is locked until it ends (see Engine.strictUntil). */
+        const val LOCK_SESSION = "lock-everywhere"
+        val kinds = setOf(OPT, AI_CLEAR, TAG_ADD, TAG_REMOVE, RULE_ADD, RULE_REMOVE, RULE_PAUSE, SESSION_START, SESSION_STOP, SESSION_BREAK, FRIEND_SET, FRIEND_CLEAR, BSCHED_ADD, BSCHED_REMOVE, USER_BLOCK, USER_UNBLOCK, AI_MODEL, AI_LOCAL, LIMIT, FREEZE_WINDOW, AI_ALLOW, AI_DISALLOW, AI_BLOCK, AI_KEY, AI_RULES, TOGGLE, DELAY, SCHED_ADD, SCHED_REMOVE, ALLOW_ADD, ALLOW_REMOVE, ALLOW_NOW_ADD, ALLOW_NOW_REMOVE, UNLOCK, LOCK)
 
         fun toggle(key: String, on: Boolean) = Change(TOGGLE, key, on.toString())
+        fun lockUntil(untilMs: Long) = Change(LOCK, "", untilMs.toString())
         fun delay(group: String, seconds: Long) = Change(DELAY, group, seconds.toString())
         fun addSchedule(entry: String) = Change(SCHED_ADD, "", entry)
         fun removeSchedule(entry: String) = Change(SCHED_REMOVE, "", entry)
@@ -297,7 +302,9 @@ data class Settings(
     /** The friend's code key (base32), or empty. With one set, loosening needs a code from the friend's authenticator. */
     val friendKey: String = "",
     val friendFails: Int = 0,
-    val friendLockUntil: Long = 0L
+    val friendLockUntil: Long = 0L,
+    /** The last friend's-code time step accepted, so the same code can't be used twice. */
+    val friendLastStep: Long = 0L
 ) {
     fun isOn(key: String) = toggles[key] == true
     val protection get() = isOn(Features.GUARD)
@@ -420,6 +427,7 @@ object SettingsCodec {
         if (s.friendKey.isNotEmpty()) m["friendKey"] = s.friendKey
         if (s.friendFails > 0) m["friendFails"] = s.friendFails
         if (s.friendLockUntil > 0L) m["friendLockUntil"] = s.friendLockUntil
+        if (s.friendLastStep > 0L) m["friendLastStep"] = s.friendLastStep
         m["aiSince"] = s.aiSince
         m["aiBlocked"] = s.aiBlocked
         m["aiOk"] = s.aiOk
@@ -493,7 +501,7 @@ object SettingsCodec {
         val freezeWindow = (root["freezeWindow"] as? String)?.takeIf { Freeze.parse(it) != null } ?: d.freezeWindow
         val aiKey = (root["aiKey"] as? String)?.takeIf { Engine.validAiKey(it) } ?: ""
         val aiRules = (root["aiRules"] as? String)?.takeIf { it.isNotBlank() && it.length <= AppReview.MAX_RULES } ?: d.aiRules
-        val aiModel = (root["aiModel"] as? String)?.takeIf { AppReview.tier(it) >= 0 } ?: d.aiModel
+        val aiModel = (root["aiModel"] as? String)?.let { AppReview.canonical(it) }?.takeIf { AppReview.tier(it) >= 0 } ?: d.aiModel
         val sessions = LinkedHashMap<String, Session>()
         (root["sessions"] as? Map<*, *>)?.forEach { (k, v) ->
             val e = ((v as? Map<*, *>)?.get("e") as? Number)?.toLong()
@@ -564,6 +572,7 @@ object SettingsCodec {
             friendKey = friendKey,
             friendFails = ((root["friendFails"] as? Number)?.toInt() ?: 0).coerceIn(0, 1000),
             friendLockUntil = ((root["friendLockUntil"] as? Number)?.toLong() ?: 0L).coerceAtLeast(0L),
+            friendLastStep = ((root["friendLastStep"] as? Number)?.toLong() ?: 0L).coerceAtLeast(0L),
             aiSince = aiSince,
             aiBlocked = pkgList("aiBlocked"),
             aiOk = pkgList("aiOk"),

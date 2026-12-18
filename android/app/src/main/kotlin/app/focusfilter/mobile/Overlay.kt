@@ -11,12 +11,16 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import app.focusfilter.core.SuiteColors
 
 /**
  * The full-screen block screen. [windowType] is TYPE_ACCESSIBILITY_OVERLAY when the accessibility service draws it,
  * and TYPE_APPLICATION_OVERLAY ("Display over other apps") when the lock service draws it with the service off.
  * [goHome] is what the plain "Go to home screen" button does; [show] can add more buttons above it.
  */
+/** The block screens are always drawn in the suite's dark colours. */
+private val D = SuiteColors.DARK
+
 class BlockOverlay(
     private val ctx: Context,
     private val windowType: Int,
@@ -33,7 +37,7 @@ class BlockOverlay(
 
     /** The content sits in a scroll view, so a long reason or a row of choices never pushes the buttons off the screen. */
     private fun host(layout: LinearLayout): android.widget.ScrollView = android.widget.ScrollView(ctx).apply {
-        setBackgroundColor(Color.parseColor("#000000"))
+        setBackgroundColor((layout.background as? android.graphics.drawable.ColorDrawable)?.color ?: D.background)
         isFillViewport = true
         isVerticalScrollBarEnabled = false
         isClickable = true
@@ -44,9 +48,9 @@ class BlockOverlay(
         text = label
         isAllCaps = false
         textSize = 17f
-        setTextColor(Color.WHITE)
+        setTextColor(D.text)
         background = GradientDrawable().apply {
-            setColor(if (filled) Color.parseColor("#0A84FF") else Color.parseColor("#2C2C2E"))
+            setColor(if (filled) D.accent else D.line)
             cornerRadius = dp(8).toFloat()
         }
         setPadding(dp(28), dp(14), dp(28), dp(14))
@@ -61,7 +65,7 @@ class BlockOverlay(
             text = "“" + note.trim() + "”"
             textSize = 16f
             setTypeface(typeface, Typeface.ITALIC)
-            setTextColor(Color.parseColor("#E5E5EA"))
+            setTextColor(D.text)
             gravity = Gravity.CENTER
             setPadding(dp(8), dp(18), dp(8), 0)
         }
@@ -72,7 +76,7 @@ class BlockOverlay(
         textSize = 72f
         typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
         fontFeatureSettings = "tnum"
-        setTextColor(Color.WHITE)
+        setTextColor(D.text)
         gravity = Gravity.CENTER
         val view = this
         val tick = object : Runnable {
@@ -89,19 +93,19 @@ class BlockOverlay(
     /** The reason, in a box of its own under a small heading. */
     private fun whyBox(heading: String, message: String): LinearLayout = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
-        background = GradientDrawable().apply { setColor(Color.parseColor("#1C1C1E")); cornerRadius = dp(14).toFloat() }
+        background = GradientDrawable().apply { setColor(D.surface); cornerRadius = dp(14).toFloat() }
         setPadding(dp(18), dp(14), dp(18), dp(14))
         addView(TextView(ctx).apply {
             text = heading.uppercase()
             textSize = 11f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#98989F"))
+            setTextColor(D.muted)
             setPadding(0, 0, 0, dp(6))
         })
         addView(TextView(ctx).apply {
             text = message
             textSize = 16f
-            setTextColor(Color.parseColor("#D1D1D6"))
+            setTextColor(D.text)
         })
     }
 
@@ -117,7 +121,7 @@ class BlockOverlay(
         val layout = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#000000"))
+            setBackgroundColor(D.background)
             setPadding(dp(32), dp(32), dp(32), dp(32))
             isClickable = true
         }
@@ -125,13 +129,13 @@ class BlockOverlay(
             text = headline
             textSize = 24f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.WHITE)
+            setTextColor(D.text)
             gravity = Gravity.CENTER
             setPadding(0, dp(12), 0, dp(12))
         })
         layout.addView(whyBox("Your rule", rule))
         noteView()?.let { layout.addView(it) }
-        val count = TextView(ctx).apply { text = "$seconds"; textSize = 96f; typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL); fontFeatureSettings = "tnum"; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, dp(18), 0, dp(6)) }
+        val count = TextView(ctx).apply { text = "$seconds"; textSize = 96f; typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL); fontFeatureSettings = "tnum"; setTextColor(D.text); gravity = Gravity.CENTER; setPadding(0, dp(18), 0, dp(6)) }
         layout.addView(count)
         var ready = false
         val cont = pill("Continue", true) { }
@@ -167,7 +171,7 @@ class BlockOverlay(
         val layout = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#000000"))
+            setBackgroundColor(D.background)
             setPadding(dp(32), dp(32), dp(32), dp(32))
             isClickable = true
         }
@@ -175,7 +179,7 @@ class BlockOverlay(
             text = headline
             textSize = 24f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.WHITE)
+            setTextColor(D.text)
             gravity = Gravity.CENTER
             setPadding(0, dp(12), 0, dp(12))
         })
@@ -190,13 +194,13 @@ class BlockOverlay(
                 rowLabels.forEach { l ->
                     val i = labels.indexOf(l)
                     val b = Button(ctx).apply {
-                        text = l; isAllCaps = false; textSize = 14f; setTextColor(Color.WHITE)
+                        text = l; isAllCaps = false; textSize = 14f; setTextColor(D.text)
                         minHeight = 0; minimumHeight = 0
                         setPadding(dp(16), dp(6), dp(16), dp(6))
                     }
-                    fun paint(sel: Boolean) { b.background = GradientDrawable().apply { setColor(Color.parseColor(if (sel) "#0A84FF" else "#2C2C2E")); cornerRadius = dp(18).toFloat() } }
+                    fun paint(sel: Boolean) { b.background = GradientDrawable().apply { setColor(if (sel) D.accent else D.line); cornerRadius = dp(18).toFloat() } }
                     paint(false)
-                    b.setOnClickListener { pick(i); all.forEach { x -> x.background = GradientDrawable().apply { setColor(Color.parseColor("#2C2C2E")); cornerRadius = dp(18).toFloat() } }; paint(true); refresh() }
+                    b.setOnClickListener { pick(i); all.forEach { x -> x.background = GradientDrawable().apply { setColor(D.line); cornerRadius = dp(18).toFloat() } }; paint(true); refresh() }
                     all.add(b)
                     row.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
                 }
@@ -204,9 +208,9 @@ class BlockOverlay(
             }
             return col
         }
-        layout.addView(TextView(ctx).apply { text = "What are you here for?"; textSize = 16f; setTypeface(typeface, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, dp(20), 0, dp(6)) })
+        layout.addView(TextView(ctx).apply { text = "What are you here for?"; textSize = 16f; setTypeface(typeface, Typeface.BOLD); setTextColor(D.text); gravity = Gravity.CENTER; setPadding(0, dp(20), 0, dp(6)) })
         layout.addView(chips(purposes) { purpose = purposes[it] })
-        layout.addView(TextView(ctx).apply { text = "For how long?"; textSize = 16f; setTypeface(typeface, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, dp(14), 0, dp(6)) })
+        layout.addView(TextView(ctx).apply { text = "For how long?"; textSize = 16f; setTypeface(typeface, Typeface.BOLD); setTextColor(D.text); gravity = Gravity.CENTER; setPadding(0, dp(14), 0, dp(6)) })
         layout.addView(chips(minutes.map { "$it min" }) { mins = minutes[it] })
         start.setOnClickListener { val p0 = purpose; val m0 = mins; if (p0 != null && m0 != null) { hide(); onStart(p0, m0) } }
         refresh()
@@ -229,21 +233,22 @@ class BlockOverlay(
         val layout = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#000000"))
             setPadding(dp(32), dp(32), dp(32), dp(32))
             isClickable = true // swallow touches so nothing underneath can be tapped
         }
         val style = try { ctx.getSharedPreferences("ui", Context.MODE_PRIVATE).getInt("blockStyle", 0) } catch (e: Throwable) { 0 }
+        // "Minimal (plain black)" is black by choice; the other styles use the suite's dark background.
+        layout.setBackgroundColor(if (style == 1) SuiteColors.BLACK else D.background)
         val appIcon = try { if (iconPkg != null && style != 1) ctx.packageManager.getApplicationIcon(iconPkg) else null } catch (e: Throwable) { null }
         if (style == 2) {
-            val circle = android.view.View(ctx).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#550A84FF")) } }
+            val circle = android.view.View(ctx).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor((D.accent and 0x00FFFFFF) or 0x55000000) } }
             layout.addView(circle, LinearLayout.LayoutParams(dp(110), dp(110)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(8) })
             breathing = android.animation.ValueAnimator.ofFloat(0.7f, 1.15f).apply {
                 duration = 4000L; repeatMode = android.animation.ValueAnimator.REVERSE; repeatCount = android.animation.ValueAnimator.INFINITE
                 addUpdateListener { circle.scaleX = it.animatedValue as Float; circle.scaleY = it.animatedValue as Float }
                 start()
             }
-            layout.addView(TextView(ctx).apply { text = "Breathe in… and out…"; textSize = 13f; setTextColor(Color.parseColor("#98989F")); gravity = Gravity.CENTER })
+            layout.addView(TextView(ctx).apply { text = "Breathe in… and out…"; textSize = 13f; setTextColor(D.muted); gravity = Gravity.CENTER })
         } else if (style == 1) {
             // plain black: no icon, no emoji
         } else if (appIcon != null) {
@@ -254,7 +259,7 @@ class BlockOverlay(
             this.text = title
             textSize = 28f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(Color.WHITE)
+            setTextColor(D.text)
             gravity = Gravity.CENTER
             setPadding(0, dp(12), 0, dp(8))
         })
@@ -268,7 +273,7 @@ class BlockOverlay(
                 text = "Why did you open this?"
                 textSize = 16f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(Color.WHITE)
+                setTextColor(D.text)
                 gravity = Gravity.CENTER
                 setPadding(0, dp(24), 0, dp(8))
             }
@@ -278,8 +283,8 @@ class BlockOverlay(
                 text = label
                 isAllCaps = false
                 textSize = 14f
-                setTextColor(Color.WHITE)
-                background = GradientDrawable().apply { setColor(Color.parseColor("#2C2C2E")); cornerRadius = dp(18).toFloat() }
+                setTextColor(D.text)
+                background = GradientDrawable().apply { setColor(D.line); cornerRadius = dp(18).toFloat() }
                 setPadding(dp(16), dp(6), dp(16), dp(6))
                 minHeight = 0; minimumHeight = 0
                 setOnClickListener {
@@ -287,7 +292,7 @@ class BlockOverlay(
                     layout.removeView(rows)
                     q.text = "Noted: $label. It stays blocked."
                     q.setTypeface(null, Typeface.NORMAL)
-                    q.setTextColor(Color.parseColor("#98989F"))
+                    q.setTextColor(D.muted)
                 }
             }
             val choices = listOf("Bored", "Habit", "Stressed", "Need it for something", "Just checking")
@@ -368,9 +373,9 @@ class RegionCover(private val ctx: Context, private val windowType: Int) {
             text = message
             textSize = 18f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#98989F"))
+            setTextColor(D.muted)
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#000000"))
+            setBackgroundColor(D.background)
             setPadding(dp(24), dp(24), dp(24), dp(24))
             isClickable = true
         }

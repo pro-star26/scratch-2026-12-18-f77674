@@ -23,6 +23,19 @@ object ExtServer {
     private const val PREFS = "focus_ext"
     private val PORTS = 47831..47835
     private const val MAX_BODY = 200_000
+    private const val READ_TIMEOUT_MS = 5_000
+    /** A whole request must arrive within this, so a slow sender can't hold a worker for long. */
+    private const val REQUEST_DEADLINE_MS = 10_000L
+    /**
+     * A small fixed pool: at most 3 requests at once and 8 waiting; anything beyond is closed straight away.
+     * The extension sends one heartbeat a minute, so this is plenty, and a flood of connections can't exhaust threads.
+     */
+    private val pool = java.util.concurrent.ThreadPoolExecutor(
+        3, 3, 30L, java.util.concurrent.TimeUnit.SECONDS,
+        java.util.concurrent.ArrayBlockingQueue(8),
+        { r -> Thread(r, "focus-ext-worker").apply { isDaemon = true } },
+        java.util.concurrent.ThreadPoolExecutor.AbortPolicy()
+    ).apply { allowCoreThreadTimeOut(true) }
     @Volatile private var server: ServerSocket? = null
     @Volatile var port = 0
         private set
@@ -64,7 +77,11 @@ object ExtServer {
                 server = ss; this.port = port
                 Thread({
                     while (!ss.isClosed) {
-                        try { val s = ss.accept(); Thread { handle(app, s) }.start() } catch (e: Exception) { if (ss.isClosed) break }
+                        try {
+                            val s = ss.accept()
+                            try { s.soTimeout = READ_TIMEOUT_MS; pool.execute { handle(app, s) } }
+                            catch (e: java.util.concurrent.RejectedExecutionException) { try { s.close() } catch (e2: Exception) { } }
+                        } catch (e: Exception) { if (ss.isClosed) break }
                     }
                 }, "focus-ext-server").start()
                 return
@@ -75,10 +92,13 @@ object ExtServer {
     @Synchronized fun stop() { try { server?.close() } catch (e: Exception) { }; server = null; port = 0 }
 
     private fun readRequest(s: Socket): Triple<String, Map<String, String>, ByteArray>? {
-        val inp = s.getInputStream()
+        val inp = java.io.BufferedInputStream(s.getInputStream())
+        val deadline = System.nanoTime() + REQUEST_DEADLINE_MS * 1_000_000
+        fun late() = System.nanoTime() > deadline
         val head = ByteArrayOutputStream()
         var last4 = 0
         while (head.size() < 8192) {
+            if (late()) return null
             val b = inp.read(); if (b < 0) return null
             head.write(b); last4 = (last4 shl 8) or b
             if (last4 == 0x0d0a0d0a) break
@@ -87,11 +107,12 @@ object ExtServer {
         val lines = head.toString("ISO-8859-1").split("\r\n")
         val reqLine = lines.firstOrNull() ?: return null
         val hdr = HashMap<String, String>()
+        if (lines.size > 40) return null
         for (l in lines.drop(1)) { val i = l.indexOf(':'); if (i > 0) hdr[l.substring(0, i).trim().lowercase()] = l.substring(i + 1).trim() }
         val len = hdr["content-length"]?.toIntOrNull() ?: 0
         if (len < 0 || len > MAX_BODY) return null
         val body = ByteArray(len); var got = 0
-        while (got < len) { val n = inp.read(body, got, len - got); if (n < 0) return null; got += n }
+        while (got < len) { if (late()) return null; val n = inp.read(body, got, len - got); if (n < 0) return null; got += n }
         return Triple(reqLine, hdr, body)
     }
 
@@ -107,7 +128,7 @@ object ExtServer {
 
     private fun handle(ctx: Context, s: Socket) {
         try {
-            s.soTimeout = 5000
+            s.soTimeout = READ_TIMEOUT_MS
             val (reqLine, hdr, body) = readRequest(s) ?: return reply(s, 400, "{\"ok\":false}")
             val parts = reqLine.split(' ')
             val method = parts.getOrNull(0) ?: ""; val path = (parts.getOrNull(1) ?: "").substringBefore('?')

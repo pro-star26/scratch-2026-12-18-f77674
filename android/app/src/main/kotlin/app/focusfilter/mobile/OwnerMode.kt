@@ -33,7 +33,14 @@ object OwnerMode {
         UserManager.DISALLOW_CONFIG_DATE_TIME,
         UserManager.DISALLOW_APPS_CONTROL,
         UserManager.DISALLOW_ADD_USER,
-        UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES
+        UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES,
+        // A work, clone or private profile, or switching to another user, would be a place this app's rules don't reach.
+        UserManager.DISALLOW_ADD_MANAGED_PROFILE,
+        "no_switch_user",            // DISALLOW_USER_SWITCH (Android 9)
+        "no_add_clone_profile",      // DISALLOW_ADD_CLONE_PROFILE (Android 14)
+        "no_add_private_profile",    // DISALLOW_ADD_PRIVATE_PROFILE (Android 15)
+        // Choosing a new launcher, keyboard or browser is the other way round the exemptions.
+        "no_config_default_apps"     // DISALLOW_CONFIG_DEFAULT_APPS (Android 14)
     )
 
     private fun dpm(ctx: Context) = ctx.applicationContext.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
@@ -68,16 +75,18 @@ object OwnerMode {
         for (r in restrictions) {
             try { if (lock) d.addUserRestriction(admin, r) else d.clearUserRestriction(admin, r) } catch (e: Exception) { }
         }
-        if (lock) try { d.setAutoTimeEnabled(admin, true) } catch (e: Exception) { }
+        if (lock) try { d.setAutoTimeEnabled(admin, true) } catch (e: Throwable) { }
+        // The time zone moves every downtime window, so it follows the network too.
+        if (lock && android.os.Build.VERSION.SDK_INT >= 30) try { d.setAutoTimeZoneEnabled(admin, true) } catch (e: Throwable) { }
         // Apps that can't be uninstalled: this app, and everything a `protect` line names.
         val keep: Set<String> = if (lock) RuleEffects.protectedPackages(s) + app.packageName else emptySet()
         val was = prefs(app).getStringSet("uninstallBlocked", emptySet()) ?: emptySet()
         for (p in keep) try { d.setUninstallBlocked(admin, p, true) } catch (e: Exception) { }
         for (p in was - keep) try { d.setUninstallBlocked(admin, p, false) } catch (e: Exception) { }
         prefs(app).edit().putStringSet("uninstallBlocked", keep.toSet()).apply()
-        // `keepalive` apps: Android refuses Force stop for them, and they are never suspended.
+        // `keepalive` apps and this app: Android refuses Force stop for them (and the Active apps Stop button), and they are never suspended.
         val alive = RuleEffects.keepAlivePackages(s)
-        if (android.os.Build.VERSION.SDK_INT >= 30) try { d.setUserControlDisabledPackages(admin, if (lock) alive.toList() else emptyList()) } catch (e: Exception) { }
+        if (android.os.Build.VERSION.SDK_INT >= 30) try { d.setUserControlDisabledPackages(admin, if (lock) (alive + app.packageName).toList() else emptyList()) } catch (e: Exception) { }
         syncDefaultBrowser(app, d, admin, s)
         // Suspension: ordinary user apps whose verdict is a hard block right now.
         val want = if (s.isOn(Features.OWNER_SUSPEND)) blockedUserApps(app, s) - alive else emptySet()

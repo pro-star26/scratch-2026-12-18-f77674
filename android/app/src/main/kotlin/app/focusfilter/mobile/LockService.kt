@@ -118,6 +118,7 @@ class LockService : Service() {
     }
 
     private fun step() {
+        try { GistSync.tick(this) } catch (e: Throwable) { }
         val s = Store.get(this)
         val now = Clock.now()
         if (!s.protection) {
@@ -152,7 +153,7 @@ class LockService : Service() {
         fun act(label: String, f: () -> Unit) { actions.add(Pair(label, f)) }
         act("Turn on accessibility") { LockState.openSettings(this, Need.ACCESSIBILITY); o.hide() }
         if (Need.USAGE in missing) act("Turn on usage access") { LockState.openSettings(this, Need.USAGE); o.hide() }
-        act("Open Focus Filter") {
+        act("Open Focus Filter Suite") {
             LockState.openRepairWindow()
             o.hide()
             val i = packageManager.getLaunchIntentForPackage(packageName)

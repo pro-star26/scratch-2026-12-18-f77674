@@ -130,6 +130,7 @@ object Watchdog {
         try { ReportStore.maybeNotifyWeekly(ctx) } catch (e: Throwable) { }
         try { MorningCheck.maybeRun(ctx, s) } catch (e: Throwable) { }
         try { SharedRulesSync.maybeAuto(ctx) } catch (e: Throwable) { }
+        try { GistSync.tick(ctx) } catch (e: Throwable) { }
         try { FocusWidget.refresh(ctx) } catch (e: Throwable) { }
         AppReviewer.reviewAsync(ctx)
     }

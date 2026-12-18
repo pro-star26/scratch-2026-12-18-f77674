@@ -1,0 +1,462 @@
+package app.focusfilter.mobile
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.TimePickerDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings as AndroidSettings
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.widget.EditText
+import app.focusfilter.core.ManualPages
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import app.focusfilter.core.*
+
+// The History tab: blocks, weekly summary, self-test and per-app details.
+// These are extension functions on MainActivity, split out of it with no change in behaviour.
+
+// ---------------------------------------------------------------- History
+internal fun MainActivity.pageHistory(s: Settings) {
+    val now = Clock.now()
+    val two = try { BlockLog.summary(this, 2).perDay } catch (e: Throwable) { emptyList() }
+    val st = Streaks.compute(ReportStore.loosened(this), ReportStore.first(this, now), java.time.LocalDate.now().toEpochDay())
+    section("numbers") {
+        statCards(
+            Triple("Blocks today", (two.lastOrNull()?.second ?: 0).toString(), "yesterday " + (if (two.size > 1) two[two.size - 2].second else 0)) to cLabel,
+            Triple("Days without loosening", st.current.toString(), "best ${st.best}") to (if (st.current > 0) cGreen else cLabel))
+    }
+
+    section("week") {
+        header("Last 7 days", "30 days", cBlue) { open("month") }
+        val week = try { BlockLog.summary(this, 7) } catch (e: Throwable) { null }
+        val wc = card()
+        if (week != null && week.perDay.any { it.second > 0 }) wc.add(BarsView(week.perDay, cBlue, cSecondary))
+        else wc.add(emptyRow("🛡", "Nothing blocked yet", "Each block will be counted here."))
+    }
+
+    section("recent") {
+        val recent = try { BlockLog.entries(this).sortedByDescending { it.at } } catch (e: Throwable) { emptyList() }
+        if (recent.isNotEmpty()) {
+            header("Recent blocks", "See all", cBlue) { showBlockLog() }
+            val rc = card()
+            for (e in recent.take(5)) rc.add(rowShell { showText(e.title, e.why) }.apply {
+                val ic = appIconFor(e.pkg, 30)
+                if (ic != null) addView(android.widget.ImageView(this@pageHistory).apply { setImageDrawable(ic) }, LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(12) })
+                else addView(tintedIcon(R.drawable.ic_r_web, cRed))
+                addView(grow(LinearLayout(this@pageHistory).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(label(e.title, 15f, cLabel))
+                    addView(label(e.why.take(60) + (if (e.why.length > 60) "…" else ""), 13f, cSecondary))
+                }))
+                addView(label(SleepSchedule.formatClock(e.at, now), 13f, cSecondary).apply { setPadding(dp(8), 0, 0, 0) })
+            })
+        }
+    }
+    section("checked") {
+        val (local, claude) = AppReviewer.counts(this)
+        if (local + claude > 0) {
+            header("Who checked", "last 7 days")
+            statCards(Triple("Local model", local.toString(), "free") to cLabel, Triple("Claude", claude.toString(), "costs money") to cLabel)
+            val (saved, spent) = AppReviewer.money(this, s)
+            if (local > 0 || spent > 0) footer("Estimate, in US dollars: the local model saved about " + AppReview.money(saved) + (if (spent > 0) ", and Claude cost about " + AppReview.money(spent) else "") + ".")
+            AppReviewer.lastChecker(this)?.let { (who, at) -> footer("Last AI check: " + who + " at " + SleepSchedule.formatClock(at, now) + ".") }
+        }
+    }
+    section("more") {
+        header("More")
+        val m = card()
+        m.add(iconRow(R.drawable.ic_r_share, "Weekly report", "Share or read your week") {
+            AlertDialog.Builder(this, dialogTheme).setTitle("Your week")
+                .setMessage(weeklyReportLines().joinToString("\n") { it.first + ": " + it.second } + "\n\n" + ReportStore.lines(this).joinToString("\n\n"))
+                .setPositiveButton("Share") { _, _ -> shareReport() }.setNeutralButton("Summary") { _, _ -> showWeeklySummary() }
+                .setNegativeButton("Close", null).display()
+        })
+        m.add(iconRow(R.drawable.ic_r_app, "Every app", "What happens to each app and why") { showAllVerdicts() })
+    }
+}
+
+internal fun MainActivity.screenMonth(s: Settings) {
+    val month = try { BlockLog.summary(this, 30) } catch (e: Throwable) { null }
+    val c = card()
+    if (month != null && month.perDay.any { it.second > 0 }) {
+        c.add(HeatView(month.perDay, cBlue, cFill))
+        footer("One square per day. Darker means more blocks.")
+    } else c.add(emptyRow("🛡", "Nothing blocked yet", "Each block will be counted here."))
+    try { bits_streak(card()) } catch (e: Throwable) { }
+}
+
+/** Every app with a launcher icon, searchable by name, package or the AI's category; picking one hands back its package name. */
+internal fun MainActivity.searchApps(title: String, onPick: (String) -> Unit) {
+    val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    val tags = AppReviewer.mergedTags(this)
+    val rows: List<Pair<String, String>> = packageManager.queryIntentActivities(launch, 0)
+        .map { it.activityInfo.packageName }.distinct()
+        .map { it to (appLabel(it) ?: it) }.sortedBy { it.second.lowercase() }
+    var shown: List<Pair<String, String>> = rows
+    val search = EditText(this).apply {
+        setTextColor(cLabel); setHintTextColor(cSecondary)
+        hint = "Search by name, package or category"
+        isSingleLine = true
+        setPadding(dp(22), dp(10), dp(22), dp(10))
+    }
+    val adapter = object : android.widget.ArrayAdapter<String>(this@searchApps, android.R.layout.simple_list_item_1, ArrayList<String>()) {
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val v = super.getView(position, convertView, parent) as TextView
+            v.setTextColor(cLabel); v.textSize = 15f
+            return v
+        }
+    }
+    fun refresh() {
+        val q = search.text.toString().trim().lowercase()
+        shown = rows.filter { (pkg, name) -> q.isEmpty() || name.lowercase().contains(q) || pkg.lowercase().contains(q) || tags[pkg].orEmpty().any { it.lowercase().contains(q) } }
+        adapter.clear()
+        adapter.addAll(shown.map { (pkg, name) -> name + "\n" + pkg + (tags[pkg]?.takeIf { it.isNotEmpty() }?.let { "   · " + it.joinToString(", ") } ?: "") })
+        adapter.notifyDataSetChanged()
+    }
+    search.addTextChangedListener(object : android.text.TextWatcher {
+        override fun afterTextChanged(e: android.text.Editable?) { refresh() }
+        override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+        override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+    })
+    val list = android.widget.ListView(this)
+    list.adapter = adapter
+    val box = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(search)
+        addView(list, LinearLayout.LayoutParams(match, dp(380)))
+    }
+    val dlg = AlertDialog.Builder(this, dialogTheme).setTitle(title).setView(box).setNegativeButton("Close", null).create()
+    list.setOnItemClickListener { _, _, pos, _ ->
+        shown.getOrNull(pos)?.let { dlg.dismiss(); onPick(it.first) }
+    }
+    refresh()
+    dlg.display()
+}
+
+/** What is known about one app, with a way to copy its package name or block it with one command. */
+internal fun MainActivity.appDetails(pkg: String) {
+    val s = Store.get(this)
+    val tags = AppReviewer.mergedTags(this)[pkg].orEmpty()
+    val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), dp(8)) }
+    col.addView(LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        appIconFor(pkg, 48)?.let { ic -> addView(android.widget.ImageView(this@appDetails).apply { setImageDrawable(ic) }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { rightMargin = dp(14) }) }
+        addView(LinearLayout(this@appDetails).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(label(appLabel(pkg) ?: pkg, 18f, cLabel, true))
+            addView(label(pkg, 12f, cSecondary))
+        })
+    })
+    val used = screenTimeToday()[pkg]
+    col.addView(label("Screen time today: " + (if (used != null) fmtMs(used) else if (LockState.usageGranted(this)) "none" else "turn on usage access to see this"), 14f, cLabel).apply { setPadding(0, dp(14), 0, 0) })
+    col.addView(label("Categories: " + (if (tags.isEmpty()) "none known (press Check my apps now)" else tags.joinToString(", ")), 14f, cSecondary).apply { setPadding(0, dp(6), 0, 0) })
+    val mine = RuleText.parseAll(s.rules).filter { li -> (li.parsed as? RuleText.Parsed.RuleLine)?.rule?.targets?.any { it.pkg == pkg } == true }.map { it.line }
+    col.addView(label("RULES THAT NAME IT", 11f, cSecondary, true).apply { setPadding(0, dp(16), 0, dp(2)); letterSpacing = 0.08f })
+    col.addView(label(if (mine.isEmpty()) "None" else mine.joinToString("\n"), 13f, if (mine.isEmpty()) cSecondary else cLabel).apply { if (mine.isNotEmpty()) typeface = Typeface.MONOSPACE })
+    col.addView(label("RIGHT NOW", 11f, cSecondary, true).apply { setPadding(0, dp(16), 0, dp(2)); letterSpacing = 0.08f })
+    col.addView(label(diagnose(pkg), 14f, cLabel))
+    col.addView(label("In a rule: block $pkg when 22:00-07:00", 12f, cSecondary).apply { setPadding(0, dp(14), 0, 0) })
+    AlertDialog.Builder(this, dialogTheme)
+        .setTitle("App")
+        .setView(android.widget.ScrollView(this).apply { addView(col) })
+        .setPositiveButton("Copy package name") { _, _ ->
+            try {
+                (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("package", pkg))
+                toast("Copied $pkg")
+            } catch (e: Exception) { toast("Couldn't copy") }
+        }
+        .setNeutralButton("Block it") { _, _ -> applyEdit(RuleText.Edit(listOf("block $pkg"), emptyList())) }
+        .setNegativeButton("Categories…") { _, _ -> editTags(pkg) }
+        .display()
+}
+
+/** Why an app is or isn't being blocked right now, from the same rules the service uses. */
+/** Every app with an icon, with whether it is open or blocked right now and the reason, so no block is a mystery. */
+internal fun MainActivity.showAllVerdicts() {
+    try {
+        val now = Clock.now()
+        val st = BlockSchedule.effective(Store.get(this), now)
+        val usage = UsageStore.snapshot(this, now)
+        val tags = AppReviewer.mergedTags(this, st)
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = packageManager.queryIntentActivities(launcher, 0)
+            .map { it.activityInfo.packageName to it.loadLabel(packageManager).toString() }
+            .filter { it.first != packageName }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
+        val blocked = ArrayList<Triple<String, String, String>>(); val open = ArrayList<Pair<String, String>>(); val never = ArrayList<Pair<String, String>>()
+        for ((pkg, name) in apps) {
+            val canReview = AppReviewer.isReviewable(this, pkg)
+            val reviewable = st.isOn(Features.AI) && canReview
+            val v = Policy.forPackage(pkg, st, now, false, reviewable = reviewable,
+                firstInstall = if (reviewable) AppReviewer.firstInstall(this, pkg) else 0L,
+                usage = usage, tags = tags, blockable = pkg in st.userBlocked && canReview)
+            if (!canReview && v != Verdict.Allow) { never.add(pkg to name); continue }
+            val why = when (v) {
+                is Verdict.Allow -> null
+                is Verdict.AiBlock -> if (v.pending) "being checked by App review" else if (pkg in st.userBlocked) "you blocked it" else "App review: " + (AppReviewer.reason(this, pkg) ?: "it didn't fit your rules")
+                is Verdict.RuleBlock -> "rule: " + v.why + (if (v.aiCheck) " (AI category)" else "")
+                is Verdict.Downtime -> "downtime" + (v.until?.let { " until " + SleepSchedule.formatClock(it, now) } ?: "")
+                is Verdict.Scheduled -> "blocking schedule" + (v.until?.let { " until " + SleepSchedule.formatClock(it, now) } ?: "")
+                is Verdict.BlockApp -> "the whole-app block switch"
+                is Verdict.LimitReached -> "daily limit of ${v.minutes} min used"
+                is Verdict.Intent -> if (IntentSessions.active(this, pkg)) null else "asks what you are here for (intent rule)"
+                else -> v.toString()
+            }
+            if (why == null) open.add(pkg to name) else blocked.add(Triple(pkg, name, why.replaceFirstChar { it.uppercase() }))
+        }
+        val p = page("Every app")
+        if (!Watchdog.isServiceEnabled(this)) p.body.pageText("The accessibility service is off, so nothing is being blocked.", cRed)
+        val downtime = SleepSchedule.status(st.schedules, now).active
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun render(q: String) {
+            list.removeAllViews()
+            fun match(n: String, pkg: String) = q.isBlank() || n.contains(q.trim(), true) || pkg.contains(q.trim(), true)
+            fun group(title: String, rows: List<Triple<String, String, String?>>, trailing: String, color: Int) {
+                if (rows.isEmpty()) return
+                list.pageHeading("$title · ${rows.size}")
+                val c = list.pageCard()
+                rows.forEach { (pkg, name, why) -> c.add(appRow(pkg, name, why, trailing, color) { appDetails(pkg) }) }
+            }
+            group("Blocked now", blocked.filter { match(it.second, it.first) }, "Blocked", cRed)
+            group("Open now", open.filter { match(it.second, it.first) }.map { Triple(it.first, it.second, null) }, "Open", cGreen)
+            group("System apps a rule can't stop", never.filter { match(it.second, it.first) }.map { Triple(it.first, it.second, null) }, "System", cSecondary)
+        }
+        p.body.pageText(if (downtime) "Downtime is on. Tap an app for more." else "Tap an app for more.", cSecondary, 13f)
+        p.body.addView(searchBox("Search apps") { render(it) })
+        p.body.addView(list)
+        render("")
+    } catch (e: Throwable) { showText("Every app", "Couldn't list the apps: " + e.message) }
+}
+
+internal fun MainActivity.diagnose(pkg: String): String {
+    return try {
+        val now = Clock.now()
+        val st = BlockSchedule.effective(Store.get(this), now)
+        val canReview = AppReviewer.isReviewable(this, pkg)
+        val reviewable = st.isOn(Features.AI) && canReview
+        val v = Policy.forPackage(pkg, st, now, false, reviewable = reviewable,
+            firstInstall = if (reviewable) AppReviewer.firstInstall(this, pkg) else 0L,
+            usage = UsageStore.snapshot(this, now),
+            tags = AppReviewer.mergedTags(this, st),
+            blockable = pkg in st.userBlocked && canReview)
+        val lines = ArrayList<String>()
+        lines.add("Right now: " + when (v) {
+            is Verdict.Allow -> "NOT blocked"
+            is Verdict.AiBlock -> "blocked (App review or by you)"
+            is Verdict.RuleBlock -> "blocked by a rule"
+            is Verdict.Downtime -> "blocked by downtime"
+            is Verdict.Scheduled -> "blocked by a blocking schedule"
+            is Verdict.BlockApp -> "blocked (whole app)"
+            is Verdict.LimitReached -> "blocked (time limit reached)"
+            is Verdict.Intent -> if (IntentSessions.active(this, pkg)) "open: an intent session is running" else "asks what you are here for (intent rule)"
+            else -> v.toString()
+        })
+        lines.add("Can Focus Filter Suite block it: " + (if (canReview) "yes" else "no (system, essential or no launcher icon)"))
+        lines.add("App review switch: " + (if (st.isOn(Features.AI)) "on" else "off, so review blocks aren't enforced"))
+        lines.add("On your blocked list: " + (if (pkg in st.userBlocked) "yes" else "no") + " · review blocked: " + (if (pkg in st.aiBlocked) "yes" else "no") + " · approved: " + (if (pkg in st.aiOk || pkg in st.aiManual) "yes" else "no"))
+        val last = CrashLog.noteOf(this, "svc-ok")
+        lines.add("Service last checked: " + (last?.removeSuffix(" checking") ?: "never (is the accessibility service on?)"))
+        lines.joinToString("\n")
+    } catch (e: Throwable) { "Couldn't work out why: " + e.message }
+}
+
+/** Correct the AI's categories for one app. Changes go through the delay for AI settings, like any loosening. */
+internal fun MainActivity.editTags(pkg: String) {
+    val s = Store.get(this)
+    val current = AppReviewer.mergedTags(this, s)[pkg].orEmpty()
+    val et = EditText(this).apply {
+        setTextColor(cLabel); setHintTextColor(cSecondary)
+        hint = "Add a category, e.g. games"
+        setPadding(dp(24), dp(14), dp(24), dp(14))
+    }
+    val b = AlertDialog.Builder(this, dialogTheme)
+        .setTitle((appLabel(pkg) ?: pkg) + ": categories")
+        .setMessage(if (current.isEmpty()) "No categories yet." else "Now: " + current.joinToString(", ") + "\n\nChanges wait for the AI delay, so a wrong tag can't be wiped quickly to dodge a rule.")
+        .setView(et)
+        .setPositiveButton("Add") { _, _ ->
+            val c = et.text.toString().trim().lowercase()
+            if (c.isEmpty()) return@setPositiveButton
+            // Putting back a tag you had taken off just removes that correction.
+            val undo = Tags.remove(pkg, c)
+            go(if (undo in s.tags) Change.removeTag(undo) else Change.addTag(Tags.add(pkg, c)))
+            render()
+        }
+        .setNegativeButton("Close", null)
+    if (current.isNotEmpty()) b.setNeutralButton("Remove one…") { _, _ ->
+        AlertDialog.Builder(this, dialogTheme).setTitle("Remove which?")
+            .setItems(current.toTypedArray()) { _, i ->
+                val c = current[i]
+                val mine = Tags.add(pkg, c)
+                go(if (mine in s.tags) Change.removeTag(mine) else Change.addTag(Tags.remove(pkg, c)))
+                render()
+            }.setNegativeButton("Cancel", null).display()
+    }
+    b.display()
+}
+
+internal fun MainActivity.runSelfTest() {
+    val lines = ArrayList<String>()
+    fun line(ok: Boolean?, text: String) { lines.add((when (ok) { true -> "✓ "; false -> "✗ "; null -> "– " }) + text) }
+    val now = Clock.now()
+    val s = Store.get(this)
+    val enabled = Watchdog.isServiceEnabled(this)
+    val running = GuardService.instance != null
+    line(enabled, "Accessibility service switched on")
+    line(running, "Accessibility service running" + if (enabled && !running) " (switched on but not running: restart it from Accessibility settings, or see the self-restart note)" else "")
+    val last = GuardService.lastEvalEpoch
+    val age = if (last == 0L) null else (now - last) / 1000
+    line(age != null && age < 120, "Service checking recently" + (if (age == null) " (no check yet since the app started)" else " (last check ${age}s ago)"))
+    line(LockState.overlayGranted(this), "Display over other apps")
+    line(LockState.usageGranted(this), "Usage access")
+    line(DisplayDim.canWriteBrightness(this), "Modify system settings (brightness)")
+    val secure = checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED
+    line(secure, "One-time grant for Extra dim, Night light and self-restart" + if (secure) "" else " (${DisplayDim.GRANT_COMMAND})")
+    line(MediaEnforcer.hasAccess(this), "Notification access (stops music and video)")
+    val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+    line(pm.isIgnoringBatteryOptimizations(packageName), "Battery set to Unrestricted" + if (pm.isIgnoringBatteryOptimizations(packageName)) "" else " (Android may put the service to sleep overnight; open App info, Battery, Unrestricted)")
+    line(if (!s.aiReady) null else true, if (!s.aiReady) "AI key not set (only needed for App review and categories)" else "AI key set (use Test the AI connection to check it works)")
+    // The rule engine: a throwaway rule must produce a block.
+    val verdict = try {
+        Policy.forPackage("com.example.selftest", s.copy(rules = listOf("block com.example.selftest")), now, false,
+            reviewable = false, firstInstall = 0L, usage = emptyMap(), tags = emptyMap(), blockable = false)
+    } catch (e: Throwable) { null }
+    line(verdict is Verdict.RuleBlock, "Rule engine blocks a test rule" + if (verdict is Verdict.RuleBlock) "" else " (got $verdict)")
+    val problems = listOf("eval", "rules", "screen", "dim", "media", "pip", "close", "event", "install").mapNotNull { k -> CrashLog.noteOf(this, "svc-$k")?.let { "$k: $it" } }
+    line(problems.isEmpty(), if (problems.isEmpty()) "No problems recorded by the service" else "Problems recorded (see Status): " + problems.joinToString("; ").take(160))
+    line(CrashLog.last(this) == null, if (CrashLog.last(this) == null) "No crash recorded" else "A crash was recorded: " + CrashLog.last(this)!!.lines().first())
+    val overlayResult = GuardService.instance?.selfTestOverlay()
+    line(if (overlayResult == null) null else overlayResult == "ok", if (overlayResult == null) "Block screen test skipped (service not running)" else if (overlayResult == "ok") "Block screen drew (it closes by itself)" else "Block screen $overlayResult")
+    showText("Self-test", lines.joinToString("\n\n") + "\n\n✓ fine · ✗ needs fixing · – optional or skipped")
+}
+
+internal fun MainActivity.showWeeklySummary() {
+    val sm14 = BlockLog.summary(this, 14)
+    val sm = sm14.copy(perDay = sm14.perDay.takeLast(7))
+    val total = sm.perDay.sumOf { it.second }
+    val fmt = java.time.format.DateTimeFormatter.ofPattern("EEE d")
+    val max = (sm.perDay.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
+    val ans = BlockLog.answers(this)
+    val s = Store.get(this)
+    val p = page("Weekly report")
+    val tiles = LinearLayout(this).apply { setPadding(dp(12), dp(4), dp(12), dp(4)) }
+    fun tile(value: String, what: String) = tiles.addView(LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+        background = fill(cCard, 16)
+        setPadding(dp(8), dp(14), dp(8), dp(14))
+        addView(label(value, 26f, cLabel, true).apply { gravity = Gravity.CENTER })
+        addView(label(what, 12f, cSecondary).apply { gravity = Gravity.CENTER })
+    }, LinearLayout.LayoutParams(0, match, 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
+    tile("$total", "blocks in 7 days")
+    tile("${Insights.streak(sm14.perDay)}", "block-free days in a row")
+    tile("${BlockLog.walkAways(this)}", "times you walked away")
+    p.body.addView(tiles)
+    val trend = Insights.trend(sm14.perDay)?.let { (now7, before7) -> "This week $now7 blocks, the week before $before7. " }.orEmpty()
+    p.body.addView(label(trend + "Best run in 14 days: ${Insights.bestStreak(sm14.perDay)}.", 13f, cSecondary).apply { setPadding(dp(22), dp(6), dp(22), 0) })
+
+    fun barRow(name: String, frac: Float, value: String) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(16), dp(9), dp(16), dp(9))
+        addView(label(name, 13f, cSecondary), LinearLayout.LayoutParams(dp(64), wrap))
+        addView(BarView(frac, cBlue, cFill), LinearLayout.LayoutParams(0, dp(8), 1f))
+        addView(label(value, 13f, cLabel, true).apply { gravity = Gravity.END; minWidth = dp(40) })
+    }
+    p.body.pageHeading("Blocks each day")
+    val days = p.body.pageCard()
+    for ((d, n) in sm.perDay) days.addView(barRow(java.time.LocalDate.parse(d).format(fmt), n.toFloat() / max, "$n"))
+
+    if (sm.apps.isNotEmpty()) {
+        p.body.pageHeading("Most blocked apps")
+        val c = p.body.pageCard()
+        for ((k, n) in sm.apps) c.add(appRow(k.takeIf { it != "?" }, if (k == "?") "Unknown" else (appLabel(k) ?: k), null, "$n"))
+    }
+    fun counted(title: String, rows: List<Pair<String, String>>) {
+        if (rows.isEmpty()) return
+        p.body.pageHeading(title)
+        val c = p.body.pageCard()
+        rows.forEach { (what, n) -> c.add(rowShell().apply { addView(grow(label(what, 14f))); addView(label(n, 14f, cSecondary, true).apply { setPadding(dp(10), 0, 0, 0) }) }) }
+    }
+    counted("Why you opened blocked apps", ans.map { (k, n) -> k.toString() to n.toString() })
+    counted("Most common reasons", sm.reasons.map { (k, n) -> k.toString() to n.toString() })
+    val used = UsageStore.snapshot(this, Clock.now()).filter { it.key.startsWith("w:") && it.value >= 60_000L }.entries.sortedByDescending { it.value }.take(5)
+    counted("Time in limited apps and sections", used.map { (k, ms) -> limitName(k.removePrefix("w:")) to fmtMs(ms) })
+    val warn = RuleHealthStore.warnings(this, s)
+    if (warn.isNotEmpty()) {
+        p.body.pageHeading("Worth checking")
+        warn.forEach { p.body.pageText(it.toString(), cOrange, 14f) }
+    }
+    val sug = Insights.suggestions(sm.perDay, sm.hours, ans, sm.apps.map { (k, n) -> (if (k == "?") "An unknown app" else (appLabel(k) ?: k)) to n }, s)
+    if (sug.isNotEmpty()) {
+        p.body.pageHeading("Suggestions")
+        for (x in sug) {
+            val c = p.body.pageCard()
+            c.add(label(x.text, 14f).apply { setPadding(dp(16), dp(14), dp(16), dp(14)) })
+            if (x.rule != null || x.change != null) c.add(actionRow(x.label ?: "Add") {
+                p.close()
+                if (x.rule != null) { go(Change.addRule(x.rule)); if (x.rule.startsWith("downtime ")) go(Change.addRule("block everything when downtime")) } else x.change?.let { go(it) }
+            })
+        }
+    }
+}
+
+/** The last blocks and the reason the block screen gave. */
+internal fun MainActivity.showBlockLog() {
+    val fmt = java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.getDefault())
+    val list = BlockLog.entries(this)
+    lateinit var p: Page
+    p = page("Recent blocks", right = if (list.isEmpty()) null else "Clear", onRight = { confirm("Clear this list?", null, "Clear") { BlockLog.clear(this); p.close() } })
+    if (list.isEmpty()) p.body.pageText("Nothing has been blocked yet. When something is, the reason is kept here.", cSecondary)
+    for (e in list) {
+        val c = p.body.pageCard()
+        c.add(appRow(e.pkg, e.pkg?.let { appLabel(it) ?: it } ?: "Unknown", fmt.format(java.util.Date(e.at))))
+        c.add(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(10), dp(16), dp(12))
+            addView(label(e.title, 14f, cLabel, true))
+            addView(label(e.why, 13f, cSecondary).apply { setPadding(0, dp(3), 0, 0) })
+        })
+    }
+}
+
+/** What the review decided for each app, so a wrong call is easy to spot. */
+internal fun MainActivity.showReviewLog() {
+    val d = AppReviewer.decisions(this)
+    val p = page("Review decisions")
+    if (d.isEmpty()) { p.body.pageText("No decisions yet. Press \"Review installed apps now\".", cSecondary); return }
+    val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    fun render(q: String) {
+        list.removeAllViews()
+        val shown = d.filter { (pkg, _, _) -> q.isBlank() || (appLabel(pkg) ?: pkg).contains(q.trim(), true) }
+        for (allowed in listOf(false, true)) {
+            val part = shown.filter { it.second == allowed }
+            if (part.isEmpty()) continue
+            list.pageHeading((if (allowed) "Approved" else "Blocked") + " · " + part.size)
+            val c = list.pageCard()
+            part.forEach { (pkg, ok, why) -> c.add(appRow(pkg, appLabel(pkg) ?: pkg, why, if (ok) "✓" else "✕", if (ok) cGreen else cRed) { appDetails(pkg) }) }
+        }
+    }
+    p.body.addView(searchBox("Search apps") { render(it) })
+    p.body.addView(list)
+    render("")
+}

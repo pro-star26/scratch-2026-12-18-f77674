@@ -174,7 +174,17 @@ object GuardPolicy {
         "allow notification access", "read all notifications"
     )
 
-    val dialogNeedles = listOf("turn off", "shortcut", "deactivate", "uninstall", "force stop")
+    val dialogNeedles = listOf("turn off", "shortcut", "deactivate", "uninstall", "force stop", "active app")
+
+    /**
+     * Pages that add or switch to another user or a guest: a second user doesn't run this app's service, so it would be a
+     * phone with nothing blocked. Matched on Settings and on system dialogs outside the notification shade.
+     */
+    val usersNeedles = listOf("add guest", "add user", "allow multiple users", "switch to guest", "add user or profile")
+
+    /** This app's battery page ("Unrestricted / Optimized / Restricted"): restricting it lets Android stop the guard. */
+    val batteryChoiceNeedles = listOf("unrestricted")
+    val batteryOtherNeedles = listOf("optimized", "optimised")
 
     /**
      * The Play Store page for this app has an Uninstall button. Only that page (this app's name AND
@@ -202,6 +212,20 @@ object GuardPolicy {
     }
 
     fun isProtectedPackage(pkg: String) = pkg in protectedPackages
+
+    /**
+     * Whether a launcher or keyboard chosen in Settings is exempt from blocking (so the phone stays usable). One that came
+     * with the phone always is. Any other is exempt only once it has been the chosen one for the Protection delay, so
+     * picking a new "launcher" or "keyboard" can't be used to open a blocked app or browser at once; one that also opens
+     * web pages is never exempt while Protection is on.
+     */
+    fun chosenExempt(isSystem: Boolean, opensWeb: Boolean, firstChosenAt: Long, now: Long, protection: Boolean, delayMs: Long): Boolean = when {
+        isSystem -> true
+        !protection -> true
+        opensWeb -> false
+        firstChosenAt <= 0L -> false
+        else -> now - firstChosenAt >= delayMs
+    }
 
     fun screenMentions(root: NodeView?, ownLabel: String, extraNeedles: List<String> = emptyList()): Boolean =
         anyMention(root, listOf(ownLabel) + extraNeedles)
@@ -277,12 +301,16 @@ object GuardPolicy {
         return hit
     }
 
-    fun shouldBounce(pkg: String, root: NodeView?, s: Settings, now: Long, ownLabel: String, adminActive: Boolean = false, notificationAccess: Boolean = false): Boolean {
+    fun shouldBounce(pkg: String, root: NodeView?, s: Settings, now: Long, ownLabel: String, adminActive: Boolean = false, notificationAccess: Boolean = false, batteryUnrestricted: Boolean = false): Boolean {
         if (!s.protection) return false
         if (s.unlocked(now)) return false
         if (isProtectedPackage(pkg)) {
             val extra = if (pkg in settingsPackages) clockPageNeedles + debugPageNeedles + resetPageNeedles else emptyList()
             if (anyMention(root, extra)) return true
+            if (pkg in settingsPackages && anyMention(root, usersNeedles)) return true
+            // Once the battery is Unrestricted (the app asks for it with Android's own prompt), its page can't restrict it again.
+            if (batteryUnrestricted && pkg in settingsPackages && anyMention(root, listOf(ownLabel)) &&
+                anyMention(root, batteryChoiceNeedles) && anyMention(root, batteryOtherNeedles)) return true
             if (anyMention(root, adminDeactivateNeedles)) return true
             if (adminActive && pkg in settingsPackages && isOwnAdminPage(root, ownLabel)) return true
             // Notification access is what keeps blocked music stopped; switching it off would end that. Only once it has
@@ -299,6 +327,7 @@ object GuardPolicy {
             // The notification shade lists this app's own notifications; that is not a dialog.
             if (pkg == "com.android.systemui" && isShade(root)) return false
             if (anyMention(root, safeModeNeedles) || anyMention(root, adminDeactivateNeedles)) return true
+            if (anyMention(root, usersNeedles)) return true
             return anyMention(root, listOf(ownLabel)) && anyMention(root, dialogNeedles)
         }
         return false

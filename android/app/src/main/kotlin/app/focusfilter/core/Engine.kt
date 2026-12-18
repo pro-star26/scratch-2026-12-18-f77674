@@ -81,6 +81,7 @@ object Engine {
             }
         }
         Change.UNLOCK -> null
+        Change.LOCK -> if ((c.value.toLongOrNull() ?: 0L) <= 0L) "That isn't a time." else null
         else -> "Unknown change."
     }
 
@@ -91,7 +92,7 @@ object Engine {
             return "At most ${SleepSchedule.MAX_ENTRIES} schedules."
         if (c.kind == Change.TAG_ADD && c.value !in s.tags && s.tags.size >= Tags.MAX_ENTRIES) return "At most ${Tags.MAX_ENTRIES} tag corrections."
         if (c.kind == Change.SESSION_START && RuleEffects.rulesOf(s.rules).none { it.action == "session" && it.name == c.value })
-            return "No `session ${c.value} …` line is written yet. Add one in Commands first."
+            return "No `session ${c.value} …` line is written yet. Add one in Rules first."
         if (c.kind == Change.SESSION_STOP && s.sessions[c.value]?.strict == true) return "That session is strict: it can't be ended early."
         if (c.kind == Change.RULE_ADD && c.value !in s.rules) {
             if (s.rules.size >= RuleText.MAX_LINES) return "At most ${RuleText.MAX_LINES} rule lines."
@@ -160,6 +161,7 @@ object Engine {
         Change.AI_PROVIDER -> "aip"
         Change.AI_RULES -> "air"
         Change.LIMIT -> "lim:" + c.key
+        Change.LOCK -> "lock"
         else -> "u"
     }
 
@@ -198,6 +200,7 @@ object Engine {
         Change.LIMIT -> (s.limits[c.key] ?: 0) == c.value.toInt()
         Change.ALLOW_NOW_ADD -> c.value in s.allowedNow
         Change.ALLOW_NOW_REMOVE -> c.value !in s.allowedNow
+        Change.LOCK -> (s.sessions[Change.LOCK_SESSION]?.endAt ?: 0L) >= (c.value.toLongOrNull() ?: 0L)
         else -> false
     }
 
@@ -297,6 +300,11 @@ object Engine {
         Change.AI_RULES -> s.copy(aiRules = c.value, aiRulesAt = at)
         Change.AI_CLEAR -> s.copy(aiBlocked = s.aiBlocked - c.value, aiOk = if (c.value in s.aiOk || c.value in s.aiManual || c.value in s.userBlocked) s.aiOk else s.aiOk + c.value)
         Change.LIMIT -> s.copy(limits = if (c.value.toInt() == 0) s.limits - c.key else s.limits + (c.key to c.value.toInt()))
+        Change.LOCK -> {
+            val until = minOf(c.value.toLong(), at + MAX_DELAY_SECONDS * 1000L)
+            val cur = s.sessions[Change.LOCK_SESSION]?.endAt ?: 0L
+            if (until <= at || until <= cur) s else s.copy(sessions = s.sessions + (Change.LOCK_SESSION to Session(until, strict = true)))
+        }
         else -> s
     }
 
@@ -327,12 +335,13 @@ object Engine {
         if (s.friendKey.isNotEmpty()) {
             if (s.friendLockUntil > now) return Outcome.Rejected(s, "Too many wrong codes. Try again in ${formatSeconds((s.friendLockUntil - now + 999) / 1000)}.")
             if (code == null) return Outcome.Rejected(s, NEEDS_CODE)
-            if (!Totp.verify(s.friendKey, code, now)) {
+            val step = Totp.acceptStep(s.friendKey, code, now, s.friendLastStep)
+            if (step == null) {
                 val fails = s.friendFails + 1
                 val locked = if (fails >= 5) s.copy(friendFails = 0, friendLockUntil = now + 30 * 60_000L) else s.copy(friendFails = fails)
                 return Outcome.Rejected(locked, if (fails >= 5) "Wrong code. No more tries for 30 minutes." else "That code isn't right.")
             }
-            s1 = s.copy(friendFails = 0)
+            s1 = s.copy(friendFails = 0, friendLastStep = step)
         }
         if (s1 !== s) return requestChecked(s1, c, now, zone)
         return requestChecked(s, c, now, zone)
@@ -529,6 +538,7 @@ object Engine {
             if (c.value.toInt() == 0) "Remove the daily limit for $name" else "Daily limit for $name → ${c.value} min"
         }
         Change.UNLOCK -> "Open a ${UNLOCK_WINDOW_MS / 60000}-minute window to reach protected Settings pages"
+        Change.LOCK -> "Lock until " + SleepSchedule.formatClock(c.value.toLong(), nowMs)
         else -> c.kind
     }
 

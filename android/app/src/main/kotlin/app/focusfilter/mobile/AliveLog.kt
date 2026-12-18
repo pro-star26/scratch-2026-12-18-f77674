@@ -78,7 +78,7 @@ object AliveLog {
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "Gaps in blocking", NotificationManager.IMPORTANCE_DEFAULT))
             val text = "Nothing was blocked " + describe(g).substringBefore(": ") + (if (unclean) ". The start is the last time it was seen running, so the real stop may be later." else ".") + "\n" + g.reason.replaceFirstChar { it.uppercase() } + "."
             val open = android.app.PendingIntent.getActivity(ctx, 6, android.content.Intent(ctx, MainActivity::class.java), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
-            val n = Notification.Builder(ctx, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_alert).setContentTitle("Focus Filter wasn't running")
+            val n = Notification.Builder(ctx, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_alert).setContentTitle("Focus Filter Suite wasn't running")
                 .setContentText(text.lineSequence().first()).setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).build()
             nm.notify(7003, n)
         } catch (e: Throwable) { }

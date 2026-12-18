@@ -44,11 +44,11 @@ class FocusWidget : AppWidgetProvider() {
                 v.setTextViewText(R.id.widget_sub, app.focusfilter.core.NextUp.text(s, now).ifEmpty { "Tap to begin" })
             } else {
                 v.setTextViewText(R.id.widget_title, "Focus")
-                v.setTextViewText(R.id.widget_sub, app.focusfilter.core.NextUp.text(s, now).ifEmpty { "Add a session in Commands" })
+                v.setTextViewText(R.id.widget_sub, app.focusfilter.core.NextUp.text(s, now).ifEmpty { "Add a session in Rules" })
             }
             // Green when the guard is running, amber when it isn't.
             val ok = try { Watchdog.isServiceEnabled(ctx) && GuardService.instance != null } catch (e: Throwable) { true }
-            v.setTextColor(R.id.widget_title, if (ok) 0xFF30D158.toInt() else 0xFFFF9F0A.toInt())
+            v.setTextColor(R.id.widget_title, if (ok) app.focusfilter.core.SuiteColors.DARK.green else app.focusfilter.core.SuiteColors.DARK.orange)
             val pi = PendingIntent.getBroadcast(ctx, 11, Intent(ctx, FocusWidget::class.java).setAction(ACTION_START), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             v.setOnClickPendingIntent(R.id.widget_root, pi)
             return v
