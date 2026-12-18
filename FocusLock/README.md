@@ -8,10 +8,10 @@ time ("lock me out for 20 minutes"), resistant to clock changes. Instead of a pa
 (default none). Anything that makes Focus Filter Suite stricter happens at once; anything that makes it
 looser waits out the delay of the tab it belongs to.
 
-> **Status: early dev build.** The core logic and its unit tests (51) have been run on a real
-> Mac. The settings window, app bundle, stage-4 hardening (watchdog, immutable files), Firefox
-> extension protection and the delay model were added afterwards and have only been
-> syntax-checked, so expect a compile error or two on the next `swift build` / `swift test`.
+> **Status: early dev build.** `swift build` passes for every target. The 344 unit tests compile and were run
+> against a stand-in for XCTest (no Xcode on the build machine); all pass except
+> `RulesTests.testWarningsAppearBeforeALimitOrALock`, which predates the suite work. The background service has not been
+> re-tested installed since the suite features (sync, sessions, streaks) were added.
 
 ## The delay rule
 
@@ -99,18 +99,47 @@ an offline reboot can't speed them up. They show in the Lock tab ("Waiting chang
 
 ## The Focus Filter Suite app
 
-`scripts/install-dev.sh` installs **FocusLock.app** into /Applications and a background
-service. Open Focus Filter Suite from Applications / Spotlight / the Dock to get the settings window
-(there is no menu-bar icon; right-click the Dock icon for the quick lock actions):
+`scripts/install-dev.sh` installs **FocusLock.app** (shown as Focus Filter Suite) into /Applications and a background
+service. Open it from Applications / Spotlight / the Dock or the menu-bar padlock. The window has the five tabs every
+Focus Filter Suite app shares (SUITE-SPEC §2):
 
-- **Lock** - status, start a lock now (20 min / 1 h / 2 h or any length), waiting changes (with Cancel), protection and uninstall. A running lock can't be ended early.
-- **Schedules** - recurring downtime (weekday buttons, start/end time pickers, overnight windows; every schedule is a full lock. To block only some things at some times, give those apps/extensions their own schedule), with on/off switches and delete.
-- **Apps** - pick apps from your Applications folder (or add a program by name) and remove them.
-- **Websites** - add and remove sites, with quick-add buttons.
+- **Today** - status, start a lock, waiting changes (with Cancel), focus sessions, your devices and **Lock everywhere**.
+- **Rules** - the rule lines. **New rule** offers the suite's kinds: Block, Allow, Limit, Downtime, Lock, Ask why first,
+  No loosening. Edits are a draft until **Apply**; stricter parts apply at once, looser ones wait the delay.
+- **Protection** - Checks · This device · Browsers · Partner · Making loosening harder.
+- **History** - streaks and stats, the weekly report, why things were blocked, the event log.
+- **Settings** - Look · Sync · AI · Data · Help.
 
-Schedule, app, website and extension edits are kept as a draft until you press **Save...**.
-Stricter parts apply immediately; removals and weaker schedules wait for their tab's delay. The
-Dock icon's menu keeps the quick actions. The app has no custom icon yet.
+Colours come from one shared theme (`Theme.swift`) with the suite's light and dark values. Help text is one sentence
+with a **More** link for the rest.
+
+**Dock icon.** `swift scripts/make-icon.swift` (run in `FocusLock/`) draws the white padlock on the navy gradient and
+writes `Resources/AppIcon.icns` (16-1024 px, @1x and @2x) and `Resources/AppIcon.png`.
+
+## Focus sessions, streaks and sync (suite 0.3)
+
+**Focus sessions** use the same words as the Pixel app. Write `session deep 50m` (1 minute to 24 hours), optionally
+`strict` and `block TARGETS`; other lines can say `when focus deep`. Start one on Today or with
+`focuslockctl session start deep`. Starting is instant (starting again extends, never shortens); ending early waits the
+Rules delay; a **strict** session can't be ended early and, while it runs, nothing that loosens can start (like quiet
+hours). The Pixel app's `only`, `start` and `break` parts are refused on the Mac with a message saying so.
+
+**Streaks** count clean days the same way as the Pixel app: a day is clean when no loosening went through on it.
+History shows the current and best streak, clean days, and this week's sessions. `focuslockctl streak` prints them.
+
+**Gist sync** (Settings > Sync): paste a GitHub token with the `gist` scope and the id of a private gist. Both are kept
+in the System keychain by the background service, never in a file. Every 5 minutes, and when something changes, the
+Mac reads the gist and:
+
+- imports `focus-rules.json` (new lines at once; removals wait the Rules delay),
+- reads the delays in `settings.json` (stricter wins: a longer delay applies at once, a shorter one waits like a
+  shorter delay set here), and writes its own delays back when they change,
+- applies a new `lock.json` once, through the normal lock path (a full lock until its end time by the trusted clock),
+- writes `device-<id>.json` (name, locked until, downtime, protection, focus session).
+
+Today lists every device in the gist (a device not seen for 15 minutes is marked). **Lock everywhere** locks this Mac
+at once and writes `lock.json` for the others. Turning sync off waits the longest delay. CLI: `focuslockctl sync
+[status|now|off]`, `focuslockctl lock-everywhere <minutes> [why]`.
 
 ## What it is
 
@@ -201,7 +230,23 @@ and no dev removal script: protected files are restored and the services restart
 - **State file is JSON in a root-only folder**, not signed. Root can edit it.
 - **A corrupted state file with a corrupted backup starts fresh** (no lock) rather than failing closed.
 - **SNTP is unauthenticated**, so a big jump forward is only believed once HTTPS time (apple.com, cloudflare.com,
-  google.com) agrees.
+  google.com) agrees. Replies must echo a random number sent in the request, over IPv6 or IPv4.
+- **Browsers the extension can't be forced into don't block sites.** Firefox, Zen, Chrome, Brave, Edge, Chromium and
+  Vivaldi are covered. Safari, Arc, Orion, Opera, DuckDuckGo, Tor Browser and any app with its own web view are not.
+  The workaround is a rule: `block app:Safari` (and the others you don't use).
+- **Apps are recognised by bundle ID and name.** A copy of a blocked app with both changed (and re-signed ad hoc) is a
+  different app as far as the blocker knows. Script rules match command words, so a renamed script slips past them too.
+  A renamed copy can't pose as Finder, the Dock or Focus Filter Suite to avoid being stopped: those names only count
+  where the real programs live.
+- **The browser heartbeat can be faked** by someone who digs its secret out of the browser profile and sends beats
+  while the extension is off. The extension is force-installed and can't be switched off in the browser, so this only
+  matters if the policy itself is removed (which needs admin rights and is put back within 30 seconds).
+- **Sync needs the network.** Blocking api.github.com (another firewall, a hosts entry made as admin) stops this Mac
+  seeing new `lock.json` files and settings; nothing it already has loosens. Anyone with the gist token can lock every
+  device or raise every delay, which is the point, and can ask for shorter delays, which still wait.
+- **A second admin account, or Safe Mode,** is outside what one user's lock can stop: an admin can `sudo` their way
+  through the steps above, and Safe Mode may not start third-party services. Blocked apps are stopped for every
+  logged-in user, though, not only the one at the screen.
 - **Only the installed app and CLI can talk to the daemon.** On every new connection the daemon pins the code hash
   (cdhash) of `/Applications/FocusLock.app` and `/usr/local/bin/focuslockctl`, if they are signed (ad-hoc is enough)
   and root-owned, and the system refuses any other process. A reinstalled client is picked up within about 10 s.
@@ -391,7 +436,8 @@ Time is counted from the app in front, so a week of history builds up from when 
 
 ### Menu-bar icon
 
-A small padlock (outline when nothing is locked, filled during a lock) sits in the menu bar. Its menu shows the
+A small padlock sits in the menu bar: open when nothing is locked, closed during a lock, and with a small clock when a
+looser change is waiting out its delay. Its menu shows the
 state, opens Focus Filter Suite, starts the element picker, shows the weekly report and lists waiting changes.
 
 ### Shared limits, goals, warnings
