@@ -1,0 +1,15 @@
+/* content-snapchat.css — Focus Filter Suite
+   As of 2.9.1, hiding is done directly in content-snapchat.js (inline
+   styles on the matched button, since the button is found dynamically
+   by its label text rather than a fixed selector). This file is kept
+   as a lightweight best-effort backup layer only, in case a future
+   Snapchat Web build exposes a stable aria-label the JS can miss for
+   some reason. */
+
+[aria-label="Spotlight" i],
+[aria-label="Stories" i] {
+  /* Intentionally left without a blanket display:none here — matching by
+     bare attribute selector across the whole page is too broad (it would
+     hit unrelated elements that happen to share a label) and belongs to
+     content-snapchat.js's more careful element-walking logic instead. */
+}

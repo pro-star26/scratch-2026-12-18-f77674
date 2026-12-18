@@ -1,0 +1,330 @@
+package app.focusfilter.core
+
+/** Why something is being blocked; the Android layer turns this into the block screen. */
+sealed class Verdict {
+    object Allow : Verdict()
+    data class BlockApp(val pkg: String) : Verdict()
+    data class BlockFeature(val hit: Hit) : Verdict()
+    data class Downtime(val until: Long?, val indefinite: Boolean) : Verdict()
+
+    /** An app blocked by a blocking schedule whose window is open ([until] is when it closes). */
+    data class Scheduled(val pkg: String, val until: Long?) : Verdict()
+
+    /** An app blocked by one of the written rules; [why] is the rule line or the AI-check category that matched. */
+    data class RuleBlock(val pkg: String, val why: String, val aiCheck: Boolean) : Verdict()
+
+    /** An app the AI review blocked, or a new app still waiting for its review ([pending]). */
+    data class AiBlock(val pkg: String, val pending: Boolean) : Verdict()
+
+    /** The daily time limit set for this app has been used up. */
+    data class LimitReached(val pkg: String, val minutes: Int) : Verdict()
+    /** An `intent` command applies: the app opens only after the person says what for and for how long. */
+    data class Intent(val pkg: String, val why: String, val waitSeconds: Int = 0, val minutes: Int = 0) : Verdict()
+    object GuardSettings : Verdict()
+}
+
+object Policy {
+    /**
+     * Pages of the system Settings that Android hosts in other packages (search, permissions, Google settings, battery,
+     * wellbeing). When Settings is on an allow list they count as Settings, so it works as it does in the daytime.
+     */
+    val settingsCompanions = setOf(
+        "com.google.android.settings", "com.google.android.settings.intelligence", "com.android.settings.intelligence",
+        "com.google.android.permissioncontroller", "com.android.permissioncontroller",
+        "com.google.android.packageinstaller", "com.android.packageinstaller",
+        "com.google.android.gms", "com.google.android.apps.turbo", "com.google.android.apps.wellbeing"
+    )
+
+    /** On the list, or a part of Settings while Settings is on it. */
+    fun allowedOn(list: List<String>, pkg: String) = pkg in list || (pkg in settingsCompanions && "com.android.settings" in list)
+
+    /**
+     * Whether music or video playing from [pkg] should be stopped right now: the switch is on and the app is one that
+     * would be blocked (downtime and it is not allowed, a blocking schedule, a whole-app block, a daily limit used up,
+     * or an app the person blocked themselves). The app does not have to be on screen.
+     */
+    fun stopsMedia(pkg: String, s: Settings, now: Long, systemExempt: Boolean, zone: java.time.ZoneId = java.time.ZoneId.systemDefault(), usage: Map<String, Long> = emptyMap()): Boolean =
+        s.isOn(Features.MEDIA_ENFORCE) && !systemExempt &&
+            forPackage(pkg, s, now, false, zone, usage = usage, blockable = pkg in s.userBlocked).let { it != Verdict.Allow && it !is Verdict.Intent }
+
+    /** Whole-app and downtime decisions: need no view tree, only the foreground package. */
+    fun forPackage(
+        pkg: String, s0: Settings, now: Long, systemExempt: Boolean, zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+        reviewable: Boolean = false, firstInstall: Long = 0L, usage: Map<String, Long> = emptyMap(), blockable: Boolean = false,
+        tags: Map<String, List<String>> = emptyMap()
+    ): Verdict {
+        if (systemExempt) return Verdict.Allow
+        // The written rules: a block ends it here, an allow lets the app through a downtime or a schedule below.
+        val ruled = if (s0.rules.isEmpty()) null else RuleEffects.forApp(s0, pkg, now, zone, usage, tags[pkg].orEmpty())
+        val found = ruled?.decision
+        // `block everything when downtime` works like a downtime: the allowed apps stay usable.
+        val downtimeBlock = found?.type == "block" && found.spares
+        val dec = if (downtimeBlock) null else found
+        if (dec != null && dec.type == "block") return Verdict.RuleBlock(pkg, dec.rule, false)
+        if (ruled != null) RuleEffects.checkHit(ruled.checks, tags[pkg])?.let { return Verdict.RuleBlock(pkg, it, true) }
+        val ruleAllowed = dec != null && dec.type == "allow" && !dec.session
+        val s = RuleEffects.effective(s0, now, zone, usage)
+        // Scheduled (repeating) downtime and a one-off "Start downtime now" have their own allowed apps.
+        // When both are running, an app has to be allowed by every one that is active.
+        val repeating = s.schedules.filter { !SleepSchedule.isOneOff(it) }
+        val oneOffs = s.schedules.filter { SleepSchedule.isOneOff(it) }
+        // A `downtime` line only says when downtime is; `block everything when downtime` is what pauses apps.
+        val ruleDown = downtimeBlock
+        val blockedByRepeating = (SleepSchedule.status(repeating, now, zone).active || ruleDown) && !allowedOn(s.allowedPackages, pkg)
+        val blockedByOneOff = SleepSchedule.status(oneOffs, now, zone).active && !allowedOn(s.allowedNow, pkg)
+        if ((blockedByRepeating || blockedByOneOff) && !ruleAllowed) {
+            val st = SleepSchedule.status((if (blockedByRepeating) repeating else emptyList()) + (if (blockedByOneOff) oneOffs else emptyList()), now, zone)
+            return Verdict.Downtime(st.until, st.indefinite)
+        }
+        if (!ruleAllowed && pkg in BlockSchedule.activeTargets(s, now, zone)) return Verdict.Scheduled(pkg, BlockSchedule.activeUntil(s, pkg, now, zone))
+        if (pkg == Packages.INSTAGRAM && s.isOn(Features.IG_APP)) return Verdict.BlockApp(pkg)
+        if (pkg == Packages.SNAPCHAT && s.isOn(Features.SC_APP)) return Verdict.BlockApp(pkg)
+        // Instagram Lite can't be filtered by section, so it is blocked whenever any Instagram block is on.
+        if (pkg == Packages.INSTAGRAM_LITE && Features.instagram.any { s.isOn(it) }) return Verdict.BlockApp(pkg)
+        if (Limits.exceeded(s, usage, Limits.appKey(pkg))) return Verdict.LimitReached(pkg, s.limits.getValue(Limits.appKey(pkg)))
+        // A written limit on a category (limit "games" 1h) applies to every app tagged with it, counted together.
+        for (tag in tags[pkg].orEmpty()) { val k = Limits.catKey(tag); if (Limits.exceeded(s, usage, k)) return Verdict.LimitReached(pkg, s.limits.getValue(k)) }
+        // Apps the person blocked themselves stay blocked, whatever the review says.
+        // [blockable] is true for any ordinary installed app, so this works with the AI review switched off too.
+        if ((reviewable || blockable) && pkg in s.userBlocked && pkg != Packages.INSTAGRAM && pkg != Packages.SNAPCHAT) return Verdict.AiBlock(pkg, false)
+        // AI app review: only for ordinary installed apps ([reviewable]). A new app (installed after review was
+        // switched on) stays blocked until it has been reviewed; apps that were already there are left alone until then.
+        // Instagram and Snapchat have their own controls above, so the AI review never locks them out.
+        // An `allow` command that is true right now lets the app through here too, so the commands and App review work together.
+        // (Apps the person blocked themselves, above, stay blocked.)
+        if (reviewable && !ruleAllowed && s.isOn(Features.AI) && pkg !in s.aiOk && pkg !in s.aiManual && pkg != Packages.INSTAGRAM && pkg != Packages.SNAPCHAT) {
+            if (pkg in s.aiBlocked) return Verdict.AiBlock(pkg, false)
+            if (s.aiSince > 0L && firstInstall > s.aiSince) return Verdict.AiBlock(pkg, true)
+        }
+        ruled?.intent?.let { return Verdict.Intent(pkg, it) }
+        ruled?.pause?.let { return Verdict.Intent(pkg, it.rule, it.seconds, it.minutes) }
+        return Verdict.Allow
+    }
+}
+
+/**
+ * Self-protection: Settings pages that would let the user switch this app off.
+ * A page is "protected" when it belongs to a system settings / installer package
+ * AND the app's own name appears on it (the Accessibility service entry, the app
+ * info page with Force stop / Uninstall, the device-admin page, an uninstall dialog).
+ */
+object GuardPolicy {
+    val protectedPackages = setOf(
+        "com.android.settings",
+        "com.google.android.settings",
+        "com.android.settings.intelligence",
+        "com.google.android.permissioncontroller",
+        "com.android.permissioncontroller",
+        "com.google.android.packageinstaller",
+        "com.android.packageinstaller"
+    )
+
+    private const val MAX_NODES = 1500
+
+    /**
+     * Strings that only appear on the Date & time page. Moving the clock forward would make
+     * every waiting change come due, so that page is guarded like the app's own settings.
+     */
+    val clockPageNeedles = listOf(
+        "set time automatically", "use network-provided time",
+        // The time-zone picker is its own page; a different zone shifts every downtime window.
+        "select time zone", "set time zone automatically", "use location to set time zone"
+    )
+
+    /**
+     * Pages that would let the user loosen the phone's own defences rather than this app's settings.
+     * Matched on Settings packages only. Phrases are chosen to appear on the one page they belong to,
+     * never on a parent menu (so the whole "System" or "Accessibility" page is not blocked):
+     * the Developer options page (USB / wireless debugging, OEM unlock) and the factory-reset page.
+     */
+    val debugPageNeedles = listOf("usb debugging", "wireless debugging", "oem unlocking", "revoke usb debugging")
+    val resetPageNeedles = listOf("erase all data (factory reset)", "factory data reset")
+
+    /** System dialogs (accessibility shortcut confirmations and similar) are shown by these packages. */
+    val dialogPackages = setOf("android", "com.android.systemui")
+
+    /** A system dialog that names this app and offers to switch it off. */
+    /**
+     * The Device admin apps list (and its older name). With this app's name on it, the page is where the administrator is
+     * deactivated, so it is guarded like the details page. The one-time "Activate this device admin app" screen has neither
+     * phrase, so switching the administrator on still works.
+     */
+    val adminPageNeedles = listOf("device admin apps", "device administrators")
+
+    /**
+     * The device administrator's own page, whatever the app is called on it: "Deactivate this device admin app".
+     * Matched without the app's name, so a page that shows the name differently (or not at all) is still caught.
+     * The one-time "Activate this device admin app" screen does not contain these phrases.
+     */
+    val adminDeactivateNeedles = listOf("deactivate this device admin", "deactivate device admin", "deactivate & uninstall", "deactivate and uninstall")
+
+    /**
+     * The Security page that links to "Device admin apps" lists it as one row among others, so those words alone don't
+     * mean the list itself is open. These rows only exist on that parent page; when none of them is there, the
+     * Device admin apps list is open (whatever the app is called on it) and is guarded.
+     */
+    val adminParentMarkers = listOf("screen pinning", "app pinning", "pin apps", "install unknown apps", "play protect", "encryption & credentials", "encryption and credentials", "find hub", "find my device", "device unlock", "lock screen")
+
+    /**
+     * Wording on the Notification access pages (the list of apps, and the "Allow notification access" dialog).
+     * Android has called the list "Notification read, reply & control" and "Device & app notifications" as well.
+     */
+    val notificationAccessNeedles = listOf(
+        "notification access", "notification read, reply", "device & app notifications", "device and app notifications",
+        "allow notification access", "read all notifications"
+    )
+
+    val dialogNeedles = listOf("turn off", "shortcut", "deactivate", "uninstall", "force stop")
+
+    /**
+     * The Play Store page for this app has an Uninstall button. Only that page (this app's name AND
+     * "uninstall") is guarded, so searching for or updating other apps is untouched.
+     */
+    val storePackages = setOf("com.android.vending")
+    val storeNeedles = listOf("uninstall")
+
+    /** The power-menu dialog that offers a restart into safe mode, where this app's service does not run. */
+    val safeModeNeedles = listOf("reboot to safe mode", "restart in safe mode")
+
+    private val settingsPackages = setOf("com.android.settings", "com.google.android.settings")
+
+    /**
+     * Pages that would remove an app kept installed by a `protect` line: the system uninstall dialog, the app's info page and
+     * its Play Store page, each naming the app (by [labels]) next to an uninstall button. Pages that only list the app are not bounced.
+     */
+    fun shouldBounceProtected(pkg: String, root: NodeView?, labels: List<String>): String? {
+        if (labels.isEmpty() || root == null) return null
+        val relevant = pkg in protectedPackages || pkg in storePackages || pkg in dialogPackages
+        if (!relevant) return null
+        if (pkg == "com.android.systemui" && isShade(root)) return null
+        if (!anyMention(root, listOf("uninstall", "deactivate"))) return null
+        return labels.firstOrNull { l -> l.length >= 3 && anyMention(root, listOf(l)) }
+    }
+
+    fun isProtectedPackage(pkg: String) = pkg in protectedPackages
+
+    fun screenMentions(root: NodeView?, ownLabel: String, extraNeedles: List<String> = emptyList()): Boolean =
+        anyMention(root, listOf(ownLabel) + extraNeedles)
+
+    fun anyMention(root: NodeView?, rawNeedles: List<String>): Boolean {
+        if (root == null) return false
+        val needles = rawNeedles.map { it.lowercase() }
+        var hit = false
+        var budget = MAX_NODES
+        fun contains(s: String?): Boolean {
+            if (s == null) return false
+            val l = s.lowercase()
+            return needles.any { l.contains(it) }
+        }
+        fun go(n: NodeView, depth: Int) {
+            if (hit || budget-- <= 0 || depth > 60) return
+            if (contains(n.text) || contains(n.desc)) { hit = true; return }
+            for (i in 0 until n.childCount) {
+                val c = n.child(i) ?: continue
+                go(c, depth + 1)
+                if (hit) return
+            }
+        }
+        go(root, 0)
+        return hit
+    }
+
+    /** Pages of this app that let it be removed. Still guarded while a missing permission is being repaired. */
+    val removalNeedles = listOf("uninstall", "force stop", "clear data", "clear storage", "deactivate")
+
+    /** Resource ids that only exist in the notification shade / quick settings, never in a dialog. */
+    private val shadeIdNeedles = listOf("notification_panel", "notification_stack_scroller", "quick_settings", "shade_header", "qs_panel")
+
+    fun isShade(root: NodeView?): Boolean {
+        if (root == null) return false
+        var hit = false
+        var budget = 400
+        fun go(n: NodeView, depth: Int) {
+            if (hit || budget-- <= 0 || depth > 30) return
+            val id = n.viewId?.lowercase()
+            if (id != null && shadeIdNeedles.any { id.contains(it) }) { hit = true; return }
+            for (i in 0 until n.childCount) {
+                val c = n.child(i) ?: continue
+                go(c, depth + 1)
+                if (hit) return
+            }
+        }
+        go(root, 0)
+        return hit
+    }
+
+    /**
+     * Pages that merely list or toggle this app (the Accessibility list, the service's own switch, the permission
+     * pages) are NOT blocked: switching something off there is caught by the lockdown, which covers the phone until
+     * it is back on. Only the pages that remove the app or loosen the phone's defences are bounced.
+     */
+    /**
+     * Settings' device-admin page for one administrator (real capture, Android 17): its title is always "Activate device
+     * admin app?", whichever way it will go, and the app is named in a node with the id "admin_name". Once this app is
+     * already the active administrator that page is where it is deactivated, so it is guarded; before that it is the
+     * activation page and must stay usable.
+     */
+    fun isOwnAdminPage(root: NodeView?, ownLabel: String): Boolean {
+        if (root == null) return false
+        var hit = false
+        var budget = MAX_NODES
+        fun go(n: NodeView, depth: Int) {
+            if (hit || budget-- <= 0 || depth > 60) return
+            if (n.viewId?.endsWith(":id/admin_name") == true && n.text?.contains(ownLabel, ignoreCase = true) == true) { hit = true; return }
+            for (i in 0 until n.childCount) { val c = n.child(i) ?: continue; go(c, depth + 1); if (hit) return }
+        }
+        go(root, 0)
+        return hit
+    }
+
+    fun shouldBounce(pkg: String, root: NodeView?, s: Settings, now: Long, ownLabel: String, adminActive: Boolean = false, notificationAccess: Boolean = false): Boolean {
+        if (!s.protection) return false
+        if (s.unlocked(now)) return false
+        if (isProtectedPackage(pkg)) {
+            val extra = if (pkg in settingsPackages) clockPageNeedles + debugPageNeedles + resetPageNeedles else emptyList()
+            if (anyMention(root, extra)) return true
+            if (anyMention(root, adminDeactivateNeedles)) return true
+            if (adminActive && pkg in settingsPackages && isOwnAdminPage(root, ownLabel)) return true
+            // Notification access is what keeps blocked music stopped; switching it off would end that. Only once it has
+            // been granted and the media switch is on, so it can still be granted in the first place.
+            if (notificationAccess && s.isOn(Features.MEDIA_ENFORCE) && pkg in settingsPackages &&
+                anyMention(root, listOf(ownLabel, "focus filter")) && anyMention(root, notificationAccessNeedles)) return true
+            if (pkg in settingsPackages && anyMention(root, listOf(ownLabel, "focus filter")) && anyMention(root, adminPageNeedles)) return true
+            if (pkg in settingsPackages && anyMention(root, adminPageNeedles) && !anyMention(root, adminParentMarkers)) return true
+            return anyMention(root, listOf(ownLabel)) && anyMention(root, removalNeedles)
+        }
+        // The Play listing's title can differ from the app's label, so also match the family name.
+        if (pkg in storePackages) return anyMention(root, listOf(ownLabel, "focus filter")) && anyMention(root, storeNeedles)
+        if (pkg in dialogPackages) {
+            // The notification shade lists this app's own notifications; that is not a dialog.
+            if (pkg == "com.android.systemui" && isShade(root)) return false
+            if (anyMention(root, safeModeNeedles) || anyMention(root, adminDeactivateNeedles)) return true
+            return anyMention(root, listOf(ownLabel)) && anyMention(root, dialogNeedles)
+        }
+        return false
+    }
+}
+
+/**
+ * Clock tamper resistance. Every delay is stored as a wall-clock time, so moving the phone's clock forward
+ * would make waiting changes come due at once. The monotonic clock (which the user cannot set) is recorded
+ * alongside the wall clock; when the two disagree by more than a couple of minutes, the wall clock was moved
+ * and every stored time is shifted by the same amount, so the time still left on each delay is unchanged.
+ * (A restart resets the monotonic clock, so a change made across a restart cannot be detected this way.)
+ */
+object ClockGuard {
+    const val TOLERANCE_MS = 120_000L
+
+    /** How far the wall clock moved relative to elapsed time since the last reading (0 when normal). */
+    fun skew(lastWall: Long, lastElapsed: Long, nowWall: Long, nowElapsed: Long): Long {
+        if (lastWall <= 0L || nowElapsed < lastElapsed) return 0L // first reading, or the phone restarted
+        val s = (nowWall - lastWall) - (nowElapsed - lastElapsed)
+        return if (kotlin.math.abs(s) > TOLERANCE_MS) s else 0L
+    }
+
+    /** Moves every stored time by [skew] so the remaining waiting time is what it was before the clock moved. */
+    fun shift(s: Settings, skew: Long): Settings = if (skew == 0L) s else s.copy(
+        unlockUntil = if (s.unlockUntil > 0L) s.unlockUntil + skew else 0L,
+        pending = s.pending.map { it.copy(requestedAt = it.requestedAt + skew, applyAt = it.applyAt + skew) }
+    )
+}

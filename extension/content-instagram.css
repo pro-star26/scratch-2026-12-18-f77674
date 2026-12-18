@@ -1,0 +1,41 @@
+/* content-instagram.css — Focus Filter Suite
+   Best-effort only: Instagram's class names are obfuscated and change
+   often, so these selectors (mostly href-based, which is more stable
+   than class names) may need updating over time. The actual enforcement
+   for Reels/Stories/Explore is the URL-path redirect in
+   content-instagram.js, which doesn't depend on any of this. */
+
+/* ---------- Home feed message (toggle: blockHomeFeed) ---------- */
+html.ig-home-blocked main {
+  visibility: hidden !important;
+}
+#ig-home-message {
+  position: fixed;
+  top: 120px;
+  left: 0;
+  right: 0;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 24px;
+  text-align: center;
+  color: #8e8e8e;
+  font-size: 16px;
+  z-index: 2147483647;
+}
+
+/* ---------- Reels nav entry (toggle: blockReels) — best-effort ---------- */
+html.ig-toggle-reels-nav a[href="/reels/"],
+html.ig-toggle-reels-nav a[href^="/reels/"] {
+  display: none !important;
+}
+
+/* ---------- Explore nav entry (toggle: blockExplore) — best-effort ---------- */
+html.ig-toggle-explore-nav a[href="/explore/"],
+html.ig-toggle-explore-nav a[href^="/explore/"] {
+  display: none !important;
+}
+
+/* ---------- Story tray on the home feed (toggle: blockStories) — best-effort ---------- */
+html.ig-toggle-stories-tray a[href^="/stories/"] {
+  display: none !important;
+}

@@ -1,0 +1,45 @@
+/* Web Focus Filter — block overlay only; nothing else is hidden by default. */
+
+#wff-block-overlay {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  color: #fff;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+}
+.wff-block-inner {
+  max-width: 440px;
+}
+.wff-block-title {
+  font-size: 28px;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+.wff-block-sub {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.6);
+  margin-bottom: 16px;
+  line-height: 1.4;
+}
+#wff-block-overlay #wff-block-back {
+  background: #3a3a3c;
+  color: #fff;
+  border: none;
+  padding: 9px 18px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+#wff-block-overlay #wff-block-back:hover {
+  background: #48484a;
+}
+
+/* While a block screen is up, the page underneath is not rendered at all (also keeps Reader View empty). */
+html.wff-blocked > body > :not(#wff-block-overlay) { display: none !important; }
+
+html.wff-asking > body > :not(#ffs-ask-overlay) { display: none !important; }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Focus Filter Suite</string>
+    <string name="service_description">Focus Filter Suite uses this permission to see which app and which screen is in the foreground, so it can block the Instagram and Snapchat sections you choose (such as Reels or Spotlight), enforce the downtime you schedule, and stop its own settings being switched off on impulse. It does not record, store or send what it reads. The app only goes online if you switch on the optional App review, and then it sends the name of each new app you install, with its category and where it was installed from.</string>
+</resources>

@@ -1,0 +1,204 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extName__",
+  "version": "2.79.0",
+  "description": "__MSG_extDescription__",
+  "permissions": [
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "<all_urls>",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "background": {
+    "service_worker": "service-worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*",
+        "https://youtube.com/*",
+        "https://www.reddit.com/*",
+        "https://old.reddit.com/*",
+        "https://reddit.com/*",
+        "https://m.reddit.com/*",
+        "https://sh.reddit.com/*",
+        "https://new.reddit.com/*"
+      ],
+      "js": [
+        "nav-bridge.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*",
+        "https://youtube.com/*"
+      ],
+      "js": [
+        "clock.js",
+        "limits-core.js",
+        "quiet-core.js",
+        "rules-core.js",
+        "rules-text.js",
+        "rules-apply.js",
+        "ffs-why.js",
+        "content-youtube.js"
+      ],
+      "css": [
+        "content-youtube.css"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.reddit.com/*",
+        "https://old.reddit.com/*",
+        "https://reddit.com/*",
+        "https://m.reddit.com/*",
+        "https://sh.reddit.com/*",
+        "https://new.reddit.com/*"
+      ],
+      "js": [
+        "clock.js",
+        "limits-core.js",
+        "quiet-core.js",
+        "rules-core.js",
+        "rules-text.js",
+        "rules-apply.js",
+        "ffs-why.js",
+        "content-reddit.js"
+      ],
+      "css": [
+        "content-reddit.css"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.instagram.com/*",
+        "https://instagram.com/*"
+      ],
+      "js": [
+        "clock.js",
+        "limits-core.js",
+        "quiet-core.js",
+        "rules-core.js",
+        "rules-text.js",
+        "rules-apply.js",
+        "ffs-why.js",
+        "content-instagram.js"
+      ],
+      "css": [
+        "content-instagram.css"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.snapchat.com/*",
+        "https://snapchat.com/*",
+        "https://web.snapchat.com/*"
+      ],
+      "js": [
+        "clock.js",
+        "limits-core.js",
+        "quiet-core.js",
+        "rules-core.js",
+        "rules-text.js",
+        "rules-apply.js",
+        "ffs-why.js",
+        "content-snapchat.js"
+      ],
+      "css": [
+        "content-snapchat.css"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "clock.js",
+        "limits-core.js",
+        "quiet-core.js",
+        "sleep-core.js",
+        "rules-core.js",
+        "rules-text.js",
+        "rules-apply.js",
+        "ffs-why.js",
+        "content-web.js"
+      ],
+      "css": [
+        "content-web.css"
+      ],
+      "all_frames": true,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "clock.js",
+        "sleep-core.js",
+        "content-sleep.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "clock.js",
+        "limits-core.js",
+        "quiet-core.js",
+        "rules-core.js",
+        "rules-text.js",
+        "ffs-why.js",
+        "content-timelimit.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "clock.js",
+        "ffs-why.js",
+        "content-intent.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    },
+    "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "storage": {
+    "managed_schema": "managed-schema.json"
+  },
+  "minimum_chrome_version": "120",
+  "default_locale": "en"
+}

@@ -1,0 +1,164 @@
+/* content-youtube.css — Focus Filter Suite
+   Each block is gated behind an html class that content-youtube.js
+   toggles based on settings.sites.youtube.toggles.*
+
+   YouTube serves two different apps: www.youtube.com (ytd-* elements) and
+   m.youtube.com (ytm-* elements). Selectors for both sit side by side; one
+   that matches nothing on the current site simply does nothing. */
+
+/* ---------- Homepage feed (toggle: blockHomepage) ----------
+   html.yff-home is set by the script only when the toggle is on AND the
+   page is "/". The notice is a fixed element so it can't disturb layout. */
+html.yff-home ytd-browse[page-subtype="home"] ytd-rich-grid-renderer,
+html.yff-home ytd-browse[page-subtype="home"] #contents.ytd-rich-grid-renderer,
+html.yff-home ytm-browse,
+html.yff-home ytm-rich-grid-renderer {
+  display: none !important;
+}
+#yff-home-message {
+  display: none;
+}
+html.yff-home #yff-home-message {
+  display: block;
+  position: fixed;
+  top: 35vh;
+  left: 0;
+  right: 0;
+  padding: 0 24px;
+  text-align: center;
+  color: var(--yt-spec-text-secondary, #888);
+  font-size: 16px;
+  line-height: 1.4;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ---------- Thumbnail previews (toggle: blockPreviews) ---------- */
+html.yff-toggle-previews ytd-video-preview,
+html.yff-toggle-previews ytd-moving-thumbnail-renderer,
+html.yff-toggle-previews #inline-preview-player,
+html.yff-toggle-previews ytm-inline-preview-player,
+html.yff-toggle-previews ytm-moving-thumbnail-renderer,
+html.yff-toggle-previews yt-inline-preview-player-view-model,
+html.yff-toggle-previews [class*="inline-preview"],
+html.yff-toggle-previews [class*="moving-thumbnail"] {
+  display: none !important;
+}
+
+/* ---------- Comments (toggle: blockComments) ---------- */
+html.yff-toggle-comments ytd-comments#comments,
+html.yff-toggle-comments ytm-comments-entry-point-header-renderer,
+html.yff-toggle-comments ytm-comment-section-renderer,
+html.yff-toggle-comments ytm-item-section-renderer[section-identifier="comments-entry-point"],
+html.yff-toggle-comments ytm-item-section-renderer[section-identifier="comment-item-section"] {
+  display: none !important;
+}
+
+/* ---------- Recommended videos on the watch page (toggle: blockSidebar) ---------- */
+/* Only the recommendations go. The playlist panel (shown when you are watching a playlist) stays.
+   Outside a playlist the whole side column is empty, so it is removed and the player takes the width. */
+html.yff-toggle-sidebar #related,
+html.yff-toggle-sidebar ytd-watch-next-secondary-results-renderer {
+  display: none !important;
+}
+html.yff-toggle-sidebar ytd-watch-flexy:not([playlist]) #secondary.style-scope.ytd-watch-flexy {
+  display: none !important;
+}
+html.yff-toggle-sidebar ytd-watch-flexy:not([playlist]) #primary.style-scope.ytd-watch-flexy {
+  max-width: none !important;
+}
+html.yff-toggle-sidebar ytm-item-section-renderer[section-identifier="related-items"],
+html.yff-toggle-sidebar ytm-related-chip-cloud-renderer {
+  display: none !important;
+}
+
+/* ---------- Shorts (toggle: blockShorts) ---------- */
+html.yff-toggle-shorts ytd-rich-shelf-renderer[is-shorts],
+html.yff-toggle-shorts ytd-reel-shelf-renderer,
+html.yff-toggle-shorts ytd-reel-item-renderer,
+html.yff-toggle-shorts ytd-shorts-lockup-view-model,
+html.yff-toggle-shorts ytd-shorts,
+html.yff-toggle-shorts ytm-reel-shelf-renderer,
+html.yff-toggle-shorts ytm-reel-item-renderer,
+html.yff-toggle-shorts ytm-shorts-lockup-view-model,
+html.yff-toggle-shorts ytm-shorts-lockup-view-model-v2 {
+  display: none !important;
+}
+/* Sections that exist only to hold a Shorts shelf. */
+html.yff-toggle-shorts ytm-rich-section-renderer:has(> ytm-reel-shelf-renderer),
+html.yff-toggle-shorts ytm-item-section-renderer:has(> ytm-reel-shelf-renderer),
+html.yff-toggle-shorts ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]) {
+  display: none !important;
+}
+/* Navigation entries. */
+html.yff-toggle-shorts ytd-guide-entry-renderer:has(a[title="Shorts"]),
+html.yff-toggle-shorts ytd-mini-guide-entry-renderer:has(a[title="Shorts"]),
+html.yff-toggle-shorts ytm-pivot-bar-item-renderer:has(.pivot-shorts),
+html.yff-toggle-shorts ytm-pivot-bar-item-renderer:has(a[href^="/shorts"]),
+html.yff-toggle-shorts yt-tab-shape:has(div[title="Shorts"]),
+html.yff-toggle-shorts yt-tab-shape:has(a[href$="/shorts"]) {
+  display: none !important;
+}
+/* Anything the script found by following a link to /shorts/. */
+html.yff-toggle-shorts [data-yff-hide] {
+  display: none !important;
+}
+
+/* ---------- Watch-page block overlay (AI classification — not a
+   structural toggle, always active regardless of the toggles above) ---------- */
+.yff-watch-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.94);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  text-align: center;
+  padding: 24px;
+}
+.yff-watch-overlay.yff-watch-overlay-fixed {
+  position: fixed;
+  z-index: 2147483647;
+}
+.yff-watch-overlay-inner {
+  max-width: 420px;
+}
+.yff-watch-overlay-title {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.yff-watch-overlay-sub {
+  font-size: 13px;
+  color: #ccc;
+  margin-bottom: 16px;
+  line-height: 1.4;
+}
+.yff-watch-overlay #yff-watch-back {
+  background: #cc0000;
+  color: #fff;
+  border: none;
+  padding: 11px 20px;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.yff-watch-overlay #yff-watch-back:hover {
+  background: #a80000;
+}
+
+/* ---------- Debug report (open any page with #yff-debug) ---------- */
+#yff-debug {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  margin: 0;
+  padding: 8px;
+  background: #000;
+  color: #7CFC00;
+  font: 11px/1.35 monospace;
+  white-space: pre-wrap;
+  overflow: auto;
+}

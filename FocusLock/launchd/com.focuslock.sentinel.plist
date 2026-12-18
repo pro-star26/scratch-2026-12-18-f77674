@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.focuslock.sentinel</string>
+
+    <!-- A third guard. It is not kept alive: launchd runs it every 20 seconds, it checks that the daemon and the
+         watchdog are installed and running (and brings them back if both were stopped at once), then exits. -->
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/local/libexec/focuslockwatchdog</string>
+        <string>--once</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>StartInterval</key>
+    <integer>20</integer>
+
+    <key>StandardOutPath</key>
+    <string>/var/log/focuslockwatchdog.log</string>
+    <key>StandardErrorPath</key>
+    <string>/var/log/focuslockwatchdog.log</string>
+</dict>
+</plist>

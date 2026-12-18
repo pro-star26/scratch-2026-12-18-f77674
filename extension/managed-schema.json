@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "properties": {
+    "heartbeat": {
+      "type": "object",
+      "properties": {
+        "port": { "type": "integer" },
+        "secret": { "type": "string" }
+      }
+    }
+  }
+}

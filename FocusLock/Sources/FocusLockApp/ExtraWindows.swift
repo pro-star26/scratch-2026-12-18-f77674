@@ -1,0 +1,396 @@
+#if os(macOS)
+import AppKit
+import SwiftUI
+import Charts
+import CoreLocation
+import FocusLockCore
+
+/// Small windows for the newer features. Each is opened from the menu-bar menu.
+final class ExtraWindows: NSObject, NSWindowDelegate {
+    private var windows: [String: NSWindow] = [:]
+
+    func show<Content: View>(_ id: String, title: String, size: NSSize, @ViewBuilder _ content: () -> Content) {
+        if let existing = windows[id] {
+            NSApp.activate(ignoringOtherApps: true)
+            existing.makeKeyAndOrderFront(nil)
+            return
+        }
+        let window = NSWindow(contentViewController: NSHostingController(rootView: content()))
+        window.title = title
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        window.setContentSize(size)
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.center()
+        windows[id] = window
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func close(_ id: String) {
+        windows[id]?.close()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow else { return }
+        windows = windows.filter { $0.value !== window }
+    }
+}
+
+private func onMain(_ work: @escaping () -> Void) { DispatchQueue.main.async(execute: work) }
+
+// MARK: - Rule history
+
+struct HistoryView: View {
+    let client: DaemonClient
+    @State private var entries: [RuleHistoryEntry] = []
+    @State private var message = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Every change to your rules, newest first. Undo puts the lines back; putting back something stricter is instant, putting back something looser waits the Rules delay like any other change.")
+                .font(.callout).foregroundColor(.secondary)
+            if !message.isEmpty { Text(message).font(.callout).foregroundColor(.orange) }
+            List(entries) { entry in
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(entry.summary).font(.body)
+                        Text("\(entry.at.formatted(date: .abbreviated, time: .shortened)) - \(entry.source)\(entry.undone ? " - undone" : "")")
+                            .font(.caption).foregroundColor(.secondary)
+                    }
+                    Spacer()
+                    Button("Undo") { undo(entry) }.disabled(entry.undone)
+                }
+                .padding(.vertical, 2)
+            }
+            HStack { Spacer(); Button("Refresh") { load() } }
+        }
+        .padding(16)
+        .frame(minWidth: 560, minHeight: 360)
+        .onAppear { load() }
+    }
+
+    private func load() {
+        client.request("ruleHistory", as: [RuleHistoryEntry].self) { result in
+            onMain {
+                switch result {
+                case .success(let list): entries = list
+                case .failure(let error): message = String(describing: error)
+                }
+            }
+        }
+    }
+
+    private func undo(_ entry: RuleHistoryEntry) {
+        client.command("undoRule", body: ["id": entry.id.uuidString]) { result in
+            onMain {
+                switch result {
+                case .success: message = "Done. A looser line may be waiting for its delay."
+                case .failure(let error): message = String(describing: error)
+                }
+                load()
+            }
+        }
+    }
+}
+
+// MARK: - Stats
+
+struct StatsView: View {
+    let client: DaemonClient
+    @State private var report: WeeklyReport?
+    @State private var message = "Loading..."
+
+    var body: some View {
+        ScrollView {
+            if let report = report {
+                VStack(alignment: .leading, spacing: 18) {
+                    summary(report)
+                    Text("Minutes per day").font(.headline)
+                    Chart(report.days, id: \.day) { day in
+                        BarMark(x: .value("Day", String(day.day.suffix(5))), y: .value("Minutes", day.minutes))
+                    }
+                    .frame(height: 160)
+                    if !report.apps.isEmpty {
+                        Text("Where the week went (this week and last)").font(.headline)
+                        let top = Array(report.apps.prefix(8))
+                        Chart {
+                            ForEach(top, id: \.name) { app in
+                                BarMark(x: .value("Minutes", app.minutes), y: .value("App", app.name))
+                                    .position(by: .value("Week", "This week"))
+                                    .foregroundStyle(by: .value("Week", "This week"))
+                                BarMark(x: .value("Minutes", app.previous), y: .value("App", app.name))
+                                    .position(by: .value("Week", "Last week"))
+                                    .foregroundStyle(by: .value("Week", "Last week"))
+                            }
+                        }
+                        .frame(height: CGFloat(top.count) * 46 + 40)
+                    }
+                    if !report.goals.isEmpty {
+                        Text("Goals").font(.headline)
+                        ForEach(report.goals, id: \.label) { goal in
+                            HStack {
+                                Image(systemName: goal.met ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                    .foregroundColor(goal.met ? .green : .red)
+                                Text("\(goal.label): \(Int(goal.usedMinutes.rounded())) of \(goal.limitMinutes) min")
+                                Spacer()
+                            }
+                            ProgressView(value: min(goal.usedMinutes, Double(max(goal.limitMinutes, 1))), total: Double(max(goal.limitMinutes, 1)))
+                        }
+                    }
+                    if !report.intents.isEmpty {
+                        Text("What you opened things for").font(.headline)
+                        Chart(report.intents, id: \.app) { stat in
+                            BarMark(x: .value("Sessions", stat.sessions), y: .value("App", stat.app))
+                        }
+                        .frame(height: CGFloat(report.intents.count) * 34 + 30)
+                    }
+                    Text("Loosening requests: \(report.requests.count) (\(report.appliedCount) went through, \(report.cancelledCount) cancelled). Stops by the AI filter: \(report.filterBlocks).")
+                        .font(.callout).foregroundColor(.secondary)
+                }
+                .padding(18)
+            } else {
+                Text(message).padding(40)
+            }
+        }
+        .frame(minWidth: 560, minHeight: 480)
+        .onAppear {
+            client.weeklyReport { result in
+                onMain {
+                    switch result {
+                    case .success(let value): report = value
+                    case .failure(let error): message = String(describing: error)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func summary(_ report: WeeklyReport) -> some View {
+        let tracked = max(report.trackedDays, 1)
+        let average = report.totalMinutes / Double(tracked)
+        let change = report.previousMinutes > 0 ? (report.totalMinutes - report.previousMinutes) / report.previousMinutes * 100 : nil
+        let tracking = report.days.filter { $0.minutes > 0 }
+        HStack(spacing: 28) {
+            stat("This week", Self.hours(report.totalMinutes))
+            stat("Per day", Self.hours(average))
+            if let change = change { stat("Vs last week", String(format: "%+.0f%%", change)) }
+            if let low = tracking.min(by: { $0.minutes < $1.minutes }) { stat("Lightest day", String(low.day.suffix(5))) }
+            if let high = tracking.max(by: { $0.minutes < $1.minutes }) { stat("Busiest day", String(high.day.suffix(5))) }
+        }
+    }
+
+    private func stat(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading) {
+            Text(value).font(.title2).bold()
+            Text(label).font(.caption).foregroundColor(.secondary)
+        }
+    }
+
+    static func hours(_ minutes: Double) -> String {
+        let total = Int(minutes.rounded())
+        return total >= 60 ? "\(total / 60)h \(total % 60)m" : "\(total)m"
+    }
+}
+
+// MARK: - Partner password
+
+struct PartnerView: View {
+    let client: DaemonClient
+    @State private var info = PartnerInfo(isSet: false, email: nil, waitingForPartner: [])
+    @State private var password = ""
+    @State private var confirm = ""
+    @State private var email = ""
+    @State private var current = ""
+    @State private var message = ""
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("A partner password is held by someone else. With it set, every change that loosens FocusLock needs the password as well as the delay: the delay runs first, then the change waits for your partner to type it. Making things stricter never needs it.")
+                    .font(.callout).foregroundColor(.secondary)
+                if !message.isEmpty { Text(message).foregroundColor(.orange) }
+                if !info.isSet {
+                    Text("Set it with your partner next to you, and don't keep a note of it.").font(.headline)
+                    SecureField("Password", text: $password)
+                    SecureField("Again", text: $confirm)
+                    TextField("Partner's email (optional, for your weekly report)", text: $email)
+                    Button("Set the partner password") { set(currentPassword: "") }
+                        .disabled(password.count < 4 || password != confirm)
+                } else {
+                    Text("A partner password is set.").font(.headline)
+                    if !info.waitingForPartner.isEmpty {
+                        Text("Waiting for the partner to approve:").font(.headline)
+                        ForEach(info.waitingForPartner) { change in
+                            HStack {
+                                Text(change.summary)
+                                Spacer()
+                                Button("Approve...") { approve(change) }
+                            }
+                        }
+                    }
+                    Divider()
+                    if let address = info.email {
+                        Button("Email my weekly report to \(address)") { emailReport(address) }
+                    }
+                    Text("Change it (needs the current one)").font(.headline)
+                    SecureField("Current password", text: $current)
+                    SecureField("New password", text: $password)
+                    SecureField("New password again", text: $confirm)
+                    TextField("Partner's email", text: $email)
+                    HStack {
+                        Button("Change") { set(currentPassword: current) }
+                            .disabled(current.isEmpty || password.count < 4 || password != confirm)
+                        Button("Remove it") { remove() }.disabled(current.isEmpty)
+                    }
+                    Button("I forgot it (it goes away after 7 days)") { forgot() }
+                }
+            }
+            .padding(18)
+        }
+        .frame(minWidth: 520, minHeight: 420)
+        .onAppear { load() }
+    }
+
+    private func load() {
+        client.request("partnerInfo", as: PartnerInfo.self) { result in
+            onMain {
+                if case .success(let value) = result { info = value; if email.isEmpty { email = value.email ?? "" } }
+            }
+        }
+    }
+
+    private func finish(_ result: Result<Void, ClientError>, ok: String) {
+        onMain {
+            switch result {
+            case .success: message = ok; password = ""; confirm = ""; current = ""
+            case .failure(let error): message = String(describing: error)
+            }
+            load()
+        }
+    }
+
+    private func set(currentPassword: String) {
+        client.command("setPartner", body: ["password": password, "email": email, "current": currentPassword]) { finish($0, ok: "Saved.") }
+    }
+
+    private func remove() {
+        client.command("removePartner", body: ["current": current]) { finish($0, ok: "Removed.") }
+    }
+
+    private func forgot() {
+        client.command("forgotPartner") { finish($0, ok: "The password will be removed in a week.") }
+    }
+
+    private func approve(_ change: PendingChange) {
+        guard let typed = Dialogs.prompt(title: "Partner approval", message: change.summary, secure: true) else { return }
+        client.command("approvePending", body: ["id": change.id.uuidString, "password": typed]) { finish($0, ok: "Approved.") }
+    }
+
+    private func emailReport(_ address: String) {
+        client.weeklyReport { result in
+            onMain {
+                guard case .success(let report) = result else { return }
+                let body = String(report.text().prefix(1800))
+                var parts = URLComponents()
+                parts.scheme = "mailto"
+                parts.path = address
+                parts.queryItems = [URLQueryItem(name: "subject", value: "My FocusLock week"), URLQueryItem(name: "body", value: body)]
+                if let url = parts.url { NSWorkspace.shared.open(url) }
+            }
+        }
+    }
+}
+
+// MARK: - Local model
+
+struct LocalAIView: View {
+    let client: DaemonClient
+    @State private var enabled = false
+    @State private var host = "http://localhost:11434"
+    @State private var model = "llama3.2"
+    @State private var first = false
+    @State private var message = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Use a model running on this Mac (Ollama) for the AI checks instead of an API key. Nothing leaves your Mac, and there is no key to delete. Install Ollama, then run `ollama pull llama3.2` in Terminal.")
+                .font(.callout).foregroundColor(.secondary)
+            Toggle("Use the local model for AI checks", isOn: $enabled)
+            TextField("Address", text: $host)
+            TextField("Model", text: $model)
+            Picker("When it is on", selection: $first) {
+                Text("Local, Claude only if it is off").tag(false)
+                Text("Local first, Claude when unsure").tag(true)
+            }
+            .pickerStyle(.segmented).labelsHidden().disabled(!enabled)
+            if !message.isEmpty { Text(message).foregroundColor(.orange) }
+            HStack {
+                Button("Check connection") { check() }
+                Button("Save") { save() }
+            }
+            Text("With an API key saved, Claude answers whenever the local model can't. Asking Claude less (local first, then local only) waits the AI delay, and asking it more is instant. With no key, turning it off waits.").font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+            Spacer()
+        }
+        .padding(18)
+        .frame(minWidth: 520, minHeight: 300)
+        .onAppear {
+            client.request("localAIInfo", as: LocalAISettings.self) { result in
+                onMain {
+                    if case .success(let value) = result { enabled = value.enabled; host = value.host; model = value.model; first = value.first == true }
+                }
+            }
+        }
+    }
+
+    private func save() {
+        client.command("setLocalAI", body: ["enabled": enabled ? "true" : "false", "host": host, "model": model, "first": first ? "true" : "false"]) { result in
+            onMain {
+                switch result {
+                case .success: message = "Saved. A change that has to wait is listed under Waiting on the Today page."
+                case .failure(let error): message = String(describing: error)
+                }
+            }
+        }
+    }
+
+    private func check() {
+        guard let url = URL(string: host.trimmingCharacters(in: CharacterSet(charactersIn: "/ ")) + "/api/tags") else {
+            message = "That address doesn't look right."
+            return
+        }
+        message = "Checking..."
+        URLSession.shared.dataTask(with: url) { data, _, error in
+            onMain {
+                guard error == nil, let data = data,
+                      let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                      let models = json["models"] as? [[String: Any]] else {
+                    message = "Can't reach Ollama there. Is it running?"
+                    return
+                }
+                let names = models.compactMap { $0["name"] as? String }
+                let wanted = model.lowercased()
+                if names.contains(where: { $0.lowercased() == wanted || $0.lowercased().hasPrefix(wanted + ":") }) {
+                    message = "Ollama is running and has \(model)."
+                } else {
+                    message = "Ollama is running, but not \(model). Run `ollama pull \(model)`. It has: " + names.joined(separator: ", ")
+                }
+            }
+        }.resume()
+    }
+}
+
+// MARK: - First-run setup guide
+
+final class LocationAsker: NSObject, ObservableObject {
+    private let manager = CLLocationManager()
+    func ask() { manager.requestWhenInUseAuthorization() }
+    var granted: Bool {
+        switch manager.authorizationStatus {
+        case .authorizedAlways, .authorized: return true
+        default: return false
+        }
+    }
+}
+
+#endif
