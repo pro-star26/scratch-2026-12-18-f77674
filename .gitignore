@@ -1,1 +1,19 @@
+# Signing keys and their passwords
+*.keystore
+*.jks
+*.p12
+*.pem
+keystore.properties
+.env
+.env.*
+
+# Build output and packaged copies
 .build/
+build/
+.gradle/
+local.properties
+fixed/
+*.zip
+
+# macOS
+.DS_Store

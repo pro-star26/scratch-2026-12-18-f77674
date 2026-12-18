@@ -9,6 +9,13 @@ enforces downtime for all apps, using an Accessibility Service. Same rule as the
 - GitHub: push this folder to a repo; the Action in `.github/workflows/build.yml` runs the core tests and
   builds `app-debug.apk` (download it from the run's artifacts).
 
+## Signing keys
+The keystores and their passwords are not in git. Put `focusfilter.keystore` (CI debug key) and `upload.keystore`
+(Play upload key) in `app/`, and their passwords in `keystore.properties` next to this README, or set the same names as
+environment variables / CI secrets: `FOCUSFILTER_DEBUG_STORE_PASSWORD`, `FOCUSFILTER_DEBUG_KEY_PASSWORD`,
+`FOCUSFILTER_UPLOAD_STORE_PASSWORD`, `FOCUSFILTER_UPLOAD_KEY_PASSWORD`. Without them, debug builds use Android's own
+debug key and release builds come out unsigned.
+
 ## Install / set up
 1. Install the APK (allow "install unknown apps").
 2. Android 13+: Settings → Apps → Focus Filter Suite → ⋮ → **Allow restricted settings**.
