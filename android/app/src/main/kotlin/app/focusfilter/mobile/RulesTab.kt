@@ -41,7 +41,7 @@ import app.focusfilter.core.*
 internal fun MainActivity.askNotificationAccess() {
     AlertDialog.Builder(this, dialogTheme)
         .setTitle("Allow Notification access")
-        .setMessage("Android shows which apps are playing music or video only to apps with Notification access. Focus Filter uses it for that and nothing else: it never reads or stores a notification. On the next screen, find Focus Filter Suite and switch it on.")
+        .setMessage("Android shows which apps are playing music or video only to apps with Notification access. Focus Filter Suite uses it for that and nothing else: it never reads or stores a notification. On the next screen, find Focus Filter Suite and switch it on.")
         .setPositiveButton("Open settings") { _, _ -> try { startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } catch (e: Exception) { toast("Couldn't open it. Look for Notification access in Settings.") } }
         .setNegativeButton("Close", null)
         .display()
@@ -84,7 +84,7 @@ internal fun MainActivity.pageCommands(s: Settings) {
     section("rules") {
         header("On · ${active.size}", "Edit as text", cBlue) { editRules(s) }
         val ruleCard = card()
-        if (active.isEmpty()) ruleCard.add(emptyRow("📝", "No commands on", "Tap ＋ New command below, or add a ready-made set under Tools."))
+        if (active.isEmpty()) ruleCard.add(emptyRow("📝", "No rules on", "Tap ＋ New rule below, or add a ready-made set under Tools."))
         for (li in active) ruleCard.add(ruleRow(li.line, li.line, false))
     }
     section("paused") {
@@ -95,7 +95,7 @@ internal fun MainActivity.pageCommands(s: Settings) {
         }
     }
     footer("Swipe right to pause, left to remove.")
-    dock("＋  New command", { showRuleBuilder() }, "Tools") { showTools(s) }
+    dock("＋  New rule", { showRuleBuilder() }, "Tools") { showTools(s) }
 }
 
 /** What a command is doing at this moment. Red is used only when it is blocking right now. */
@@ -247,7 +247,7 @@ internal fun MainActivity.screenSchedule(s: Settings) {
         days.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(0, wrap, 1f)
-            addView(label(names[d], 15f, if (on) 0xFFFFFFFF.toInt() else cLabel, true).apply {
+            addView(label(names[d], 15f, if (on) SuiteColors.ON_ACCENT else cLabel, true).apply {
                 gravity = Gravity.CENTER
                 background = fill(if (on) cBlue else cFill, 0, oval = true)
                 layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
@@ -568,7 +568,7 @@ internal fun MainActivity.editRules(s: Settings) {
     refresh()
     val find = EditText(this).apply {
         setTextColor(cLabel); setHintTextColor(cSecondary)
-        hint = "Find in commands"
+        hint = "Find in rules"
         isSingleLine = true
         imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
         setPadding(dp(22), dp(10), dp(8), dp(10))
@@ -692,7 +692,7 @@ internal fun MainActivity.editRules(s: Settings) {
         val newCats = AppReviewer.categoriesToAsk(this, RuleEffects.categories(edit.adds))
         if (newCats.isNotEmpty() && Store.get(this).aiReady) previewThen(newCats) { commit() } else commit()
     }
-    p = page("Commands", left = "Cancel", right = "Save", onRight = { save() }, scrolls = false, onBack = { leave() })
+    p = page("Rules", left = "Cancel", right = "Save", onRight = { save() }, scrolls = false, onBack = { leave() })
     val editorCard = LinearLayout(this).apply {
         background = fill(cCard, 16); clipToOutline = true
         addView(et, LinearLayout.LayoutParams(match, match))
@@ -765,7 +765,7 @@ internal fun MainActivity.showRuleChecks(s: Settings) {
     if (notes.isEmpty() && risks.isEmpty()) sb.append("No clashes found among ${s.rules.size} line(s).\n\nThis only reports clear cases: nothing listed does not prove every line works as you meant. Use \"Test an app or category\" to check one.")
     for (n in notes) sb.append(n.line).append("\n   ").append(n.text).append("\n\n")
     for (r in risks) sb.append("Careful: ").append(r.replace("`", "")).append("\n\n")
-    showText("Check my commands", sb.toString().trim())
+    showText("Check my rules", sb.toString().trim())
 }
 
 /** "What applies to this app right now (or at a time I name)?" */
@@ -832,13 +832,13 @@ internal fun MainActivity.ruleRow(rawLine: String, command: String, paused: Bool
         addView(stateView)
         swipeable(this,
             { applyEdit(if (paused) RuleText.Edit(listOf(command), listOf(rawLine)) else RuleText.Edit(listOf("# $rawLine"), listOf(rawLine))) },
-            { confirm("Remove this command?", command, "Remove") { applyEdit(RuleText.Edit(emptyList(), listOf(rawLine))) } })
+            { confirm("Remove this rule?", command, "Remove") { applyEdit(RuleText.Edit(emptyList(), listOf(rawLine))) } })
     }
 }
 
 internal fun MainActivity.showTools(s: Settings) {
-    val names = arrayOf("Find an app", "Starter templates", "Manual", "Test an app or category", "Check my commands")
-    AlertDialog.Builder(this, dialogTheme).setTitle("Command tools").setItems(names) { _, i ->
+    val names = arrayOf("Find an app", "Starter templates", "Manual", "Test an app or category", "Check my rules")
+    AlertDialog.Builder(this, dialogTheme).setTitle("Rule tools").setItems(names) { _, i ->
         when (i) {
             0 -> searchApps("Apps on this phone") { pkg -> appDetails(pkg) }
             1 -> showTemplates()
@@ -854,7 +854,7 @@ internal fun MainActivity.ruleDialog(rawLine: String, command: String, paused: B
         .setPositiveButton(if (paused) "Bring back" else "Pause") { _, _ ->
             applyEdit(if (paused) RuleText.Edit(listOf(command), listOf(rawLine)) else RuleText.Edit(listOf("# $rawLine"), listOf(rawLine)))
         }
-        .setNegativeButton("Remove") { _, _ -> confirm("Remove this command?", command, "Remove") { applyEdit(RuleText.Edit(emptyList(), listOf(rawLine))) } }
+        .setNegativeButton("Remove") { _, _ -> confirm("Remove this rule?", command, "Remove") { applyEdit(RuleText.Edit(emptyList(), listOf(rawLine))) } }
         .setNeutralButton("Edit") { _, _ -> editRules(Store.get(this)) }
     b.display()
 }
@@ -1006,8 +1006,9 @@ internal fun MainActivity.pickApp(s: Settings) {
 
 /** Picks a rule type, an app and the number it needs, then writes the command line. For the first weeks before the syntax is familiar. */
 internal fun MainActivity.showRuleBuilder() {
-    val kinds = listOf("Block an app", "Limit an app per day", "Pause before opening an app", "Silence an app's notifications", "Block an app during set hours")
-    AlertDialog.Builder(this, dialogTheme).setTitle("New command").setItems(kinds.toTypedArray()) { _, k ->
+    // The shared rule kinds (SUITE-SPEC §2) that apply to one app; Lock and No loosening are on Today and in the manual.
+    val kinds = listOf("Block", "Allow during downtime", "Limit per day", "Downtime: block during set hours", "Ask why first", "Pause before opening", "Silence notifications")
+    AlertDialog.Builder(this, dialogTheme).setTitle("New rule").setItems(kinds.toTypedArray()) { _, k ->
         val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val apps = packageManager.queryIntentActivities(i, 0).map { it.activityInfo.packageName to it.loadLabel(packageManager).toString() }
             .distinctBy { it.first }.filter { it.first != packageName }.sortedBy { it.second.lowercase() }
@@ -1030,9 +1031,11 @@ internal fun MainActivity.showRuleBuilder() {
             }
             when (k) {
                 0 -> finish("block $pkg")
-                1 -> ask("Minutes per day", "e.g. 30", true) { v -> v.toIntOrNull()?.takeIf { it in 1..1440 }?.let { "limit $pkg ${it}m" } }
-                2 -> ask("Seconds to wait before it opens", "e.g. 15", true) { v -> v.toIntOrNull()?.takeIf { it in 1..600 }?.let { "pause $pkg ${it}s" } }
-                3 -> finish("mute $pkg")
+                1 -> finish("allow $pkg when downtime")
+                2 -> ask("Minutes per day", "e.g. 30", true) { v -> v.toIntOrNull()?.takeIf { it in 1..1440 }?.let { "limit $pkg ${it}m" } }
+                4 -> finish("intent $pkg")
+                5 -> ask("Seconds to wait before it opens", "e.g. 15", true) { v -> v.toIntOrNull()?.takeIf { it in 1..600 }?.let { "pause $pkg ${it}s" } }
+                6 -> finish("mute $pkg")
                 else -> ask("Hours to block it", "e.g. 22:00-06:00", false) { v -> if (Regex("\\d{1,2}:\\d{2}-\\d{1,2}:\\d{2}").matches(v)) "block $pkg when $v" else null }
             }
         }.setNegativeButton("Cancel", null).display()
@@ -1078,7 +1081,7 @@ internal fun MainActivity.showTemplates(firstRun: Boolean = false) {
                 when (Store.request(this, Change.addRule(l))) { is Outcome.Applied -> added++; else -> skipped++ }
             }
             done()
-            toast(if (added == 0 && skipped == 0) "Nothing picked" else "Added $added line" + (if (added == 1) "" else "s") + (if (skipped > 0) " ($skipped already there or refused)" else "") + ". Edit them any time in Commands.")
+            toast(if (added == 0 && skipped == 0) "Nothing picked" else "Added $added line" + (if (added == 1) "" else "s") + (if (skipped > 0) " ($skipped already there or refused)" else "") + ". Edit them any time in Rules.")
             if (firstRun && !Watchdog.isServiceEnabled(this)) AlertDialog.Builder(this, dialogTheme)
                 .setTitle("One more switch")
                 .setMessage("Nothing is blocked until Focus Filter Suite is turned on under Accessibility: that is how the app sees which app and screen is in front. Android shows its own warning there; that is normal for any app that does this. If the switch is greyed out on Android 13 or newer, open this app's App info, tap the three dots, then Allow restricted settings.")

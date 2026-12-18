@@ -36,7 +36,7 @@ object Reliability {
         if (f.locationNeeded) l.add(Check("Location (wifi/near)", f.locationOk, if (f.locationOk) "Granted." else "Missing: `wifi` and `near` conditions can't be read.", "Grant Location (all the time)"))
         if (f.calendarNeeded) l.add(Check("Calendar", f.calendarOk, if (f.calendarOk) "Granted." else "Missing: `calendar` conditions are never true.", "Grant Calendar access"))
         if (f.bluetoothNeeded) l.add(Check("Bluetooth", f.bluetoothOk, if (f.bluetoothOk) "Granted." else "Missing: `bluetooth` and `driving` can't see car kits.", "Grant Nearby devices"))
-        if (f.extRequired) l.add(Check("Browser extension", f.extOk, if (f.extOk) "Heartbeat received." else "No heartbeat: the browser is blocked until the extension is running and allowed in private windows.", "Firefox → Add-ons → Focus Filter; check the pairing token in Status"))
+        if (f.extRequired) l.add(Check("Browser extension", f.extOk, if (f.extOk) "Heartbeat received." else "No heartbeat: the browser is blocked until the extension is running and allowed in private windows.", "Firefox → Add-ons → Focus Filter Suite; check the pairing token in Status"))
         l.add(Check("Crashes", f.crashesRecent == 0, if (f.crashesRecent == 0) "None recently." else "${f.crashesRecent} in the last week.", "Check the crash log in Status"))
         l.add(Check("Clock", f.clockTrusted, if (f.clockTrusted) "Trusted." else "Not verified by the network: delays run on the phone's clock.", "Connect to the internet; turn on automatic time"))
         l.add(Check("Device owner", f.deviceOwner, if (f.deviceOwner) "On: uninstall, safe mode and factory reset are covered." else "Off: Android's own routes (safe mode, uninstall) aren't covered.", ""))

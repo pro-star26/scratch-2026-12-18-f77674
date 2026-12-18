@@ -9,14 +9,14 @@ object Why {
         val label = Features.label(feature).removePrefix("Block ")
         if (s.rules.isNotEmpty()) {
             val r = RuleText.evaluate(RuleEffects.rulesOf(s.rules), RuleEffects.ctx(s, pkg, feature, now, zone, usage))
-            r.decision?.takeIf { it.type == "block" }?.let { return "Blocked by your command:\n${it.rule}" }
-            if (feature in r.hides) return "Hidden by one of your commands (a hide line for $label)."
+            r.decision?.takeIf { it.type == "block" }?.let { return "Blocked by your rule:\n${it.rule}" }
+            if (feature in r.hides) return "Hidden by one of your rules (a hide line for $label)."
         }
         val sched = s.blockSchedules.mapNotNull { BlockSchedule.parse(it) }
             .filter { it.target == feature && SleepSchedule.status(listOf(it.rule), now, zone).active }
         if (sched.isNotEmpty()) return "A blocking schedule covers it:\n" + sched.joinToString("\n") { BlockSchedule.describe(it.raw) { f -> Features.label(f).removePrefix("Block ") } }
-        if (s.isOn(feature)) return "You switched on \"$label\" in Focus Filter."
-        return "Blocked by Focus Filter ($label)."
+        if (s.isOn(feature)) return "You switched on \"$label\" in Focus Filter Suite."
+        return "Blocked by Focus Filter Suite ($label)."
     }
 
     /** What started downtime: each active schedule and each `downtime` command that is true now. */
@@ -29,7 +29,7 @@ object Why {
         if (s.rules.isNotEmpty()) {
             val rules = RuleEffects.rulesOf(s.rules)
             val ctx = RuleEffects.ctx(s, null, null, now, zone, usage)
-            for (r in rules) if (r.action == "downtime" && r.whenC != null && RuleText.downtimeActive(listOf(r), ctx)) parts.add("Command: " + r.text)
+            for (r in rules) if (r.action == "downtime" && r.whenC != null && RuleText.downtimeActive(listOf(r), ctx)) parts.add("Rule: " + r.text)
             // A running focus session that blocks everything except a few apps works like downtime.
             for ((n, run) in s.sessions) if (run.endAt > now && rules.any { it.action == "session" && it.name == n && it.synth.any { x -> x.action == "allow" } }) parts.add("Focus session \"$n\" (only allowed apps open)")
         }

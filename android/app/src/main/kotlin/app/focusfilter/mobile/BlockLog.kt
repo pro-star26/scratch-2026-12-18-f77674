@@ -45,8 +45,8 @@ object BlockLog {
     }
 
     private fun reasonOf(title: String, why: String): String {
-        val first = why.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.startsWith("Blocked by your rule") && !it.startsWith("Blocked by your command") } ?: title
-        val rule = Regex("Blocked by your (?:rule|command):\\s*\\n?(.+)").find(why)?.groupValues?.get(1)?.trim()
+        val first = why.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.startsWith("Blocked by your command") && !it.startsWith("Blocked by your rule") } ?: title
+        val rule = Regex("Blocked by your (?:command|rule):\\s*\\n?(.+)").find(why)?.groupValues?.get(1)?.trim()
         return (rule ?: first).take(70)
     }
 

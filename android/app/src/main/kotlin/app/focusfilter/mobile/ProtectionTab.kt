@@ -63,6 +63,7 @@ internal fun MainActivity.pageProtection(s: Settings) {
     val bad = healthItems(s).count { !it.ok && !it.optional }
     val stops = try { AliveLog.recent(this, 7 * 24 * 3600_000L).size } catch (e: Throwable) { 0 }
     section("state") {
+        header("Checks")
         statusCard(if (bad == 0) "All checks pass" else "$bad open " + (if (bad == 1) "gap" else "gaps"),
             "Stopped $stops time" + (if (stops == 1) "" else "s") + " this week", if (bad == 0) cGreen else cOrange, "Details") { open("health") }
         if (s.protection && (!overlayOk || !usageOk)) footer("Turn on the items under Permissions. Until then your apps are covered.", cRed)
@@ -71,7 +72,7 @@ internal fun MainActivity.pageProtection(s: Settings) {
     }
 
     section("phone") {
-        header("This phone")
+        header("This device")
         val c = card()
         c.add(toggleRow(s, Features.GUARD))
         val granted = listOf(svc, overlayOk, usageOk).count { it }
@@ -87,7 +88,7 @@ internal fun MainActivity.pageProtection(s: Settings) {
     }
 
     section("browser") {
-        header("Your browser")
+        header("Browsers")
         val b = card()
         val beat = ExtServer.beats.values.maxByOrNull { it.at }
         val age = beat?.let { (Clock.now() - it.at) / 1000 }
@@ -103,8 +104,12 @@ internal fun MainActivity.pageProtection(s: Settings) {
         header("Making loosening harder")
         val m = card()
         m.add(iconRow(R.drawable.ic_r_clock, "Delays", "Set for each group of settings") { open("delays") })
+    }
+
+    section("partner") {
+        header("Partner")
         val friend = s.friendKey.isNotEmpty()
-        m.add(iconRow(R.drawable.ic_r_person, "Friend code", "A friend holds the code", if (friend) "On" else "Off", if (friend) cGreen else cSecondary) { open("friend") })
+        card().add(iconRow(R.drawable.ic_r_person, "Friend code", "A friend holds the code", if (friend) "On" else "Off", if (friend) cGreen else cSecondary) { open("friend") })
     }
 }
 
@@ -112,7 +117,7 @@ internal fun MainActivity.screenDelays(s: Settings) {
     val now = Clock.now()
     header("How long loosening waits")
     val c = card()
-    c.add(delayRow(s, Groups.RULES, "Commands (including limits)"))
+    c.add(delayRow(s, Groups.RULES, "Rules (including limits)"))
     c.add(delayRow(s, Groups.GUARD, "Protection"))
     c.add(delayRow(s, Groups.SLEEP, "Scheduled downtime"))
     c.add(delayRow(s, Groups.AI, "Allowing blocked apps"))
@@ -138,7 +143,7 @@ internal fun MainActivity.screenHealth(s: Settings) {
     run {
         val gaps = AliveLog.recent(this, 7 * 24 * 3600_000L)
         relCard.add(valueRow("Times it wasn't running (7 days)", if (gaps.isEmpty()) "None" else "${gaps.size}: tap for the times", if (gaps.isEmpty()) cSecondary else cOrange) {
-            showText("Not running", if (gaps.isEmpty()) "Focus Filter has been running the whole time since it was last switched on." else gaps.reversed().joinToString("\n\n") { AliveLog.describe(it) })
+            showText("Not running", if (gaps.isEmpty()) "Focus Filter Suite has been running the whole time since it was last switched on." else gaps.reversed().joinToString("\n\n") { AliveLog.describe(it) })
         })
     }
     val streakCard = card()
@@ -176,7 +181,7 @@ internal fun MainActivity.screenExt(s: Settings) {
     val now = Clock.now()
     val extCard = card()
     extCard.add(valueRow("Pairing token", "Tap to copy, then paste it into the extension", cBlue) {
-        (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Focus Filter pairing token", ExtServer.token(this)))
+        (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Focus Filter Suite pairing token", ExtServer.token(this)))
         toast("Copied. Paste it into the extension's Pixel pairing box.")
     })
     run {
@@ -194,7 +199,7 @@ internal fun MainActivity.screenExt(s: Settings) {
         val curName = cur?.targets?.firstOrNull()?.pkg?.let { ExtGuard.knownFor(it)?.label ?: it }
         extCard.add(valueRow("Only browser", if (curName != null) "$curName: every other browser, and web pages inside other apps, are blocked" else "None chosen: tap to pick one", if (curName != null) cGreen else cBlue) { showBrowserPicker() })
     }
-    footer("Pick one browser with the extension in it: it is then the only way to open web pages (a require browser line in Commands). Or write  require extension firefox-nightly  to guard a browser without blocking the others. A Chromium browser's heartbeat can lag by up to a minute.")
+    footer("Pick one browser with the extension in it: it is then the only way to open web pages (a require browser line in Rules). Or write  require extension firefox-nightly  to guard a browser without blocking the others. A Chromium browser's heartbeat can lag by up to a minute.")
 
 }
 
@@ -337,7 +342,7 @@ internal fun MainActivity.showBrowserPicker() {
     val options = installedKnownBrowsers()
     if (options.isEmpty()) {
         AlertDialog.Builder(this, dialogTheme).setTitle("No supported browser installed")
-            .setMessage("Install one that can run the Focus Filter extension: Firefox Nightly, Firefox, Firefox Beta, Microsoft Edge or Quetta. Then come back here.")
+            .setMessage("Install one that can run the Focus Filter Suite extension: Firefox Nightly, Firefox, Firefox Beta, Microsoft Edge or Quetta. Then come back here.")
             .setPositiveButton("OK", null).display()
         return
     }
@@ -381,7 +386,7 @@ internal fun MainActivity.askFriendCode(then: () -> Unit) {
 
 internal fun MainActivity.startFriendSetup() {
     val secret = Totp.newSecret()
-    val text = "Focus Filter friend code key: $secret\n\nAdd it to an authenticator app (Google Authenticator, Aegis, 2FA…): choose 'enter a setup key', type 'time based'.\n(Or open this link on a phone with one: ${Totp.uri(secret)})"
+    val text = "Focus Filter Suite friend code key: $secret\n\nAdd it to an authenticator app (Google Authenticator, Aegis, 2FA…): choose 'enter a setup key', type 'time based'.\n(Or open this link on a phone with one: ${Totp.uri(secret)})"
     val dlg = AlertDialog.Builder(this, dialogTheme)
         .setTitle("Set up a friend code")
         .setMessage("1. Send this key to your friend now (Share), then do NOT add it to your own authenticator: this phone can't stop you, only you can.\n\n2. Tap Turn on. From then on, anything that loosens needs a code from your friend, as well as its delay.\n\n" + secret.chunked(4).joinToString(" "))

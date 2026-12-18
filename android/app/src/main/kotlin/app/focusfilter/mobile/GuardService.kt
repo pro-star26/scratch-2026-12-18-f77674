@@ -338,8 +338,8 @@ class GuardService : AccessibilityService() {
                 val hit = GuardPolicy.shouldBounceProtected(pkg, root, keep.map { appName(it) })
                 if (hit != null) {
                     val wait = Engine.formatSeconds(s.delaySeconds(Groups.GUARD))
-                    BlockLog.add(this, pkg, "Protected: $hit", "A protect command locks uninstalling $hit.")
-                    blockAndStay("$hit is protected", "A protect command keeps $hit installed, so its uninstall screens are locked. To allow it, remove the protect line in Commands; that waits for your protection delay ($wait).")
+                    BlockLog.add(this, pkg, "Protected: $hit", "A protect rule locks uninstalling $hit.")
+                    blockAndStay("$hit is protected", "A protect rule keeps $hit installed, so its uninstall screens are locked. To allow it, remove the protect line in Rules; that waits for your protection delay ($wait).")
                     return POLL_WHILE_BLOCKED_MS
                 }
             }
@@ -610,18 +610,18 @@ class GuardService : AccessibilityService() {
                 val ageNote = if (b != null) " Last heard from it " + ((now - b.at) / 1000).coerceAtLeast(0) + " s ago." else " It has not been heard from since this app started."
                 val where = if (chromium) "Extensions in " + appName(pkg) + " settings" else "Firefox → Add-ons"
                 val priv = if (chromium) "allow it in private tabs" else "turn on \"Run in private windows\""
-                BlockLog.add(this, pkg, appName(pkg) + " needs the extension", "A require line keeps " + appName(pkg) + " blocked until the Focus Filter extension is running in it." + ageNote)
+                BlockLog.add(this, pkg, appName(pkg) + " needs the extension", "A require line keeps " + appName(pkg) + " blocked until the Focus Filter Suite extension is running in it." + ageNote)
                 blockAndStay(
                     appName(pkg) + " needs the extension",
-                    if (b != null && !b.privateAllowed) "The Focus Filter extension is running, but it isn't allowed in private tabs. In $where, open Focus Filter and $priv.\n\nThis clears by itself a few seconds after it's fixed. Opening it again gives you a minute inside to fix it (once every 10 minutes)."
-                    else "The Focus Filter extension isn't responding in " + appName(pkg) + ": it may be turned off, removed, or still starting. Turn it on in $where.\n\nThis clears by itself a few seconds after it's back. Your rules are kept, so reinstalling it restores them. Opening it again gives you a minute inside to fix it (once every 10 minutes)."
+                    if (b != null && !b.privateAllowed) "The Focus Filter Suite extension is running, but it isn't allowed in private tabs. In $where, open Focus Filter Suite and $priv.\n\nThis clears by itself a few seconds after it's fixed. Opening it again gives you a minute inside to fix it (once every 10 minutes)."
+                    else "The Focus Filter Suite extension isn't responding in " + appName(pkg) + ": it may be turned off, removed, or still starting. Turn it on in $where.\n\nThis clears by itself a few seconds after it's back. Your rules are kept, so reinstalling it restores them. Opening it again gives you a minute inside to fix it (once every 10 minutes)."
                 )
                 return true
             }
             if (eff?.browserLock == true && isBrowserApp(pkg)) {
                 val only = allowedBrowserNames(s)
                 BlockLog.add(this, pkg, appName(pkg) + " can't open web pages", "A require browser line allows only $only to open web pages.")
-                blockAndStay(appName(pkg) + " is blocked", "Web pages only open in $only. To use " + appName(pkg) + " as a browser, change the require browser line in Commands; that waits for your delay.")
+                blockAndStay(appName(pkg) + " is blocked", "Web pages only open in $only. To use " + appName(pkg) + " as a browser, change the require browser line in Rules; that waits for your delay.")
                 return true
             }
         }
@@ -637,14 +637,14 @@ class GuardService : AccessibilityService() {
                     AppReviewer.reviewAsync(this, setOf(pkg))
                     blockAndStay(
                         "Checking $name",
-                        if (!s.aiReady) "$name is new. Add your API key in Focus Filter so it can be reviewed; until then it stays blocked."
-                        else "Focus Filter is checking whether $name fits your rules. It stays blocked until it has been checked."
+                        if (!s.aiReady) "$name is new. Add your API key in Focus Filter Suite so it can be reviewed; until then it stays blocked."
+                        else "Focus Filter Suite is checking whether $name fits your rules. It stays blocked until it has been checked."
                     )
                 } else if (pkg in s.userBlocked) {
-                    blockAndStay("$name is blocked", "You blocked it yourself. To use it, unblock it in Focus Filter; that waits for your delay.")
+                    blockAndStay("$name is blocked", "You blocked it yourself. To use it, unblock it in Focus Filter Suite; that waits for your delay.")
                 } else {
                     val why = AppReviewer.reason(this, pkg)
-                    blockAndStay("$name is blocked", (if (why != null) "$why. " else "It didn't fit your rules. ") + "To use it, ask to allow it in Focus Filter; that waits for your delay.")
+                    blockAndStay("$name is blocked", (if (why != null) "$why. " else "It didn't fit your rules. ") + "To use it, ask to allow it in Focus Filter Suite; that waits for your delay.")
                 }
                 return true
             }
@@ -653,7 +653,7 @@ class GuardService : AccessibilityService() {
                 if (v.aiCheck) {
                     blockAndStay("$name is blocked", "Your AI check found it is in \"${v.why}\".\n\nTo use it, remove that check or add an uncheck line in Written rules; that waits for your delay.")
                 } else {
-                    blockAndStay("$name is blocked", "Blocked by your command:\n${v.why}")
+                    blockAndStay("$name is blocked", "Blocked by your rule:\n${v.why}")
                 }
                 return true
             }
@@ -669,7 +669,7 @@ class GuardService : AccessibilityService() {
                 }
                 // The app and package are named so a page that is blocked by mistake can be reported exactly.
                 val cause = app.focusfilter.core.Why.downtime(s, now, usage = if (s.limits.isEmpty()) emptyMap() else UsageStore.snapshot(this, now))
-                val inHint = try { "\n\nTo use " + appName(pkg) + " during downtime, allow it under \"Allowed during scheduled downtime\" in Focus Filter; that waits " + Engine.formatSeconds(Engine.delaySecondsFor(s, app.focusfilter.core.Change.allow(pkg))) + "." } catch (e: Throwable) { "" }
+                val inHint = try { "\n\nTo use " + appName(pkg) + " during downtime, allow it under \"Allowed during scheduled downtime\" in Focus Filter Suite; that waits " + Engine.formatSeconds(Engine.delaySecondsFor(s, app.focusfilter.core.Change.allow(pkg))) + "." } catch (e: Throwable) { "" }
                 blockAndStay("Downtime", msg + (if (cause.isNotBlank()) "\n\nBecause of:\n$cause" else "") + inHint + "\n\n" + appName(pkg) + " (" + pkg + ")", until = if (v.indefinite) null else v.until)
                 return true
             }
@@ -678,7 +678,7 @@ class GuardService : AccessibilityService() {
                 return true
             }
             is Verdict.BlockApp -> {
-                blockAndStay(appName(pkg) + " is blocked", "You switched on \"block the whole app\" for " + appName(pkg) + " in Focus Filter.")
+                blockAndStay(appName(pkg) + " is blocked", "You switched on \"block the whole app\" for " + appName(pkg) + " in Focus Filter Suite.")
                 return true
             }
             is Verdict.Intent -> {

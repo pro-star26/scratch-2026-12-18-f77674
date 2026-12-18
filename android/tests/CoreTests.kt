@@ -53,7 +53,18 @@ fun intentProtect() {
     check("protect: ordinary app screen isn't touched", GuardPolicy.shouldBounceProtected("com.example.x", node, listOf("Keep app")) == null)
 }
 
+fun suiteColors() {
+    val l = SuiteColors.LIGHT; val d = SuiteColors.DARK
+    check("colours: light values are the spec's", listOf(l.accent, l.red, l.orange, l.green, l.background, l.surface, l.line, l.text, l.muted).map { SuiteColors.hex(it) } ==
+        listOf("#0062CC", "#C4231A", "#9A5200", "#1E7A34", "#F2F2F7", "#FFFFFF", "#E3E3E8", "#111113", "#5F5F64"))
+    check("colours: dark values are the spec's", listOf(d.accent, d.red, d.orange, d.green, d.background, d.surface, d.line, d.text, d.muted).map { SuiteColors.hex(it) } ==
+        listOf("#4A9CFF", "#FF6961", "#FFA53D", "#4CD471", "#111113", "#1F1F22", "#35353A", "#F4F4F6", "#A4A4AB"))
+    check("colours: old accent choices map", SuiteColors.accentFromOld(0) == 0 && SuiteColors.accentFromOld(6) == 1 && SuiteColors.accentFromOld(8) == 0)
+}
+
 fun helpText() {
+    for (l in listOf("block com.example.app", "allow com.example.app when downtime", "limit com.example.app 30m", "intent com.example.app", "pause com.example.app 15s", "mute com.example.app", "block com.example.app when 22:00-06:00"))
+        check("builder line parses: $l", RuleText.parseLine(l) !is RuleText.Parsed.Error)
     check("help: one sentence has no more", HelpText.split("Tightening is instant.") == ("Tightening is instant." to ""))
     check("help: first sentence then the rest", HelpText.split("Loosening waits. Set a delay first.") == ("Loosening waits." to "Set a delay first."))
     check("help: e.g. doesn't end a sentence", HelpText.split("Pick one, e.g. three. Then save.").first == "Pick one, e.g. three.")
@@ -62,6 +73,7 @@ fun helpText() {
 
 fun main() {
     helpText()
+    suiteColors()
     json()
     schedule()
     engine()
@@ -1964,11 +1976,11 @@ fun whyTests() {
     val z = java.time.ZoneId.of("UTC")
     val a = Defaults.settings().copy(rules = listOf("block instagram/reels"), toggles = emptyMap())
     val w = Why.section(a, "com.instagram.android", Features.IG_REELS, now, z)
-    check("why section names the command", w.contains("Blocked by your command") && w.contains("block instagram/reels"), w)
+    check("why section names the rule", w.contains("Blocked by your rule") && w.contains("block instagram/reels"), w)
     val b = Defaults.settings().copy(toggles = mapOf(Features.IG_REELS to true))
     check("why section switch", Why.section(b, "com.instagram.android", Features.IG_REELS, now, z).contains("switched on"), "")
     val d = Defaults.settings().copy(rules = listOf("downtime when weekdays or weekends"))
-    check("why downtime names command", Why.downtime(d, now, z).contains("Command: downtime when"), Why.downtime(d, now, z))
+    check("why downtime names the rule", Why.downtime(d, now, z).contains("Rule: downtime when"), Why.downtime(d, now, z))
     val sch = SleepSchedule.makeRecurring(listOf(0,1,2,3,4,5,6), "00:00", "23:59")!!
     check("why downtime names schedule", Why.downtime(Defaults.settings().copy(schedules = listOf(sch)), now, z).contains("Downtime schedule"), "")
 }

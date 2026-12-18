@@ -88,14 +88,15 @@ class MainActivity : Activity() {
     /** Dialogs, pickers and the time picker follow the same choice as the rest of the screen. */
     internal val dialogTheme: Int
         get() = if (dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
-    internal val cBg get() = if (dark) 0xFF000000.toInt() else 0xFFF2F2F7.toInt()
-    internal val cCard get() = if (dark) (if (blackUi) 0xFF0C0C0E.toInt() else 0xFF1C1C1E.toInt()) else 0xFFFFFFFF.toInt()
-    internal val cLabel get() = if (dark) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
-    internal val cSecondary get() = if (dark) 0xFF98989F.toInt() else 0xFF6C6C70.toInt()
-    internal val cSeparator get() = if (dark) (if (blackUi) 0xFF2A2A2D.toInt() else 0xFF38383A.toInt()) else 0xFFD1D1D6.toInt()
+    /** The suite palette for the current light / dark choice (SUITE-SPEC §3). */
+    internal val pal get() = SuiteColors.of(dark)
+    internal val cBg get() = pal.background
+    internal val cCard get() = pal.surface
+    internal val cLabel get() = pal.text
+    internal val cSecondary get() = pal.muted
+    internal val cSeparator get() = pal.line
     internal var accentI = 0
     internal var compactUi = false
-    internal var blackUi = false
     internal var textScale = 1f
     internal var cornerStyle = 1
     internal var listIcons = true
@@ -108,24 +109,15 @@ class MainActivity : Activity() {
     internal var swipeX = 0f
     internal var swipeY = 0f
     internal var screenTimeCache: Map<String, Long>? = null
-    internal val accentNames = listOf("Blue", "Indigo", "Purple", "Pink", "Red", "Orange", "Green", "Teal", "Graphite")
+    internal val accentNames = SuiteColors.accentNames
     internal val blockStyleNames = listOf("Standard", "Minimal (plain black)", "Breathing")
-    internal val cBlue get() = when (accentI) {
-        1 -> if (dark) 0xFF7D7AFF.toInt() else 0xFF5856D6.toInt()
-        2 -> if (dark) 0xFFBF5AF2.toInt() else 0xFFAF52DE.toInt()
-        3 -> if (dark) 0xFFFF6482.toInt() else 0xFFFF2D55.toInt()
-        4 -> if (dark) 0xFFFF453A.toInt() else 0xFFFF3B30.toInt()
-        5 -> if (dark) 0xFFFF9F0A.toInt() else 0xFFFF9500.toInt()
-        6 -> if (dark) 0xFF32D74B.toInt() else 0xFF30B650.toInt()
-        7 -> if (dark) 0xFF40C8E0.toInt() else 0xFF30B0C7.toInt()
-        8 -> if (dark) 0xFFAEAEB2.toInt() else 0xFF636366.toInt()
-        else -> if (dark) 0xFF0A84FF.toInt() else 0xFF007AFF.toInt()
-    }
-    internal val cGreen get() = if (dark) 0xFF30D158.toInt() else 0xFF34C759.toInt()
-    internal val cRed get() = if (dark) 0xFFFF453A.toInt() else 0xFFFF3B30.toInt()
-    internal val cOrange get() = if (dark) 0xFFFF9F0A.toInt() else 0xFFFF9500.toInt()
-    internal val cFill get() = if (dark) (if (blackUi) 0xFF242427.toInt() else 0xFF3A3A3C.toInt()) else 0xFFE5E5EA.toInt()
-    internal val cDisabled get() = if (dark) 0xFF636366.toInt() else 0xFFAEAEB2.toInt()
+    /** The accent (selection, primary buttons): the suite's blue unless another of its colours was picked. */
+    internal val cBlue get() = SuiteColors.accent(pal, accentI)
+    internal val cGreen get() = pal.green
+    internal val cRed get() = pal.red
+    internal val cOrange get() = pal.orange
+    internal val cFill get() = pal.fill
+    internal val cDisabled get() = pal.disabled
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -322,9 +314,9 @@ class MainActivity : Activity() {
 
     internal fun loadLook() {
         val ui = getSharedPreferences("ui", Context.MODE_PRIVATE)
-        accentI = ui.getInt("accent", 0).coerceIn(0, 8)
+        // "accent2" is the four-colour choice; an older nine-colour "accent" is carried over once.
+        accentI = if (ui.contains("accent2")) ui.getInt("accent2", 0).coerceIn(0, SuiteColors.accentNames.size - 1) else SuiteColors.accentFromOld(ui.getInt("accent", 0))
         compactUi = ui.getBoolean("compact", false)
-        blackUi = ui.getBoolean("black", false)
         textScale = listOf(0.9f, 1f, 1.14f)[ui.getInt("textSize", 1).coerceIn(0, 2)]
         cornerStyle = ui.getInt("corners", 1).coerceIn(0, 2)
         listIcons = ui.getBoolean("listIcons", true)
@@ -424,7 +416,7 @@ class MainActivity : Activity() {
     internal fun AlertDialog.Builder.display(): AlertDialog { val d = create(); d.show(); styleDialog(d); return d }
     internal fun <T : android.app.Dialog> T.display(): T { show(); styleDialog(this); return this }
 
-    internal val panelColor get() = if (dark) (if (blackUi) 0xFF080809.toInt() else 0xFF101012.toInt()) else 0xFFE8E8EE.toInt()
+    internal val panelColor get() = pal.panel
 
     /** Adds [v] to [card], with a hairline divider above it when it is not the first row. */
     internal fun LinearLayout.add(v: View): LinearLayout {
@@ -472,7 +464,7 @@ class MainActivity : Activity() {
             } else if (requestCode == REQ_IMPORT) {
                 val text = contentResolver.openInputStream(uri)?.use { it.readBytes().take(200_000).toByteArray().toString(Charsets.UTF_8) } ?: ""
                 val want = Transfer.read(text)
-                if (want == null) { toast("That isn't a Focus Filter settings file"); return }
+                if (want == null) { toast("That isn't a Focus Filter Suite settings file"); return }
                 val cs = Transfer.changes(Store.get(this), want)
                 if (cs.isEmpty()) { toast("Nothing to change: these settings are already in place"); return }
                 AlertDialog.Builder(this, dialogTheme)
@@ -584,7 +576,7 @@ class MainActivity : Activity() {
         root.addView(pill("Copy the error") {
             try {
                 (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-                    .setPrimaryClip(android.content.ClipData.newPlainText("Focus Filter error", text))
+                    .setPrimaryClip(android.content.ClipData.newPlainText("Focus Filter Suite error", text))
                 toast("Copied")
             } catch (x: Exception) { toast("Couldn't copy. Select the text and copy it.") }
         })
@@ -682,14 +674,14 @@ class MainActivity : Activity() {
         largeTitle(pages.first { it.first == page }.second, when (page) {
             "today" -> java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM"))
             "rules" -> when (rulesTab()) { 0 -> "Tightening is instant. Loosening waits."; 1 -> downtimeSubtitle(s, now); else -> "New apps are held until checked." }
-            "protection" -> "What stops you undoing your commands."
+            "protection" -> "What stops you undoing your rules."
             "history" -> "What was blocked, and why."
             else -> "Look, AI and backup."
         })
         when (page) {
             "today" -> pageToday(s)
             "rules" -> {
-                root.addView(segmented(listOf("Commands", "Downtime", "Apps"), rulesTab()) { i ->
+                root.addView(segmented(listOf("Written", "Downtime", "Apps"), rulesTab()) { i ->
                     slideDir = if (i > rulesTab()) 1 else -1
                     goTab("rules", i)
                 }.also { v -> (v as LinearLayout).let { for (k in 0 until it.childCount) { it.getChildAt(k).layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f) } } },
@@ -700,7 +692,7 @@ class MainActivity : Activity() {
             "history" -> pageHistory(s)
             else -> pageSettings(s)
         }
-        arrange(if (page == "rules") listOf("commands", "downtime", "apps")[rulesTab()] else page)
+        arrange(if (page == "rules") listOf("rules", "downtime", "apps")[rulesTab()] else page)
     }
 
     internal fun buildScreen(id: String, s: Settings) {
@@ -735,10 +727,10 @@ class MainActivity : Activity() {
     /** Every tab's sections, in their standard order. Each can be moved (Settings > Arrange, or the link under a page). */
     internal val pageSections = linkedMapOf(
         "today" to ("Today" to listOf("status" to "Status", "stats" to "Next downtime and blocks", "waiting" to "Waiting to apply", "screen" to "Screen time today", "quick" to "Quick actions", "weekly" to "Weekly report (Sundays)")),
-        "commands" to ("Rules: Commands" to listOf("sessions" to "Focus sessions", "rules" to "Commands that are on", "paused" to "Paused commands")),
+        "rules" to ("Rules: Written" to listOf("sessions" to "Focus sessions", "rules" to "Rules that are on", "paused" to "Paused rules")),
         "downtime" to ("Rules: Downtime" to listOf("schedule" to "Schedule", "open" to "What stays open", "while" to "While it runs")),
         "apps" to ("Rules: Apps" to listOf("review" to "App review", "blocked" to "Blocked", "approved" to "Approved", "setup" to "Set up")),
-        "protection" to ("Protection" to listOf("state" to "Checks and warnings", "phone" to "This phone", "browser" to "Your browser", "harder" to "Making loosening harder")),
+        "protection" to ("Protection" to listOf("state" to "Checks", "phone" to "This device", "browser" to "Browsers", "partner" to "Partner", "harder" to "Making loosening harder")),
         "history" to ("History" to listOf("numbers" to "Today's numbers", "week" to "Last 7 days", "recent" to "Recent blocks", "checked" to "Who checked", "more" to "More")),
         "settings" to ("Settings" to listOf("look" to "Look", "ai" to "AI", "data" to "Data", "help" to "Help")),
         "tabs" to ("Tabs along the bottom" to pages)

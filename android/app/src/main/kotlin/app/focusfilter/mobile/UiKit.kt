@@ -358,7 +358,7 @@ internal fun MainActivity.choiceRow(title: String, options: List<String>, select
                 addView(label(o, 14f, cLabel, true).apply {
                     gravity = Gravity.CENTER
                     setPadding(dp(4), dp(8), dp(4), dp(8))
-                    if (i == selected) background = fill(if (dark) 0xFF636366.toInt() else 0xFFFFFFFF.toInt(), 7)
+                    if (i == selected) background = fill(if (dark) mix(pal.line, pal.muted, 0.35f) else pal.surface, 7)
                     setOnClickListener { onSelect(i) }
                 }, LinearLayout.LayoutParams(0, wrap, 1f))
             }
@@ -392,7 +392,7 @@ internal fun MainActivity.switchRow(title: String, on: Boolean, subtitle: String
         isChecked = on
         val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
         trackTintList = ColorStateList(states, intArrayOf(cGreen, cFill))
-        thumbTintList = ColorStateList(states, intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt()))
+        thumbTintList = ColorStateList(states, intArrayOf(SuiteColors.ON_ACCENT, SuiteColors.ON_ACCENT))
         scaleX = 1.1f
         scaleY = 1.1f
         setOnClickListener {
@@ -420,14 +420,14 @@ internal fun MainActivity.segmented(options: List<String>, selected: Int, onSele
             addView(label(o, 14f, cLabel, true).apply {
                 gravity = Gravity.CENTER
                 setPadding(dp(14), dp(6), dp(14), dp(6))
-                if (i == selected) background = fill(if (dark) 0xFF636366.toInt() else 0xFFFFFFFF.toInt(), 7)
+                if (i == selected) background = fill(if (dark) mix(pal.line, pal.muted, 0.35f) else pal.surface, 7)
                 setOnClickListener { onSelect(i) }
             })
         }
     }
 
 internal fun MainActivity.pill(text: String, filled: Boolean = true, onClick: () -> Unit): View =
-    label(text, 17f, if (filled) 0xFFFFFFFF.toInt() else cBlue, true).apply {
+    label(text, 17f, if (filled) SuiteColors.ON_ACCENT else cBlue, true).apply {
         gravity = Gravity.CENTER
         background = if (filled) fill(cBlue, 14) else null
         layoutParams = LinearLayout.LayoutParams(match, dp(52)).apply { setMargins(dp(8), dp(10), dp(8), dp(4)) }
@@ -569,7 +569,7 @@ internal fun MainActivity.keep(p: Pending) {
 internal fun MainActivity.handlerPost(ms: Long, f: () -> Unit) { android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ f() }, ms) }
 
 internal fun MainActivity.toggleRow(s: Settings, key: String, subtitle: String? = null): View {
-    val cmd = RuleText.sectionAlias(key)?.let { "Same as the command: block $it" }
+    val cmd = RuleText.sectionAlias(key)?.let { "Same as the rule: block $it" }
     val row = switchRow(Features.label(key), s.isOn(key), listOfNotNull(subtitle, cmd).joinToString("\n").ifEmpty { null }) { want -> go(Change.toggle(key, want)) }
     val p = s.pending.firstOrNull { it.change.kind == Change.TOGGLE && it.change.key == key } ?: return row
     val turningOff = p.change.value == "false"
@@ -658,7 +658,7 @@ internal fun MainActivity.statCards(vararg stats: Pair<Triple<String, String, St
 internal fun MainActivity.dock(main: String, onMain: () -> Unit, second: String? = null, onSecond: (() -> Unit)? = null) {
     dockBar.removeAllViews()
     dockBar.visibility = View.VISIBLE
-    dockBar.addView(label(main, 16f, 0xFFFFFFFF.toInt(), true).apply {
+    dockBar.addView(label(main, 16f, SuiteColors.ON_ACCENT, true).apply {
         gravity = Gravity.CENTER; background = fill(cBlue, 12); isClickable = true
         setOnClickListener { onMain() }
     }, LinearLayout.LayoutParams(0, dp(48), 1f))

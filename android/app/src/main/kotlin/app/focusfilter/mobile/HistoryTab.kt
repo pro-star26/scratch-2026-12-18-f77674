@@ -178,7 +178,7 @@ internal fun MainActivity.appDetails(pkg: String) {
     col.addView(label(if (mine.isEmpty()) "None" else mine.joinToString("\n"), 13f, if (mine.isEmpty()) cSecondary else cLabel).apply { if (mine.isNotEmpty()) typeface = Typeface.MONOSPACE })
     col.addView(label("RIGHT NOW", 11f, cSecondary, true).apply { setPadding(0, dp(16), 0, dp(2)); letterSpacing = 0.08f })
     col.addView(label(diagnose(pkg), 14f, cLabel))
-    col.addView(label("In a command: block $pkg when 22:00-07:00", 12f, cSecondary).apply { setPadding(0, dp(14), 0, 0) })
+    col.addView(label("In a rule: block $pkg when 22:00-07:00", 12f, cSecondary).apply { setPadding(0, dp(14), 0, 0) })
     AlertDialog.Builder(this, dialogTheme)
         .setTitle("App")
         .setView(android.widget.ScrollView(this).apply { addView(col) })
@@ -216,12 +216,12 @@ internal fun MainActivity.showAllVerdicts() {
             val why = when (v) {
                 is Verdict.Allow -> null
                 is Verdict.AiBlock -> if (v.pending) "being checked by App review" else if (pkg in st.userBlocked) "you blocked it" else "App review: " + (AppReviewer.reason(this, pkg) ?: "it didn't fit your rules")
-                is Verdict.RuleBlock -> "command: " + v.why + (if (v.aiCheck) " (AI category)" else "")
+                is Verdict.RuleBlock -> "rule: " + v.why + (if (v.aiCheck) " (AI category)" else "")
                 is Verdict.Downtime -> "downtime" + (v.until?.let { " until " + SleepSchedule.formatClock(it, now) } ?: "")
                 is Verdict.Scheduled -> "blocking schedule" + (v.until?.let { " until " + SleepSchedule.formatClock(it, now) } ?: "")
                 is Verdict.BlockApp -> "the whole-app block switch"
                 is Verdict.LimitReached -> "daily limit of ${v.minutes} min used"
-                is Verdict.Intent -> if (IntentSessions.active(this, pkg)) null else "asks what you are here for (intent command)"
+                is Verdict.Intent -> if (IntentSessions.active(this, pkg)) null else "asks what you are here for (intent rule)"
                 else -> v.toString()
             }
             if (why == null) open.add(pkg to name) else blocked.add(Triple(pkg, name, why.replaceFirstChar { it.uppercase() }))
@@ -265,15 +265,15 @@ internal fun MainActivity.diagnose(pkg: String): String {
         lines.add("Right now: " + when (v) {
             is Verdict.Allow -> "NOT blocked"
             is Verdict.AiBlock -> "blocked (App review or by you)"
-            is Verdict.RuleBlock -> "blocked by a command"
+            is Verdict.RuleBlock -> "blocked by a rule"
             is Verdict.Downtime -> "blocked by downtime"
             is Verdict.Scheduled -> "blocked by a blocking schedule"
             is Verdict.BlockApp -> "blocked (whole app)"
             is Verdict.LimitReached -> "blocked (time limit reached)"
-            is Verdict.Intent -> if (IntentSessions.active(this, pkg)) "open: an intent session is running" else "asks what you are here for (intent command)"
+            is Verdict.Intent -> if (IntentSessions.active(this, pkg)) "open: an intent session is running" else "asks what you are here for (intent rule)"
             else -> v.toString()
         })
-        lines.add("Can Focus Filter block it: " + (if (canReview) "yes" else "no (system, essential or no launcher icon)"))
+        lines.add("Can Focus Filter Suite block it: " + (if (canReview) "yes" else "no (system, essential or no launcher icon)"))
         lines.add("App review switch: " + (if (st.isOn(Features.AI)) "on" else "off, so review blocks aren't enforced"))
         lines.add("On your blocked list: " + (if (pkg in st.userBlocked) "yes" else "no") + " · review blocked: " + (if (pkg in st.aiBlocked) "yes" else "no") + " · approved: " + (if (pkg in st.aiOk || pkg in st.aiManual) "yes" else "no"))
         val last = CrashLog.noteOf(this, "svc-ok")

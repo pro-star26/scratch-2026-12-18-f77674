@@ -72,7 +72,7 @@ SHAPE
 
 ACTIONS
   block WHAT          blocks the app or section
-  allow WHAT          lets it through a downtime, other commands' blocks, and App review (AI) blocks, while its `when` is true
+  allow WHAT          lets it through a downtime, other rules' blocks, and App review (AI) blocks, while its `when` is true
   unblock WHAT        cancels a block of the same or a wider scope
   unallow WHAT        cancels an allow
   limit TARGET 30m    a daily allowance for an app or section
@@ -158,7 +158,7 @@ EXAMPLES
   Wait before an app opens:               pause instagram 10s      (then it stays open 10 minutes). Longer, only on weekdays:  pause "social media" 15s for 10m when weekdays
   Try a rule for a week:                  block "games" trial 7d      (saved as: block "games" trial until 2026-12-21T17:46; it switches itself off then, and ending early still waits the delay)
   Several lines sharing a condition:      group exams when weekdays 09:00-17:00:   then indent the lines under it, e.g.   block "games"
-  Check my commands for clashes:          Commands, then "Check my commands" (also shown when you save)
+  Check my rules for clashes:             Rules, then Tools, "Check my rules" (also shown when you save)
   Switched off for now (a # line):       # block instagram/reels
   Reels only on weekends:           block instagram/reels when weekdays
   Reels capped at 30 minutes:       limit instagram/reels 30m

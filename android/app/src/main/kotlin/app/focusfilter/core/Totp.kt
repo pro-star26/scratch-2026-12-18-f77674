@@ -71,5 +71,5 @@ object Totp {
     }
 
     /** The link an authenticator app reads (shown as text to send to the friend; not a QR code). */
-    fun uri(secret: String, label: String = "Focus Filter"): String = "otpauth://totp/" + label.replace(" ", "%20") + "?secret=" + secret + "&issuer=" + label.replace(" ", "%20")
+    fun uri(secret: String, label: String = "Focus Filter Suite"): String = "otpauth://totp/" + label.replace(" ", "%20") + "?secret=" + secret + "&issuer=" + label.replace(" ", "%20")
 }

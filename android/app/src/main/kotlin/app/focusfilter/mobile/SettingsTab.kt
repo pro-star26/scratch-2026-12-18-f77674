@@ -116,7 +116,7 @@ internal fun MainActivity.pageSettings(s: Settings) {
     section("ai") {
         header("AI")
         val a = card()
-        a.add(iconRow(R.drawable.ic_r_key, "AI model and key", "For command checks and App review",
+        a.add(iconRow(R.drawable.ic_r_key, "AI model and key", "For rule checks and App review",
             if (s.aiReady) "Set" else "Not set", if (s.aiReady) cGreen else cOrange) { open("ai") })
     }
     section("data") {
@@ -126,7 +126,7 @@ internal fun MainActivity.pageSettings(s: Settings) {
     section("help") {
         header("Help")
         val h = card()
-        h.add(iconRow(R.drawable.ic_r_search, "Search", "Find a setting, command or app") { showSearch() })
+        h.add(iconRow(R.drawable.ic_r_search, "Search", "Find a setting, rule or app") { showSearch() })
         h.add(iconRow(R.drawable.ic_r_help, "Take the tour") { showTour() })
         h.add(iconRow(R.drawable.ic_nav_protection, "How Accessibility is used") { open("a11y") })
         h.add(iconRow(R.drawable.ic_nav_settings, "Advanced", "Screen capture, older switches") { open("advanced") })
@@ -148,7 +148,6 @@ internal fun MainActivity.screenAppearance(s: Settings) {
         applyBarStyle()
         render()
     })
-    th.add(switchRow("Pure black cards", blackUi, "Dark mode only") { on -> put { putBoolean("black", on) } })
     header("Accent colour", accentNames[accentI])
     val keep = accentI
     val shades = accentNames.indices.map { accentI = it; cBlue }
@@ -157,13 +156,13 @@ internal fun MainActivity.screenAppearance(s: Settings) {
     ac.add(ChipFlow(this, dp(10), dp(10)).apply {
         setPadding(dp(14), dp(14), dp(14), dp(14))
         shades.forEachIndexed { i, shade ->
-            addView(label(if (i == keep) "✓" else " ", 15f, 0xFFFFFFFF.toInt(), true).apply {
+            addView(label(if (i == keep) "✓" else " ", 15f, SuiteColors.ON_ACCENT, true).apply {
                 gravity = Gravity.CENTER
                 background = fill(shade, 0, true)
                 contentDescription = accentNames[i]
                 width = dp(40); height = dp(40)
                 isClickable = true
-                setOnClickListener { put { putInt("accent", i) } }
+                setOnClickListener { put { putInt("accent2", i) } }
             })
         }
     })
@@ -273,7 +272,7 @@ internal fun MainActivity.screenAdvanced(s: Settings) {
     if (older.isNotEmpty() || s.blockSchedules.isNotEmpty() || s.limits.isNotEmpty()) {
         rs.add(valueRow("Older switches still on", "${older.size + s.blockSchedules.size + s.limits.size}", cOrange) {
             val lines = RuleText.fromSettings(s).filter { it.startsWith("hide ") || it.startsWith("block ") || it.startsWith("limit ") } + s.blockSchedules.map { "schedule: $it" } + s.limits.map { (k, m) -> "limit ${limitName(k)} $m min a day" }
-            showText("Older switches still on", lines.joinToString("\n") + "\n\nThe Instagram, Snapchat and blocking-schedule screens are gone, so write what you want as commands. These older settings still apply until you turn them off.")
+            showText("Older switches still on", lines.joinToString("\n") + "\n\nThe Instagram, Snapchat and blocking-schedule screens are gone, so write what you want as rules. These older settings still apply until you turn them off.")
         })
         rs.add(actionRow("Turn the older switches off (waits for their delays)") {
             older.forEach { Store.request(this, Change.toggle(it, false)) }
@@ -303,7 +302,7 @@ internal fun MainActivity.searchIndex(): List<SearchHit> {
     }
     for ((key, name) in pages) {
         if (key == "rules") {
-            build(key, 0, null, "Rules · Commands") { pageCommands(s) }
+            build(key, 0, null, "Rules · Written") { pageCommands(s) }
             build(key, 1, null, "Rules · Downtime") { pageDowntime(s) }
             build(key, 2, null, "Rules · Apps") { pageApps(s) }
         } else build(key, null, null, name) {

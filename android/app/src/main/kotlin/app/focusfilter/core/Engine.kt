@@ -91,7 +91,7 @@ object Engine {
             return "At most ${SleepSchedule.MAX_ENTRIES} schedules."
         if (c.kind == Change.TAG_ADD && c.value !in s.tags && s.tags.size >= Tags.MAX_ENTRIES) return "At most ${Tags.MAX_ENTRIES} tag corrections."
         if (c.kind == Change.SESSION_START && RuleEffects.rulesOf(s.rules).none { it.action == "session" && it.name == c.value })
-            return "No `session ${c.value} …` line is written yet. Add one in Commands first."
+            return "No `session ${c.value} …` line is written yet. Add one in Rules first."
         if (c.kind == Change.SESSION_STOP && s.sessions[c.value]?.strict == true) return "That session is strict: it can't be ended early."
         if (c.kind == Change.RULE_ADD && c.value !in s.rules) {
             if (s.rules.size >= RuleText.MAX_LINES) return "At most ${RuleText.MAX_LINES} rule lines."
