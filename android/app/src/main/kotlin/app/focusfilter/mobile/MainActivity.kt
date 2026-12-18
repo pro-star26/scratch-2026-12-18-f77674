@@ -728,7 +728,7 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- Today
     /** Every tab's sections, in their standard order. Each can be moved (Settings > Arrange, or the link under a page). */
     internal val pageSections = linkedMapOf(
-        "today" to ("Today" to listOf("status" to "Status", "stats" to "Next downtime and blocks", "waiting" to "Waiting to apply", "screen" to "Screen time today", "quick" to "Quick actions", "weekly" to "Weekly report (Sundays)")),
+        "today" to ("Today" to listOf("devices" to "All devices", "status" to "Status", "stats" to "Next downtime and blocks", "waiting" to "Waiting to apply", "screen" to "Screen time today", "quick" to "Quick actions", "weekly" to "Weekly report (Sundays)")),
         "rules" to ("Rules: Written" to listOf("sessions" to "Focus sessions", "rules" to "Rules that are on", "paused" to "Paused rules")),
         "downtime" to ("Rules: Downtime" to listOf("schedule" to "Schedule", "open" to "What stays open", "while" to "While it runs")),
         "apps" to ("Rules: Apps" to listOf("review" to "App review", "blocked" to "Blocked", "approved" to "Approved", "setup" to "Set up")),

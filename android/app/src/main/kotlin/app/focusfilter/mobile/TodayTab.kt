@@ -188,6 +188,47 @@ internal fun MainActivity.maybeTour() {
 
 internal fun MainActivity.nextText(s: Settings, now: Long): String = NextUp.text(s, now)
 
+/**
+ * All devices (SUITE-SPEC §6): one row per device file in the gist, this phone first, coloured by its state, with
+ * "last seen" (grey and "not seen for X" after 15 minutes), and Lock everywhere.
+ */
+internal fun MainActivity.devicesCard() {
+    val now = Clock.now()
+    header("All devices")
+    val c = card()
+    if (!GistSync.configured(this)) {
+        c.add(iconRow(R.drawable.ic_r_share, "See your other devices", "Set up Sync with the extension's gist", null, cSecondary) { open("sync") })
+        return
+    }
+    val me = GistSync.deviceState(this)
+    val list = listOf(me) + GistSync.devices(this).filter { it.id != me.id }
+    for (d in list) {
+        val stale = d.id != me.id && d.stale(now)
+        val (word, color) = when (d.state(now)) {
+            "locked" -> (if (d.lockUntil != null) "Locked until " + SleepSchedule.formatClock(d.lockUntil, now) else "Locked") to cRed
+            "downtime" -> "Downtime" to cOrange
+            else -> "Fine" to cGreen
+        }
+        val icon = when (d.kind) { "android" -> R.drawable.ic_r_phone; "mac" -> R.drawable.ic_r_app; else -> R.drawable.ic_r_web }
+        val seen = if (d.id == me.id) "This phone" else SuiteSync.lastSeen(d, now)
+        val sub = seen + (if (d.protection == "off") " · protection off" else if (d.protection == "warn") " · check protection" else "")
+        c.add(iconRow(icon, d.name, sub, word, if (stale) cSecondary else color, if (stale) cSecondary else color))
+    }
+    c.add(actionRow("Lock everywhere", cRed) { askLockEverywhere() })
+}
+
+internal fun MainActivity.askLockEverywhere() {
+    val names = listOf("30 minutes", "1 hour", "2 hours", "4 hours", "8 hours")
+    val mins = listOf(30, 60, 120, 240, 480)
+    AlertDialog.Builder(this, dialogTheme).setTitle("Lock every device for").setItems(names.toTypedArray()) { _, i ->
+        val until = Clock.now() + mins[i] * 60_000L
+        confirm("Lock everywhere until " + SleepSchedule.formatClock(until, Clock.now()) + "?",
+            "Every device that syncs with your gist locks until then (downtime on this phone). It can't be ended early from the gist.", "Lock") {
+            GistSync.lockEverywhere(this, until, "Lock everywhere") { m -> toast(m); render() }
+        }
+    }.setNegativeButton("Cancel", null).display()
+}
+
 internal fun MainActivity.pageToday(s: Settings) {
     val now = Clock.now()
     val svc = Watchdog.isServiceEnabled(this)
@@ -202,6 +243,8 @@ internal fun MainActivity.pageToday(s: Settings) {
         wn.add(actionRow("Take a quick tour") { showTour() })
         wn.add(actionRow("Got it") { uiPrefs().edit().putString("seenVersion", ver).apply(); render() })
     }
+
+    section("devices") { devicesCard() }
 
     val issues = ArrayList<Triple<String, Int, (() -> Unit)?>>()
     if (!svc) issues.add(Triple<String, Int, (() -> Unit)?>("Accessibility service is off, so nothing is being blocked", cRed, { startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) }))
