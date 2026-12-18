@@ -1,0 +1,249 @@
+{
+  "manifest_version": 3,
+  "name": "Focus Filter Suite",
+  "version": "2.79.1",
+  "description": "Block distractions with written rules: sites, time limits, scrolling and more. Loosening waits out a delay; tightening is instant.",
+  "permissions": [
+    "storage",
+    "alarms",
+    "webRequest",
+    "webRequestBlocking"
+  ],
+  "host_permissions": [
+    "<all_urls>",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "background": {
+    "scripts": [
+      "clock.js",
+      "quiet-core.js",
+      "limits-core.js",
+      "rules-core.js",
+      "rules-text.js",
+      "rules-explain.js",
+      "rules-edits.js",
+      "rules-sync.js",
+      "partner-core.js",
+      "notify-core.js",
+      "rules-share.js",
+      "rules-apply.js",
+      "background.js",
+      "mac-beat.js",
+      "pixel-core.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*",
+        "https://youtube.com/*",
+        "https://www.reddit.com/*",
+        "https://old.reddit.com/*",
+        "https://reddit.com/*",
+        "https://m.reddit.com/*",
+        "https://sh.reddit.com/*",
+        "https://new.reddit.com/*"
+      ],
+      "js": [
+        "nav-bridge.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*",
+        "https://youtube.com/*"
+      ],
+      "js": [
+        "clock.js",
+        "limits-core.js",
+        "quiet-core.js",
+        "rules-core.js",
+        "rules-text.js",
+        "rules-apply.js",
+        "ffs-why.js",
+        "content-youtube.js"
+      ],
+      "css": [
+        "content-youtube.css"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.reddit.com/*",
+        "https://old.reddit.com/*",
+        "https://reddit.com/*",
+        "https://m.reddit.com/*",
+        "https://sh.reddit.com/*",
+        "https://new.reddit.com/*"
+      ],
+      "js": [
+        "clock.js",
+        "limits-core.js",
+        "quiet-core.js",
+        "rules-core.js",
+        "rules-text.js",
+        "rules-apply.js",
+        "ffs-why.js",
+        "content-reddit.js"
+      ],
+      "css": [
+        "content-reddit.css"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.instagram.com/*",
+        "https://instagram.com/*"
+      ],
+      "js": [
+        "clock.js",
+        "limits-core.js",
+        "quiet-core.js",
+        "rules-core.js",
+        "rules-text.js",
+        "rules-apply.js",
+        "ffs-why.js",
+        "content-instagram.js"
+      ],
+      "css": [
+        "content-instagram.css"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.snapchat.com/*",
+        "https://snapchat.com/*",
+        "https://web.snapchat.com/*"
+      ],
+      "js": [
+        "content-snapchat-spoof.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://www.snapchat.com/*",
+        "https://snapchat.com/*",
+        "https://web.snapchat.com/*"
+      ],
+      "js": [
+        "clock.js",
+        "limits-core.js",
+        "quiet-core.js",
+        "rules-core.js",
+        "rules-text.js",
+        "rules-apply.js",
+        "ffs-why.js",
+        "content-snapchat.js"
+      ],
+      "css": [
+        "content-snapchat.css"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "clock.js",
+        "limits-core.js",
+        "quiet-core.js",
+        "sleep-core.js",
+        "rules-core.js",
+        "rules-text.js",
+        "rules-apply.js",
+        "ffs-why.js",
+        "content-web.js"
+      ],
+      "css": [
+        "content-web.css"
+      ],
+      "all_frames": true,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "clock.js",
+        "sleep-core.js",
+        "content-sleep.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "clock.js",
+        "limits-core.js",
+        "quiet-core.js",
+        "rules-core.js",
+        "rules-text.js",
+        "ffs-why.js",
+        "content-timelimit.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "clock.js",
+        "ffs-why.js",
+        "content-intent.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    },
+    "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "focus-filter-suite@local.extension",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ],
+        "optional": [
+          "websiteContent"
+        ]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  },
+  "storage": {
+    "managed_schema": "managed-schema.json"
+  }
+}

@@ -1,0 +1,115 @@
+/* content-reddit.css — Focus Filter Suite
+   Homepage hiding uses the .rff-home class (already only applied by JS
+   when the blockHomepage toggle is on AND you're on a home path).
+   Sidebar hiding uses .rff-toggle-sidebar, toggled independently based
+   on settings.sites.reddit.toggles.blockSidebar. Search stays always
+   hidden (not covered by a toggle in this version); comments are never
+   touched at all. */
+
+/* ---------- Homepage feed (toggle: blockHomepage — gated in JS via .rff-home) ----------
+   The notice is a fixed element: on the phone layout, anything appended after
+   Reddit's app container ends up below the fold and the page looks empty. */
+html.rff-home shreddit-feed,
+html.rff-home [data-testid="frontpage-feed"],
+html.rff-home [data-testid="posts-list"],
+html.rff-home shreddit-post,
+html.rff-home .ListingLayout-backgroundContainer,
+html.rff-home #siteTable,
+html.rff-subfeed shreddit-feed,
+html.rff-subfeed [data-testid="posts-list"],
+html.rff-subfeed shreddit-post,
+html.rff-subfeed #siteTable {
+  display: none !important;
+}
+#rff-home-message {
+  display: none;
+}
+html.rff-home #rff-home-message,
+html.rff-subfeed #rff-home-message {
+  display: block;
+  position: fixed;
+  top: 35vh;
+  left: 0;
+  right: 0;
+  padding: 0 24px;
+  text-align: center;
+  color: #888;
+  font-size: 16px;
+  line-height: 1.4;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ---------- Sidebar (toggle: blockSidebar) ---------- */
+html.rff-toggle-sidebar shreddit-sidebar,
+html.rff-toggle-sidebar #right-sidebar-container,
+html.rff-toggle-sidebar [data-testid="right-sidebar"],
+html.rff-toggle-sidebar reddit-sidebar-nav,
+html.rff-toggle-sidebar #left-sidebar-container,
+html.rff-toggle-sidebar left-nav-top-section,
+html.rff-toggle-sidebar nav#left-sidebar,
+html.rff-toggle-sidebar.rff-old .side {
+  display: none !important;
+}
+
+/* ---------- Search bar (always hidden — not a toggle in this version) ---------- */
+reddit-search-large,
+#search-bar,
+[data-testid="search-bar"],
+form#search {
+  display: none !important;
+}
+
+/* ---------- Block overlay (posts / subreddits — AI classification, always active) ---------- */
+#rff-block-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 10, 10, 0.97);
+  color: #fff;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+}
+.rff-block-inner {
+  max-width: 440px;
+}
+.rff-block-title {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.rff-block-sub {
+  font-size: 13px;
+  color: #ccc;
+  margin-bottom: 16px;
+  line-height: 1.4;
+}
+#rff-block-overlay #rff-block-back {
+  background: #ff4500;
+  color: #fff;
+  border: none;
+  padding: 11px 20px;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+#rff-block-overlay #rff-block-back:hover {
+  background: #d93a00;
+}
+
+/* ---------- Debug report (open any page with #rff-debug) ---------- */
+#rff-debug {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  margin: 0;
+  padding: 8px;
+  background: #000;
+  color: #7CFC00;
+  font: 11px/1.35 monospace;
+  white-space: pre-wrap;
+  overflow: auto;
+}

@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focus Filter Suite — Settings</title>
+<script src="theme.js"></script>
+<style>
+  html { color-scheme: light; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    max-width: 640px;
+    margin: 40px auto;
+    color: #1a1a1a;
+    padding: 0 16px;
+  }
+  .ffs-theme { display: flex; align-items: center; gap: 4px; justify-content: flex-end; font-size: 12px; color: #555; margin-bottom: 8px; }
+  .ffs-theme button { background: #eee; color: #333; padding: 4px 10px; font-size: 12px; border-radius: 14px; }
+  .ffs-theme button:hover { background: #ddd; }
+  .ffs-theme button[aria-pressed="true"] { background: #0066d6; color: #fff; }
+  h1 { font-size: 20px; margin-bottom: 4px; }
+  h2 { font-size: 16px; margin-top: 0; }
+  .intro { font-size: 13px; color: #555; line-height: 1.5; }
+  .warning {
+    background: #fff4e5;
+    border: 1px solid #f0c36d;
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: #6b4b00;
+    margin: 16px 0;
+    line-height: 1.5;
+  }
+  [hidden] { display: none !important; }
+  label { display: block; font-weight: 600; margin-top: 16px; margin-bottom: 6px; font-size: 13px; }
+  input[type=text], input[type=password], input[type=number], input[type=time] {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    font-size: 13px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+  }
+  input[type=number] { max-width: 120px; }
+  .hint, .ffs-hint { font-size: 12px; color: #777; margin-top: 4px; margin-bottom: 8px; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  button {
+    background: #0066d6;
+    color: white;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button:hover { background: #0055b3; }
+  button.secondary {
+    background: #eee;
+    color: #333;
+  }
+  button.secondary:hover { background: #ddd; }
+  #status { margin-left: 4px; font-size: 12px; color: #2a7a2a; }
+
+  .ffs-shared { border-bottom: 1px solid #e2e2e2; padding-bottom: 12px; margin-bottom: 8px; }
+
+  .ffs-tabs { display: flex; gap: 4px; margin-top: 20px; border-bottom: 1px solid #e2e2e2; }
+  .ffs-ref h4 { margin: 14px 0 4px; font-size: 14px; }
+  .ffs-ref pre { background: #f6f6f8; border: 1px solid #e2e2e8; border-radius: 6px; padding: 8px 10px; font-size: 12.5px; overflow-x: auto; margin: 4px 0 6px; white-space: pre-wrap; }
+  html[data-theme="dark"] .ffs-ref pre { background: #1e1e26; border-color: #34343f; }
+  .ffs-today > summary { cursor: pointer; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; list-style: none; }
+  .ffs-today > summary::-webkit-details-marker { display: none; }
+  .ffs-today > summary::before { content: "\25B8"; font-size: 12px; color: #777; transition: transform .15s; }
+  .ffs-today[open] > summary::before { transform: rotate(90deg); }
+  .ffs-today-title { font-size: 16px; font-weight: 600; }
+  .ffs-today-summary { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ffs-today-sec { margin-top: 12px; }
+  .ffs-today-h { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #777; margin-bottom: 5px; }
+  .ffs-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ffs-chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 2px 10px; font-size: 12.5px; background: #eee; color: #333; }
+  .ffs-chip.on { background: #e3f4e3; color: #1d5e1d; }
+  .ffs-chip.warn { background: #fdf0d5; color: #7a5200; }
+  .ffs-chip.bad { background: #fbe4e1; color: #8a2a1f; }
+  .ffs-chip.off { background: #eee; color: #777; }
+  .ffs-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .ffs-meter-row { display: grid; grid-template-columns: minmax(120px, 220px) 1fr auto; gap: 10px; align-items: center; padding: 3px 0; font-size: 13px; }
+  .ffs-meter { height: 8px; border-radius: 4px; background: #e6e6ea; overflow: hidden; }
+  .ffs-meter > i { display: block; height: 100%; background: #3a8f3a; }
+  .ffs-meter.warn > i { background: #d9961a; }
+  .ffs-meter.bad > i { background: #c8382a; }
+  .ffs-simple-add { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 10px 0 4px; }
+  .ffs-simple-add input[type=text] { flex: 1; min-width: 160px; }
+  .ffs-simple-h { margin: 14px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #666; }
+  .ffs-simple-row { display: flex; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid rgba(128,128,128,.2); }
+  .ffs-simple-row code { flex: 1; font-size: 13px; word-break: break-word; }
+  .ffs-simple-row.off code { opacity: .5; text-decoration: line-through; }
+  .ffs-simple-row.bad code { color: #b3261e; }
+  .ffs-simple-del, .ffs-simple-try { padding: 2px 8px; font-size: 12px; }
+  .ffs-simple-feats { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .ffs-today-row { font-size: 13px; padding: 2px 0; }
+  html[data-theme="dark"] .ffs-chip { background: #34343f; color: #ddd; }
+  html[data-theme="dark"] .ffs-chip.on { background: #1f3a1f; color: #9be09b; }
+  html[data-theme="dark"] .ffs-chip.warn { background: #44360f; color: #f0c775; }
+  html[data-theme="dark"] .ffs-chip.bad { background: #4a1f1a; color: #f2a79e; }
+  html[data-theme="dark"] .ffs-meter { background: #34343f; }
+  .ffs-stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
+  .ffs-stat { border: 1px solid #e2e2e8; border-radius: 8px; padding: 8px 10px; }
+  .ffs-stat b { display: block; font-size: 20px; }
+  .ffs-stat span { font-size: 12px; color: #777; }
+  .ffs-stat .up { color: #8a2a1f; } .ffs-stat .down { color: #1d5e1d; }
+  .ffs-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; height: 120px; margin-top: 6px; }
+  .ffs-day { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; font-size: 11px; color: #777; text-align: center; }
+  .ffs-day i { display: block; width: 70%; background: #c8382a; border-radius: 3px 3px 0 0; min-height: 2px; }
+  .ffs-day.empty i { background: #d9d9df; }
+  .ffs-day.future { opacity: .35; }
+  .ffs-day.today b { color: #0066d6; }
+  .ffs-hours { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; align-items: end; height: 46px; margin-top: 6px; }
+  .ffs-hours i { display: block; background: #c8382a; border-radius: 2px 2px 0 0; min-height: 2px; }
+  .ffs-hours i.zero { background: #d9d9df; }
+  .ffs-hours-legend { display: flex; justify-content: space-between; font-size: 10.5px; color: #777; }
+  html[data-theme="dark"] .ffs-stat { border-color: #34343f; }
+  html[data-theme="dark"] .ffs-day.empty i, html[data-theme="dark"] .ffs-hours i.zero { background: #34343f; }
+  .ffs-subtabs { display: flex; gap: 4px; margin: 14px 0 6px; border-bottom: 1px solid #ddd; }
+  .ffs-subtab-btn { background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 12px; font: inherit; color: #555; cursor: pointer; }
+  .ffs-subtab-btn.active { color: #0066d6; border-bottom-color: #0066d6; font-weight: 600; }
+  .ffs-badge { background: #6b4b00; color: #fff; border-radius: 9px; padding: 0 6px; font-size: 11px; margin-left: 4px; }
+  .ffs-change-row { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; padding: 3px 0; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .ffs-change-row .tag { font-family: inherit; font-size: 11px; border-radius: 4px; padding: 0 6px; background: #eee; color: #444; }
+  .ffs-change-row .tag.add { background: #e3f4e3; color: #1d5e1d; }
+  .ffs-change-row .tag.remove { background: #fbe4e1; color: #8a2a1f; }
+  html[data-theme="dark"] .ffs-subtab-btn { color: #aaa; }
+  html[data-theme="dark"] .ffs-subtab-btn.active { color: #7db8ff; border-bottom-color: #7db8ff; }
+  html[data-theme="dark"] .ffs-change-row .tag { background: #333; color: #ccc; }
+  .ffs-tab-btn {
+    background: none;
+    color: #555;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: 8px 14px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .ffs-tab-btn:hover { background: #f5f5f5; color: #1a1a1a; }
+  .ffs-tab-btn.active { color: #0066d6; border-bottom-color: #0066d6; font-weight: 600; }
+
+  .ffs-tab-panel { padding-top: 16px; }
+
+  .ffs-list-editor { margin-bottom: 24px; padding: 12px; background: #fafafa; border: 1px solid #eee; border-radius: 8px; }
+  .ffs-list-editor h3 { font-size: 13px; margin: 0 0 4px; }
+
+  .ffs-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .ffs-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #e5f0ff;
+    color: #0055b3;
+    border-radius: 14px;
+    padding: 4px 6px 4px 12px;
+    font-size: 12px;
+  }
+  .ffs-chip-pending { background: #f0f0f0; color: #888; font-style: italic; }
+  .ffs-chip-note { font-size: 11px; }
+  .ffs-chip-remove {
+    background: none;
+    border: none;
+    color: inherit;
+    padding: 0 6px;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    border-radius: 50%;
+  }
+  .ffs-chip-remove:hover { background: rgba(0,0,0,0.08); }
+
+  .ffs-paused { margin: 6px 0 10px; }
+  .ffs-paused-hint { font-size: 11px; color: #777; margin: 0 0 4px; }
+  .ffs-chip-paused { background: #fff4d6; color: #5c4a10; border: 1px dashed #d4b24a; }
+  .ffs-chip-paused .ffs-chip-label { text-decoration: line-through; opacity: 0.75; }
+  .ffs-chip-restore {
+    background: #0055b3; color: #fff; border: none; border-radius: 10px;
+    padding: 2px 8px; font-size: 11px; cursor: pointer;
+  }
+  .ffs-chip-restore:hover { background: #3f2f85; }
+
+  .ffs-pending-list { margin: 8px 0; }
+  .ffs-pending-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #fff4e5;
+    border: 1px solid #f0c36d;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+    color: #6b4b00;
+    margin-bottom: 6px;
+  }
+  .ffs-pending-item button {
+    background: none;
+    color: #6b4b00;
+    border: 1px solid #6b4b00;
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+  .ffs-pending-item button:hover { background: #6b4b00; color: #fff; }
+
+  .ffs-add-form { display: flex; gap: 6px; margin-top: 8px; }
+  .ffs-add-form input { flex: 1; }
+  .ffs-add-form button { white-space: nowrap; }
+
+  .ffs-toggles { margin-bottom: 20px; padding: 12px; background: #fafafa; border: 1px solid #eee; border-radius: 8px; }
+  .ffs-toggles h3 { font-size: 13px; margin: 0 0 8px; }
+  .ffs-toggle-row { margin-bottom: 10px; }
+  .ffs-toggle-row:last-child { margin-bottom: 0; }
+  .ffs-toggle-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 400;
+    font-size: 13px;
+    cursor: pointer;
+    color: #1a1a1a;
+  }
+  .ffs-toggle-label input[type=checkbox] {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    cursor: pointer;
+    accent-color: #0066d6;
+  }
+  .ffs-toggle-row .ffs-pending-item { margin-top: 6px; margin-left: 30px; }
+
+  /* Mobile (Firefox for Android and small windows) */
+  @media (max-width: 480px) {
+    body { margin: 16px auto; padding: 0 12px; }
+    h1 { font-size: 18px; }
+    .ffs-tabs { flex-wrap: wrap; }
+    .ffs-tab-btn { flex: 1 1 auto; padding: 10px 8px; }
+    .row { flex-wrap: wrap; }
+    .row input { flex: 1 1 100%; }
+    .row button { flex: 1 1 100%; }
+    input[type=number] { max-width: 100%; }
+    /* Larger touch targets throughout */
+    button { padding: 10px 16px; font-size: 14px; }
+    .ffs-chip-remove { padding: 6px 10px; font-size: 15px; }
+    .ffs-chip-restore { padding: 6px 12px; font-size: 13px; }
+    .ffs-add-form { flex-wrap: wrap; }
+    .ffs-add-form input, .ffs-add-form button { flex: 1 1 100%; }
+    .ffs-pending-item { flex-wrap: wrap; gap: 6px; }
+    .ffs-toggle-label { font-size: 14px; }
+    .ffs-toggle-label input[type=checkbox] { width: 24px; height: 24px; }
+    .ffs-toggle-row .ffs-pending-item { margin-left: 0; }
+    .ffs-sleep-day { padding: 8px 12px; font-size: 13px; }
+    .ffs-sleep-times { flex-direction: column; gap: 10px; }
+    input[type=time], select { padding: 10px; font-size: 14px; }
+  }
+
+  /* Sleep tab */
+  input[type=time], select {
+    padding: 8px 10px;
+    font-size: 13px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    background: #fff;
+    color: #1a1a1a;
+    font-family: inherit;
+  }
+  .ffs-sleep-status {
+    font-size: 13px;
+    background: #f3f3f6;
+    border: 1px solid #e2e2ea;
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin: 12px 0;
+    line-height: 1.5;
+    color: #333;
+  }
+  .ffs-sleep-status-active { background: #e5f0ff; border-color: #b9b0f0; color: #0055b3; font-weight: 600; }
+  .ffs-sleep-form { margin-top: 14px; padding-top: 12px; border-top: 1px solid #e6e6e6; }
+  .ffs-sleep-sublabel { font-size: 12px; font-weight: 600; margin-bottom: 8px; color: #333; }
+  .ffs-sleep-days { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .ffs-sleep-day {
+    display: inline-flex; align-items: center; gap: 5px; margin: 0; font-weight: 400; font-size: 12px;
+    padding: 5px 9px; border: 1px solid #d6d6d6; border-radius: 14px; background: #fff; cursor: pointer;
+  }
+  .ffs-sleep-day input { margin: 0; accent-color: #0066d6; }
+  .ffs-sleep-times { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 4px; }
+  .ffs-sleep-time { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; font-size: 13px; }
+  .ffs-sleep-form > button { margin-top: 6px; }
+  #sleep-oneoff-unit { min-width: 110px; }
+  .ffs-version { margin: 28px 0 8px; padding-top: 12px; border-top: 1px solid #ddd; text-align: center; font-size: 12px; color: #888; }
+
+  /* Dark theme (theme.js sets data-theme on <html>) */
+  html[data-theme="dark"] { color-scheme: dark; }
+  html[data-theme="dark"] body { background: #14131a; color: #e6e4f0; }
+  html[data-theme="dark"] a { color: #a9a0ff; }
+  html[data-theme="dark"] code { background: #26242f; color: #e6e4f0; padding: 0 3px; border-radius: 3px; }
+  html[data-theme="dark"] .intro,
+  html[data-theme="dark"] .ffs-theme { color: #b3b0c4; }
+  html[data-theme="dark"] .hint, html[data-theme="dark"] .ffs-hint,
+  html[data-theme="dark"] .ffs-paused-hint, html[data-theme="dark"] .ffs-muted,
+  html[data-theme="dark"] .ffs-version { color: #a09db3 !important; }
+  html[data-theme="dark"] .warning,
+  html[data-theme="dark"] .ffs-pending-item { background: #2e2512; border-color: #7a5f1c; color: #f0d79a; }
+  html[data-theme="dark"] .ffs-pending-item button { color: #f0d79a; border-color: #f0d79a; }
+  html[data-theme="dark"] .ffs-pending-item button:hover { background: #f0d79a; color: #2e2512; }
+  html[data-theme="dark"] input[type=text], html[data-theme="dark"] input[type=password],
+  html[data-theme="dark"] input[type=number], html[data-theme="dark"] input[type=time],
+  html[data-theme="dark"] select { background: #1f1d28; color: #e6e4f0; border-color: #433f55; }
+  html[data-theme="dark"] textarea { background: #1f1d28; color: #e6e4f0; border-color: #433f55 !important; }
+  html[data-theme="dark"] summary { color: #e6e4f0; }
+  html[data-theme="dark"] input::placeholder { color: #7d7a90; }
+  html[data-theme="dark"] button { background: #5a48b8; color: #fff; }
+  html[data-theme="dark"] button:hover { background: #6d5bd0; }
+  html[data-theme="dark"] button.secondary,
+  html[data-theme="dark"] .ffs-theme button { background: #2d2b3a; color: #dcd9ea; }
+  html[data-theme="dark"] button.secondary:hover,
+  html[data-theme="dark"] .ffs-theme button:hover { background: #3a3749; }
+  html[data-theme="dark"] .ffs-theme button[aria-pressed="true"] { background: #5a48b8; color: #fff; }
+  html[data-theme="dark"] .ffs-shared, html[data-theme="dark"] .ffs-tabs,
+  html[data-theme="dark"] .ffs-version, html[data-theme="dark"] .ffs-sleep-form { border-color: #34323f; }
+  html[data-theme="dark"] .ffs-tab-btn { background: none; color: #a09db3; }
+  html[data-theme="dark"] .ffs-tab-btn:hover { background: #22202c; color: #e6e4f0; }
+  html[data-theme="dark"] .ffs-tab-btn.active { color: #b8abff; border-bottom-color: #b8abff; background: none; }
+  html[data-theme="dark"] .ffs-list-editor, html[data-theme="dark"] .ffs-toggles { background: #1b1a23; border-color: #302e3b; }
+  html[data-theme="dark"] .ffs-chip { background: #2b2745; color: #d9d3ff; }
+  html[data-theme="dark"] .ffs-chip-pending { background: #26242f; color: #8d8aa0; }
+  html[data-theme="dark"] .ffs-chip-remove { background: none; color: inherit; }
+  html[data-theme="dark"] .ffs-chip-remove:hover { background: rgba(255,255,255,0.12); }
+  html[data-theme="dark"] .ffs-chip-paused { background: #33290f; color: #ecd58f; border-color: #8a6f22; }
+  html[data-theme="dark"] .ffs-chip-restore { background: #5a48b8; color: #fff; }
+  html[data-theme="dark"] .ffs-toggle-label { color: #e6e4f0; }
+  html[data-theme="dark"] .ffs-toggle-label input[type=checkbox] { accent-color: #8a78f0; }
+  html[data-theme="dark"] .ffs-sleep-status { background: #1f1e29; border-color: #34323f; color: #d5d2e4; }
+  html[data-theme="dark"] .ffs-sleep-status-active { background: #2b2745; border-color: #5a4fa8; color: #d9d3ff; }
+  html[data-theme="dark"] .ffs-sleep-sublabel { color: #d5d2e4; }
+  html[data-theme="dark"] .ffs-sleep-day { background: #1f1d28; border-color: #433f55; color: #e6e4f0; }
+  html[data-theme="dark"] .ffs-sleep-day input { accent-color: #8a78f0; }
+
+    .ffs-preview { border: 1px solid #c9c9d6; border-radius: 8px; padding: 10px 12px; margin-top: 8px; background: #fafaff; }
+    .ffs-preview-title { font-weight: 600; margin-bottom: 6px; }
+    .ffs-preview-sec { margin: 6px 0; padding-left: 8px; border-left: 3px solid #999; }
+    .ffs-preview-sec.ok { border-left-color: #2e7d32; }
+    .ffs-preview-sec.warn { border-left-color: #b26a00; }
+    .ffs-preview-h { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #555; }
+    .ffs-preview-line { font-size: 13px; padding: 1px 0; }
+    @media (prefers-color-scheme: dark) { .ffs-preview { background: #23232d; border-color: #444; } .ffs-preview-h { color: #aaa; } }
+
+    .ffs-conflicts .ffs-conflict { margin: 4px 0; padding: 6px 8px; border-left: 3px solid #999; font-size: 13px; background: rgba(128,128,128,.08); border-radius: 0 6px 6px 0; }
+    .ffs-conflicts .ffs-conflict.warn { border-left-color: #b26a00; }
+    .ffs-conflicts .ffs-conflict code { display: block; font-size: 12px; opacity: .85; }
+    .ffs-why-row { margin: 3px 0; padding: 4px 8px; border-left: 3px solid #999; font-size: 13px; }
+    .ffs-why-row.wins { border-left-color: #2e7d32; background: rgba(46,125,50,.08); }
+    .ffs-why-row.lost, .ffs-why-row.cancelled { border-left-color: #b26a00; }
+    .ffs-why-row.inactive { opacity: .6; }
+    .ffs-why-verdict { font-weight: 600; margin-bottom: 6px; }
+  /* ---- layouts (see layout-ui.js) ---- */
+  .ffs-choice { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 10px; }
+  .ffs-choice-btn.active { background: #007aff; color: #fff; }
+  .ffs-dev-off { display: none !important; }
+  .ffs-warn-short { padding: 6px 12px !important; font-size: 13px; }
+  .ffs-warn-short button { padding: 2px 8px; font-size: 12px; margin-left: 6px; }
+  .ffs-order { list-style: none; padding: 0; margin: 6px 0 12px; }
+  .ffs-order li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid rgba(128,128,128,.3); border-radius: 6px; margin-bottom: 4px; background: rgba(128,128,128,.06); }
+  .ffs-order li.over { border-color: #007aff; }
+  .ffs-order-label { flex: 1; }
+  .ffs-order button { padding: 2px 9px; }
+  .ffs-grip { cursor: grab; opacity: .5; }
+  .ffs-cust-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  .ffs-cust-row label { margin: 0; min-width: 190px; }
+  .ffs-home-waiting { margin-top: 10px; }
+  .ffs-help { margin: 6px 0 2px; min-height: 22px; }
+  #rules-help-text.err { color: #b3261e; }
+  .ffs-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+  .ffs-chips button { font-size: 12px; padding: 2px 9px; border-radius: 12px; }
+  @media (prefers-color-scheme: dark) { #rules-help-text.err { color: #ff8a80; } }
+</style>
+<link rel="stylesheet" href="ui-family.css">
+</head>
+<body>
+  <div class="ffs-theme" role="group" aria-label="Theme">
+    <span>Theme:</span>
+    <button type="button" data-theme-choice="auto">Auto</button>
+    <button type="button" data-theme-choice="light">☀ Light</button>
+    <button type="button" data-theme-choice="dark">☾ Dark</button>
+  </div>
+  <h1>Focus Filter Suite — Settings</h1>
+  <p class="intro">Everything is a rule: write what you want blocked, hidden, limited or checked, one line each. <strong>Tightening applies instantly; loosening waits</strong>, and each line can set its own wait with <code>delay</code>.</p>
+
+  <div class="ffs-note" id="ffs-note">This is a commitment tool, not a lock: you can still remove the extension in your browser. It stops impulsive loosening.</div>
+
+  <div class="ffs-tabs">
+    <button type="button" class="ffs-tab-btn active" data-tab="rules">Rules</button>
+    <button type="button" class="ffs-tab-btn" data-tab="global">Global</button>
+  </div>
+
+  <div class="ffs-tab-panel" data-tab="youtube" hidden>
+    <h2>YouTube</h2>
+    <p class="intro">Each block below is independently toggleable. Turning one on takes effect instantly; turning one off is a loosening change, so it's delayed using YouTube's delay below — same rule as everything else in this extension.</p>
+
+    <label for="youtube-delay">Delay for YouTube (seconds)</label>
+    <div class="row">
+      <input type="number" id="youtube-delay" min="0" step="1">
+      <button type="button" id="youtube-save-delay">Save</button>
+    </div>
+    <div class="hint">Starts at <strong>0 (no delay)</strong>. Increasing this is instant; decreasing it is itself delayed, using YouTube's <em>current</em> delay.</div>
+    <div id="youtube-delay-pending"></div>
+    <label for="youtube-reduce-percent">Lowering this delay waits (% of it)</label>
+    <div class="row">
+      <input type="number" id="youtube-reduce-percent" min="100" max="1000" step="10">
+      <button type="button" id="youtube-reduce-save-percent">Save</button>
+    </div>
+    <label for="youtube-reduce-delay">Delay for lowering that percentage (seconds)</label>
+    <div class="row">
+      <input type="number" id="youtube-reduce-delay" min="0" step="1">
+      <button type="button" id="youtube-reduce-save-delay">Save</button>
+    </div>
+    <div class="hint">This tab's own delay-reduction setting. At 100% lowering the delay waits exactly the old delay; at 300% it waits three times as long. Raising either number is instant; lowering one is queued.</div>
+    <div id="youtube-reduce-pending"></div>
+
+
+    <div class="ffs-toggles">
+      <h3>Blocks</h3>
+      <div class="ffs-toggle-row">
+        <label class="ffs-toggle-label"><input type="checkbox" id="toggle-youtube-blockHomepage"><span>Block homepage feed</span></label>
+        <div id="toggle-youtube-blockHomepage-pending"></div>
+      </div>
+      <div class="ffs-toggle-row">
+        <label class="ffs-toggle-label"><input type="checkbox" id="toggle-youtube-blockShorts"><span>Block Shorts</span></label>
+        <div id="toggle-youtube-blockShorts-pending"></div>
+      </div>
+      <div class="ffs-toggle-row">
+        <label class="ffs-toggle-label"><input type="checkbox" id="toggle-youtube-blockSidebar"><span>Block recommended sidebar</span></label>
+        <div id="toggle-youtube-blockSidebar-pending"></div>
+      </div>
+      <div class="ffs-toggle-row">
+        <label class="ffs-toggle-label"><input type="checkbox" id="toggle-youtube-blockComments"><span>Block comments</span></label>
+        <div id="toggle-youtube-blockComments-pending"></div>
+      </div>
+      <div class="ffs-toggle-row">
+        <label class="ffs-toggle-label"><input type="checkbox" id="toggle-youtube-blockPreviews"><span>Block thumbnail previews (the video that autoplays when you hover or hold a thumbnail)</span></label>
+        <div id="toggle-youtube-blockPreviews-pending"></div>
+      </div>
+      <div class="ffs-toggle-row">
+        <label class="ffs-toggle-label"><input type="checkbox" id="toggle-youtube-useTranscripts"><span>Use video transcripts when filtering</span></label>
+        <div id="toggle-youtube-useTranscripts-pending"></div>
+        <div class="hint">After the title/channel/description check, the video’s captions are also read and a sample (about 12,000 characters, spread across the whole video) is sent to Claude with your API key, so a video is judged on what it actually says. Needs an API key and a blocked-categories list; videos without captions are judged without one. Turning this on is instant, off is delayed.</div>
+      </div>
+    </div>
+
+    <div class="ffs-list-editor" id="editor-youtube-blocklist"><h3>Blocked categories</h3></div>
+  </div>
+
+  <div class="ffs-tab-panel" data-tab="reddit" hidden>
+    <h2>Reddit</h2>
+    <p class="intro">Each block below is independently toggleable, same instant-on/delayed-off rule as YouTube. Search stays always hidden (not a toggle in this version); comments are never touched. Subreddits are checked against the blocklist too now, based on the subreddit's name.</p>
+
+    <label for="reddit-delay">Delay for Reddit (seconds)</label>
+    <div class="row">
+      <input type="number" id="reddit-delay" min="0" step="1">
+      <button type="button" id="reddit-save-delay">Save</button>
+    </div>
+    <div class="hint">Starts at <strong>0 (no delay)</strong>. Increasing this is instant; decreasing it is itself delayed, using Reddit's <em>current</em> delay.</div>
+    <div id="reddit-delay-pending"></div>
+    <label for="reddit-reduce-percent">Lowering this delay waits (% of it)</label>
+    <div class="row">
+      <input type="number" id="reddit-reduce-percent" min="100" max="1000" step="10">
+      <button type="button" id="reddit-reduce-save-percent">Save</button>
+    </div>
+    <label for="reddit-reduce-delay">Delay for lowering that percentage (seconds)</label>
+    <div class="row">
+      <input type="number" id="reddit-reduce-delay" min="0" step="1">
+      <button type="button" id="reddit-reduce-save-delay">Save</button>
+    </div>
+    <div class="hint">This tab's own delay-reduction setting. At 100% lowering the delay waits exactly the old delay; at 300% it waits three times as long. Raising either number is instant; lowering one is queued.</div>
+    <div id="reddit-reduce-pending"></div>
+
+
+    <div class="ffs-toggles">
+      <h3>Blocks</h3>
+      <div class="ffs-toggle-row">
+        <label class="ffs-toggle-label"><input type="checkbox" id="toggle-reddit-blockHomepage"><span>Block homepage feed</span></label>
+        <div id="toggle-reddit-blockHomepage-pending"></div>
+      </div>
+      <div class="ffs-toggle-row">
+        <label class="ffs-toggle-label"><input type="checkbox" id="toggle-reddit-blockSubredditFeed"><span>Block subreddit feeds (the post list inside a subreddit)</span></label>
+        <div id="toggle-reddit-blockSubredditFeed-pending"></div>
+      </div>
+      <div class="ffs-toggle-row">
+        <label class="ffs-toggle-label"><input type="checkbox" id="toggle-reddit-blockSidebar"><span>Block sidebar</span></label>
+        <div id="toggle-reddit-blockSidebar-pending"></div>
+      </div>
+    </div>
+
+    <div class="ffs-list-editor" id="editor-reddit-blocklist"><h3>Blocked categories (posts and subreddits)</h3></div>
+  </div>
+
+  <div class="ffs-tab-panel" data-tab="instagram" hidden>
+    <h2>Instagram</h2>
+    <p class="intro">No AI classification here at all — purely structural blocking based on the page you're on, so no API key is needed for this tab to work. Each block is independently toggleable, same instant-on/delayed-off rule as everything else. Home feed is covered with a message in place; Reels, Explore, and Stories are blocked by redirecting away (and muting/stopping any video) the moment you land on one of those pages, so nothing plays even briefly in the background.</p>
+
+    <div class="warning">
+      Instagram's page markup is deliberately obfuscated and changes often (more so than Reddit or YouTube), specifically to resist this kind of extension. The URL-based redirects above don't depend on that and should hold up well; hiding of nav icons (the Reels/Explore icons, the story tray) is best-effort CSS and more likely to need future adjustment if Instagram changes its layout.
+    </div>
+
+    <label for="instagram-delay">Delay for Instagram (seconds)</label>
+    <div class="row">
+      <input type="number" id="instagram-delay" min="0" step="1">
+      <button type="button" id="instagram-save-delay">Save</button>
+    </div>
+    <div class="hint">Starts at <strong>0 (no delay)</strong>. Increasing this is instant; decreasing it is itself delayed, using Instagram's <em>current</em> delay.</div>
+    <div id="instagram-delay-pending"></div>
+    <label for="instagram-reduce-percent">Lowering this delay waits (% of it)</label>
+    <div class="row">
+      <input type="number" id="instagram-reduce-percent" min="100" max="1000" step="10">
+      <button type="button" id="instagram-reduce-save-percent">Save</button>
+    </div>
+    <label for="instagram-reduce-delay">Delay for lowering that percentage (seconds)</label>
+    <div class="row">
+      <input type="number" id="instagram-reduce-delay" min="0" step="1">
+      <button type="button" id="instagram-reduce-save-delay">Save</button>
+    </div>
+    <div class="hint">This tab's own delay-reduction setting. At 100% lowering the delay waits exactly the old delay; at 300% it waits three times as long. Raising either number is instant; lowering one is queued.</div>
+    <div id="instagram-reduce-pending"></div>
+
+
+    <div class="ffs-toggles">
+      <h3>Blocks</h3>
+      <div class="ffs-toggle-row">
+        <label class="ffs-toggle-label"><input type="checkbox" id="toggle-instagram-blockHomeFeed"><span>Block home feed</span></label>
+        <div id="toggle-instagram-blockHomeFeed-pending"></div>
+      </div>
+      <div class="ffs-toggle-row">
+        <label class="ffs-toggle-label"><input type="checkbox" id="toggle-instagram-blockReels"><span>Block Reels</span></label>
+        <div id="toggle-instagram-blockReels-pending"></div>
+      </div>
+      <div class="ffs-toggle-row">
+        <label class="ffs-toggle-label"><input type="checkbox" id="toggle-instagram-blockExplore"><span>Block search/explore</span></label>
+        <div id="toggle-instagram-blockExplore-pending"></div>
+      </div>
+      <div class="ffs-toggle-row">
+        <label class="ffs-toggle-label"><input type="checkbox" id="toggle-instagram-blockStories"><span>Block stories</span></label>
+        <div id="toggle-instagram-blockStories-pending"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ffs-tab-panel" data-tab="snapchat" hidden>
+    <h2>Snapchat</h2>
+    <p class="intro">No AI classification here — purely structural blocking based on the page you're on, same approach as Instagram, so no API key is needed for this tab to work. Each block is independently toggleable, same instant-on/delayed-off rule as everything else. Spotlight and Stories are blocked by redirecting away (and muting/stopping any video) the moment you land on one of those pages.</p>
+
+    <div class="warning">
+      Re-added in 2.9.0, revised through 2.9.8. Targets <strong>Firefox on both desktop and Android</strong>. Getting past Snapchat's "unsupported browser" wall is handled two ways: a background User-Agent rewrite for the network request itself (conflict-safe against any separate extension you already use for this — it only acts when nothing else has already rewritten the header), and, as of 2.9.7, a page-level spoof of <code>navigator.userAgent</code> and related properties that runs before Snapchat's own script does — since a browser check can just as easily run client-side in the page's own JS as on the server. Both <strong>Spotlight</strong> and <strong>Stories</strong> are matched against confirmed markup, with hiding reasserted continuously to survive Snapchat's own React re-renders. On Android, use "Request desktop site" so the page you get matches the markup this was built against.
+    </div>
+
+    <label for="snapchat-delay">Delay for Snapchat (seconds)</label>
+    <div class="row">
+      <input type="number" id="snapchat-delay" min="0" step="1">
+      <button type="button" id="snapchat-save-delay">Save</button>
+    </div>
+    <div class="hint">Starts at <strong>0 (no delay)</strong>. Increasing this is instant; decreasing it is itself delayed, using Snapchat's <em>current</em> delay.</div>
+    <div id="snapchat-delay-pending"></div>
+    <label for="snapchat-reduce-percent">Lowering this delay waits (% of it)</label>
+    <div class="row">
+      <input type="number" id="snapchat-reduce-percent" min="100" max="1000" step="10">
+      <button type="button" id="snapchat-reduce-save-percent">Save</button>
+    </div>
+    <label for="snapchat-reduce-delay">Delay for lowering that percentage (seconds)</label>
+    <div class="row">
+      <input type="number" id="snapchat-reduce-delay" min="0" step="1">
+      <button type="button" id="snapchat-reduce-save-delay">Save</button>
+    </div>
+    <div class="hint">This tab's own delay-reduction setting. At 100% lowering the delay waits exactly the old delay; at 300% it waits three times as long. Raising either number is instant; lowering one is queued.</div>
+    <div id="snapchat-reduce-pending"></div>
+
+
+    <div class="ffs-toggles">
+      <h3>Blocks</h3>
+      <div class="ffs-toggle-row">
+        <label class="ffs-toggle-label"><input type="checkbox" id="toggle-snapchat-blockStories"><span>Block Stories</span></label>
+        <div id="toggle-snapchat-blockStories-pending"></div>
+      </div>
+      <div class="ffs-toggle-row">
+        <label class="ffs-toggle-label"><input type="checkbox" id="toggle-snapchat-blockSpotlight"><span>Block Spotlight</span></label>
+        <div id="toggle-snapchat-blockSpotlight-pending"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ffs-tab-panel" data-tab="web" hidden>
+    <h2>Web</h2>
+    <p class="intro">Applies to every site except YouTube and Reddit, which use the dedicated filters above instead. No "allowed topics" here — every page is allowed by default unless it matches one of the two lists below: <strong>Blocked categories</strong> (AI-judged, based on the page's title/content) or <strong>Blocked websites</strong> (exact domain match, instant, no AI involved — useful for known Reddit/YouTube mirror sites that would otherwise let you route around those filters entirely).</p>
+
+    <label for="web-delay">Delay for Web (seconds)</label>
+    <div class="row">
+      <input type="number" id="web-delay" min="0" step="1">
+      <button type="button" id="web-save-delay">Save</button>
+    </div>
+    <div class="hint">Starts at <strong>0 (no delay)</strong>. Increasing this is instant; decreasing it is itself delayed, using Web's <em>current</em> delay.</div>
+    <div id="web-delay-pending"></div>
+    <label for="web-reduce-percent">Lowering this delay waits (% of it)</label>
+    <div class="row">
+      <input type="number" id="web-reduce-percent" min="100" max="1000" step="10">
+      <button type="button" id="web-reduce-save-percent">Save</button>
+    </div>
+    <label for="web-reduce-delay">Delay for lowering that percentage (seconds)</label>
+    <div class="row">
+      <input type="number" id="web-reduce-delay" min="0" step="1">
+      <button type="button" id="web-reduce-save-delay">Save</button>
+    </div>
+    <div class="hint">This tab's own delay-reduction setting. At 100% lowering the delay waits exactly the old delay; at 300% it waits three times as long. Raising either number is instant; lowering one is queued.</div>
+    <div id="web-reduce-pending"></div>
+
+
+    <div class="ffs-toggles">
+      <h3>Checks</h3>
+      <div class="ffs-toggle-row">
+        <label class="ffs-toggle-label"><input type="checkbox" id="toggle-web-useContext"><span>Include URL path and page text in checks</span></label>
+        <div id="toggle-web-useContext-pending"></div>
+        <div class="hint">Besides the site and title, each check also sends the URL path (plus search terms such as <code>q=…</code>, never other query values) and a short excerpt of the page’s text (meta description, headings, or the first ~300 characters; up to 500) to Claude with your API key, so vaguely titled pages and searches are still recognised. Skipped on pages with a password field. Allowlist a domain to exempt it entirely. Turning this on is instant, off is delayed.</div>
+      </div>
+    </div>
+
+    <div class="ffs-list-editor" id="editor-web-blocklist"><h3>Blocked categories</h3></div>
+    <div class="ffs-list-editor" id="editor-web-allowlist"><h3>Allowlisted domains</h3></div>
+    <div class="ffs-list-editor" id="editor-web-hostBlocklist"><h3>Blocked websites</h3></div>
+    <div class="hint">Daily time limits for sites and sections (e.g. Instagram Reels) are on the <strong>Limits</strong> tab.</div>
+  </div>
+
+  <div class="ffs-tab-panel" data-tab="limits" hidden>
+    <h2>Limits</h2>
+    <p class="intro">Daily time limits for whole sites or for one part of a site — for example 30 minutes a day on Instagram Reels, or on reddit.com. Adding or lowering a limit is instant; raising or pausing one waits for the Limits delay below.</p>
+
+    <label for="limits-delay">Delay for Limits (seconds)</label>
+    <div class="row">
+      <input type="number" id="limits-delay" min="0" step="1">
+      <button type="button" id="limits-save-delay">Save</button>
+    </div>
+    <div class="hint">Starts at the delay your Web tab had before this existed. Increasing this is instant; decreasing it is itself delayed, using Limits' <em>current</em> delay.</div>
+    <div id="limits-delay-pending"></div>
+    <label for="limits-reduce-percent">Lowering this delay waits (% of it)</label>
+    <div class="row">
+      <input type="number" id="limits-reduce-percent" min="100" max="1000" step="10">
+      <button type="button" id="limits-reduce-save-percent">Save</button>
+    </div>
+    <label for="limits-reduce-delay">Delay for lowering that percentage (seconds)</label>
+    <div class="row">
+      <input type="number" id="limits-reduce-delay" min="0" step="1">
+      <button type="button" id="limits-reduce-save-delay">Save</button>
+    </div>
+    <div class="hint">This tab's own delay-reduction setting. At 100% lowering the delay waits exactly the old delay; at 300% it waits three times as long. Raising either number is instant; lowering one is queued.</div>
+    <div id="limits-reduce-pending"></div>
+
+
+    <div class="ffs-list-editor" id="editor-limits"><h3>Time limits</h3></div>
+  </div>
+
+  <div class="ffs-tab-panel" data-tab="sleep" hidden>
+    <h2>Sleep (downtime)</h2>
+    <p class="intro">During downtime <strong>every website is blocked</strong> — YouTube, Reddit, Instagram, Snapchat, everything — behind a full-screen block page. Set recurring schedules (say, every night 23:00 → 07:00) or start a one-off downtime right now. Same rule as the rest of this extension: <strong>adding a schedule or starting downtime is instant; removing a schedule or ending one early is delayed</strong> by the Sleep delay below. No API key is needed.</p>
+
+    <div class="ffs-sleep-status" id="sleep-status"></div>
+
+    <div class="warning">
+      This is a commitment device, not a lock. Browser-internal pages (settings, the new-tab page, extension stores, the built-in PDF viewer) can't be covered, schedules follow this device's clock and time zone, and a determined person can still disable the extension in the browser. This settings page is never blocked, so you can always get back here.
+    </div>
+
+    <label for="sleep-delay">Delay for Sleep (seconds)</label>
+    <div class="row">
+      <input type="number" id="sleep-delay" min="0" step="1">
+      <button type="button" id="sleep-save-delay">Save</button>
+    </div>
+    <div class="hint">Starts at <strong>0 (no delay)</strong>. Increasing this is instant; decreasing it is itself delayed, using Sleep's <em>current</em> delay. This delay applies to removing schedules and ending a downtime early.</div>
+    <div id="sleep-delay-pending"></div>
+    <label for="sleep-reduce-percent">Lowering this delay waits (% of it)</label>
+    <div class="row">
+      <input type="number" id="sleep-reduce-percent" min="100" max="1000" step="10">
+      <button type="button" id="sleep-reduce-save-percent">Save</button>
+    </div>
+    <label for="sleep-reduce-delay">Delay for lowering that percentage (seconds)</label>
+    <div class="row">
+      <input type="number" id="sleep-reduce-delay" min="0" step="1">
+      <button type="button" id="sleep-reduce-save-delay">Save</button>
+    </div>
+    <div class="hint">This tab's own delay-reduction setting. At 100% lowering the delay waits exactly the old delay; at 300% it waits three times as long. Raising either number is instant; lowering one is queued.</div>
+    <div id="sleep-reduce-pending"></div>
+
+
+    <div class="ffs-toggles">
+      <h3>During downtime</h3>
+      <div class="ffs-toggle-row">
+        <label class="ffs-toggle-label"><input type="checkbox" id="toggle-sleep-blockAllSites"><span>Block every website</span></label>
+        <div id="toggle-sleep-blockAllSites-pending"></div>
+        <div class="hint">On (the default): every website is covered by the full-screen block. Turn it off to use <strong>filter mode</strong> instead: sites stay usable, but the Web filter gets stricter during downtime, using the lists below. Turning it on is instant; turning it off waits for the Sleep delay.</div>
+      </div>
+      <div class="ffs-toggle-row">
+        <label class="ffs-toggle-label"><input type="checkbox" id="toggle-sleep-allowlistOnly"><span>Filter mode: allow only the Sleep allowlist</span></label>
+        <div id="toggle-sleep-allowlistOnly-pending"></div>
+        <div class="hint">In filter mode with this on, every website that isn't on the Sleep allowlist below is blocked. Turning it on is instant; turning it off waits for the Sleep delay.</div>
+      </div>
+    </div>
+
+    <div class="ffs-list-editor" id="editor-sleep-webBlocklist"><h3>Extra blocked categories during downtime (filter mode)</h3></div>
+    <div class="ffs-list-editor" id="editor-sleep-webAllowlist"><h3>Sleep allowlist (filter mode, allowlist-only)</h3></div>
+
+    <div class="ffs-list-editor" id="editor-sleep-schedules"><h3>Schedules and downtimes</h3></div>
+    <div class="hint" style="margin-top:-12px;margin-bottom:20px">To change a schedule, add the new one (instant) and remove the old one (delayed) — there's deliberately no edit-in-place, since an edit could quietly shorten a downtime without the delay noticing.</div>
+
+    <div class="ffs-list-editor" id="sleep-oneoff">
+      <h3>Start downtime now</h3>
+      <div class="hint">Blocks every website immediately for the length you choose (1 minute to 24 hours). Starting is instant; cancelling it early is delayed like removing a schedule.</div>
+      <div class="ffs-add-form">
+        <input type="number" id="sleep-oneoff-amount" min="1" step="1" value="60">
+        <select id="sleep-oneoff-unit">
+          <option value="min" selected>minutes</option>
+          <option value="hour">hours</option>
+        </select>
+        <button type="button" id="sleep-oneoff-start">Start downtime (instant)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ffs-tab-panel" data-tab="rules">
+    <h2>Rules <button type="button" class="secondary" id="guide-open" style="font-size:0.8rem;margin-left:8px">Setup guide</button></h2>
+    <div class="ffs-list-editor" id="ffs-guide" hidden></div>
+    <p class="intro">Everything is a rule now: one rule per line, <code>action what [when condition] [delay time]</code>. Websites, YouTube/Reddit/Instagram/Snapchat sections, AI categories, daily limits and downtime are all written here (your old settings were converted into rules automatically). <strong>Same commitment rule as always:</strong> a line that tightens (block, limit, check, hide, downtime, unallow) is instant; adding <code>allow</code>, <code>unblock</code>, <code>uncheck</code> or <code>unhide</code>, or deleting a restricting line, waits. Each line can set its own wait with <code>delay</code>, e.g. <code>block reddit.com delay 2h</code>.</p>
+
+    <div id="rules-delay-box" class="ffs-list-editor">
+    <label for="rules-delay">Default delay for rules (seconds)</label>
+    <div class="row">
+      <input type="number" id="rules-delay" min="0" step="1">
+      <button type="button" id="rules-save-delay">Save</button>
+    </div>
+    <div class="hint">Used by every line that has no <code>delay</code> of its own. A line's <code>delay</code> only sets how long <em>removing that line</em> waits; it can lengthen but never shorten the wait to add an exception. Increasing the default is instant; decreasing it is itself delayed.</div>
+    <div id="rules-delay-pending"></div>
+    <div hidden><label for="rules-reduce-percent">Lowering this delay waits (% of it)</label>
+    <div class="row">
+      <input type="number" id="rules-reduce-percent" min="100" max="1000" step="10">
+      <button type="button" id="rules-reduce-save-percent">Save</button>
+    </div>
+    <label for="rules-reduce-delay">Delay for lowering that percentage (seconds)</label>
+    <div class="row">
+      <input type="number" id="rules-reduce-delay" min="0" step="1">
+      <button type="button" id="rules-reduce-save-delay">Save</button>
+    </div>
+    <div class="hint">This tab's own delay-reduction setting. At 100% lowering the delay waits exactly the old delay; at 300% it waits three times as long. Raising either number is instant; lowering one is queued.</div>
+    <div id="rules-reduce-pending"></div></div>
+    </div>
+
+    <div class="ffs-subtabs">
+      <button type="button" class="ffs-subtab-btn active" data-sub="commands">Commands</button>
+      <button type="button" class="ffs-subtab-btn" data-sub="changes">Changes <span id="rules-changes-badge" class="ffs-badge" hidden></span></button>
+    </div>
+
+    <div class="ffs-sub-panel" data-sub="commands">
+    <div class="ffs-list-editor ffs-today" id="rules-today-wrap">
+      <div id="rules-today"></div>
+    </div>
+
+    <div class="ffs-list-editor" id="rules-editor-wrap">
+      <h3>Your rules</h3>
+      <input type="search" id="rules-search" placeholder="Search your rules" style="width:100%;box-sizing:border-box;margin-bottom:8px;">
+      <div id="rules-search-results" class="hint"></div>
+      <textarea id="rules-text" rows="14" spellcheck="false" style="width:100%;box-sizing:border-box;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;padding:8px 10px;border-radius:6px;border:1px solid #ccc;" placeholder="# one rule per line, for example:
+block reddit.com when 09:00-17:00 weekdays delay 2h
+limit instagram.com/reels 30m
+hide shorts
+check football on youtube.com
+downtime 23:00-07:00 daily
+block everything when downtime"></textarea>
+      <div id="rules-help" class="ffs-help" aria-live="polite"><div id="rules-help-text" class="hint"></div><div id="rules-chips" class="ffs-chips"></div></div>
+      <div id="rules-problems" class="hint"></div>
+      <div id="rules-conflicts" class="ffs-conflicts"></div>
+      <div id="rules-preview" class="ffs-preview" hidden></div>
+      <div class="row" style="margin-top:8px">
+        <button type="button" id="rules-save">Save rules</button>
+        <button type="button" id="rules-revert" class="secondary">Revert edits</button>
+      </div>
+    </div>
+
+    <div class="ffs-list-editor" id="rules-session">
+      <div class="ffs-muted"><span id="session-chip" class="ffs-muted"></span></div>
+      <div class="hint" style="margin-top:6px;">Say what you're working on and for how long. While it runs, every page you open is checked against that topic and off-topic ones get a block screen. Uses the AI you set under Settings &gt; AI model and key. Ending it early waits out your Rules delay.</div>
+      <div id="session-form" class="row" style="margin-top:6px;">
+        <input type="text" id="session-topic" placeholder="e.g. revising calculus integration" maxlength="120" spellcheck="false">
+        <input type="number" id="session-mins" value="45" min="5" max="480" style="width:80px;"> <span class="ffs-muted" style="align-self:center;">min</span>
+        <button type="button" id="session-start">Start</button>
+      </div>
+      <div id="session-live" hidden>
+        <div id="session-text" style="margin:8px 0;"></div>
+        <div class="row">
+          <button type="button" id="session-extend" class="secondary">Add 15 min</button>
+          <button type="button" id="session-end" class="secondary">End early</button>
+          <button type="button" id="session-cancel-end" class="secondary" hidden>Keep going</button>
+        </div>
+      </div>
+      <div id="session-status" class="ffs-muted" style="margin-top:6px;"></div>
+    </div>
+
+    <div class="ffs-list-editor" id="rules-why">
+      <div class="hint" style="margin-top:6px;">Paste an address. It shows every line that touches it, which one won, and why the others lost. You can test the lines you are still editing before you save them, add search words, and pretend it is a different time.</div>
+      <div class="row" style="margin-top:6px;">
+        <input type="text" id="rules-why-url" placeholder="reddit.com/r/memes  or  https://www.youtube.com/watch?v=…" spellcheck="false">
+        <button type="button" id="rules-why-go">Explain</button>
+      </div>
+      <div class="row" style="margin-top:6px;gap:8px;flex-wrap:wrap;align-items:center;">
+        <input type="text" id="rules-why-query" placeholder="Search words (optional)" spellcheck="false" style="flex:1;min-width:160px">
+        <label style="margin:0">Pretend time <input type="time" id="rules-why-time"></label>
+        <label class="ffs-toggle-label" style="margin:0"><input type="checkbox" id="rules-why-draft" checked><span>Use my unsaved edits</span></label>
+      </div>
+      <div id="rules-why-out" style="margin-top:8px;"></div>
+    </div>
+
+    <div class="ffs-list-editor" id="rules-import-box">
+      <div class="hint" style="margin-top:6px">Paste the list or choose its file. It becomes <code>block</code> / <code>allow</code> lines in the editor; nothing applies until you press Save rules (and any loosening lines wait their delay as usual). Keywords and patterns that aren't website addresses are listed and left out.</div>
+      <textarea id="import-text" rows="5" spellcheck="false" placeholder="reddit.com&#10;youtube.com/shorts&#10;*.tiktok.com" style="width:100%;margin-top:6px"></textarea>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">
+        <input type="file" id="import-file" accept=".txt,.json,.csv,.list,.hosts,.ctbbl,text/*,application/json">
+        <button type="button" id="import-convert">Convert</button>
+        <button type="button" id="import-add" disabled>Add to editor</button>
+      </div>
+      <div id="import-out" class="hint" style="margin-top:6px"></div>
+    </div>
+
+    <div class="ffs-list-editor" id="rules-reference">
+      <div class="hint ffs-ref">
+        <p><strong>Shape of a line:</strong> <code>action what [when condition] [message "text"] [delay time]</code>. One rule per line. A line starting with <code>#</code> is a comment, and putting <code>#</code> in front of a rule pauses it.</p>
+
+        <h4 aria-level="3">1. Blocking and allowing websites</h4>
+<pre>block reddit.com
+block instagram.com/reels
+block twitter.com, x.com, facebook.com
+allow khanacademy.org
+block everything
+allow wikipedia.org, khanacademy.org
+block everything when downtime       # with the allows above = study mode
+block reddit.com message "Back to work"</pre>
+        <p>The most specific address wins (<code>instagram.com/reels</code> beats <code>instagram.com</code>). At equal specificity block beats allow. <code>unblock</code> / <code>unallow</code> cancel the same or a broader line.</p>
+
+        <h4 aria-level="3">1b. How addresses match</h4>
+<pre>block reddit.com                  # also covers www.reddit.com, old.reddit.com …
+block reddit.com/r/memes          # only that part of the site
+block instagram.com/reels         # /reels and everything under it
+allow reddit.com/r/learnmath      # the more specific line beats block reddit.com
+block everything                  # every website
+allow wikipedia.org               # …except this one
+block otherwise                   # same as everything: the least specific address</pre>
+        <p>A domain covers all its subdomains. Wildcards like <code>*.reddit.com</code> aren't needed (and aren't accepted). Only the address matters, so <code>https://</code>, <code>www.</code> and trailing slashes can be left out.</p>
+
+        <h4 aria-level="3">1c. Comments and pausing: <code>#</code></h4>
+<pre>block reddit.com             # a note after a rule
+# block youtube.com          # the whole line is off (paused)</pre>
+        <p>A line that starts with <code>#</code> does nothing. Putting <code>#</code> in front of a rule pauses it. Pausing a block or limit loosens things, so it waits out the delay like removing it. Taking the <code>#</code> away again applies at once. Words after a <code>#</code> at the end of a rule are just a note.</p>
+
+        <h4 aria-level="3">2. When a rule applies (<code>when …</code>)</h4>
+<pre>block games.com when 23:00-06:00            # crosses midnight, fine
+block reddit.com when 09:00-17:00 weekdays
+block youtube.com when sat,sun 10:00-14:00
+block tiktok.com when weekends
+block youtube.com when on 2026-12-25        # one date
+block twitter.com when from 2026-12-20 to 2027-01-03
+block youtube.com when until 2026-12-31
+block youtube.com when on 2026-11-28 15:53-17:55
+block reddit.com when device phone          # or device desktop
+block news.com when host news.com and weekdays
+block youtube.com when not weekends
+block reddit.com when (09:00-12:00 or 14:00-17:00) and weekdays</pre>
+        <p>Join conditions with <code>and</code>, <code>or</code>, <code>not</code> and brackets; words next to each other mean <code>and</code>. Name a condition once with <code>define</code>:</p>
+<pre>define work = 09:00-17:00 weekdays
+block reddit.com when work
+define lunch = 12:00-13:00
+block youtube.com when work and not lunch</pre>
+
+        <p><strong>All conditions at a glance</strong></p>
+<pre>09:00-17:00                  a time range (crossing midnight is fine: 23:00-06:00)
+weekdays  weekends  daily    which days
+mon,wed,fri                  named days (sun mon tue wed thu fri sat)
+on 2026-12-25                one date
+from 2026-12-20 to 2027-01-03   a date range (from D alone = starts then; until D = up to then)
+downtime                     inside your downtime window
+device phone  device desktop which device you're on
+usage reddit.com over 30m    you've already spent this long there today
+usage reddit.com over 5h per week
+strikes reddit.com 3         block screens shown for that site today (or per week)
+strikes any 10               block screens shown on all sites
+host news.com                the site you're on is this one
+not X   X and Y   X or Y   (X or Y) and Z</pre>
+
+        <h4 aria-level="3">3. Time limits</h4>
+<pre>limit tiktok.com 30m                  # per day
+limit youtube.com 1h30m per day
+limit tiktok.com 2h per week          # or: weekly
+limit instagram.com/reels 15m
+limit reddit.com 20m when weekdays    # only counts and applies on weekdays
+block twitter.com when usage twitter.com over 10m
+block youtube.com when usage reddit.com over 1h per week</pre>
+        <p>Time is counted while the tab is open and visible, per site (or per section such as <code>instagram.com/reels</code>). <code>usage SITE over 20m</code> is the matching condition.</p>
+
+        <h4 aria-level="3">4. AI category checks</h4>
+<pre>check gambling, "adult content", celebrity gossip
+check football, gaming on youtube.com
+check memes on reddit.com when 09:00-17:00 weekdays
+check social when downtime
+uncheck football on youtube.com when sat 15:00-17:00   # exception
+uncheck "champions league highlights" on youtube.com  # allowed topic</pre>
+        <p>A page or video is blocked when it clearly matches a checked category. An <code>uncheck</code> that names no existing check allows that topic even when it also fits a blocked category, so <code>check football</code> plus <code>uncheck "champions league highlights"</code> blocks football but lets highlights through. Needs your API key (Global tab).</p>
+
+        <h4 aria-level="3">5. Search terms</h4>
+<pre>block search football, "premier league"
+block search crypto on google.com, youtube.com
+unblock search "football training" on youtube.com   # exception</pre>
+        <p>Blocks any page whose search (the <code>?q=</code>-style part of the address on Google, YouTube, Reddit, TikTok and so on) contains the word or phrase.</p>
+
+        <h4 aria-level="3">5a. Reddit communities (subreddits)</h4>
+<pre>block subreddit r/memes, politics
+block subreddit teenagers when 21:00-23:59
+block subreddit *                       # every community...
+allow subreddit learnmath, askhistorians  # ...except these
+allow subreddit learnmath               # skips the AI checks there
+unblock subreddit memes                 # cancels a block subreddit line
+hide reddit-subreddits                  # hides the post list inside every subreddit
+</pre>
+        <p><code>r/</code> is optional and case doesn't matter. A blocked community is blocked everywhere you can open it: its post list and every post in it, on reddit.com and old.reddit.com. <code>allow subreddit</code> skips the AI category checks in that community and keeps its post list visible even with <code>hide reddit-subreddits</code>. Blocking is instant; adding an allow waits out its delay.</p>
+
+        <h4 aria-level="3">5b. YouTube creators (by handle)</h4>
+<pre>block creator @mrbeast
+block creator @creator1, @creator2 when weekdays
+block creator @somechannel message "Not today"
+check football on youtube.com
+allow creator @favouritefootballchannel
+unblock creator @mrbeast              # cancels a block creator line
+unallow creator @favouritefootballchannel</pre>
+        <p>Handles are the <code>@name</code> in a channel's address (case doesn't matter, the <code>@</code> is optional). <code>block creator</code> blocks that creator's videos and channel page. <code>allow creator</code> exempts their videos from your AI category checks and from <code>block creator</code> lines, so <code>check football</code> plus <code>allow creator @x</code> blocks football except videos by that creator. It does not override <code>block youtube.com</code> itself. Blocking is instant; adding an allow waits out its delay like other loosening edits.</p>
+
+        <h4 aria-level="3">6. Hiding parts of a site</h4>
+<pre>hide shorts
+hide youtube-home
+hide youtube-comments
+hide reddit-home when weekdays
+hide reels
+hide explore
+hide shorts when 21:00-23:59
+unhide youtube-comments when sat,sun</pre>
+        <p>Features: <code>shorts</code> · <code>youtube-home</code> · <code>youtube-sidebar</code> (recommendations; playlists stay) · <code>youtube-comments</code> · <code>youtube-previews</code> · <code>reddit-home</code> · <code>reddit-subreddits</code> · <code>reddit-sidebar</code> · <code>instagram-home</code> · <code>reels</code> · <code>explore</code> · <code>instagram-stories</code> · <code>snapchat-stories</code> · <code>spotlight</code>.</p>
+
+        <h4 aria-level="3">7. Downtime</h4>
+<pre>downtime 23:00-07:00 daily
+downtime 22:00-07:00 weekdays
+block everything when downtime
+allow khanacademy.org, notion.so when downtime
+check social when downtime</pre>
+        <p><code>downtime</code> defines when the word <code>downtime</code> is true; other rules then use it as a condition. On its own it blocks nothing, and this is the same in the Mac and Pixel apps. <code>block everything when downtime</code> blocks everything. A trailing <code>strict</code> (the Pixel app's word for “the allowed-apps list doesn't get through either”) is accepted and changes nothing here.</p>
+
+        <h4 aria-level="3">8. Groups (switch a bundle on or off)</h4>
+<pre>group exams when from 2026-12-14 to 2026-12-20:
+    block youtube.com, reddit.com
+    limit tiktok.com 5m
+    check gambling
+
+group study when weekdays 09:00-17:00:
+    block everything
+    allow khanacademy.org
+
+group lab off:                 # no switch of its own: turn it on with use lines
+    block twitter.com
+use lab when sat
+
+use exams trial 2h             # switch a group on for a while</pre>
+        <p>Indented lines under <code>group NAME …:</code> belong to the group. The header is the switch: <code>group exams:</code> is always on, <code>group exams when weekdays:</code> is on while the condition holds, <code>group exams off:</code> has no switch of its own (use separate <code>use exams when …</code> lines; several means either). The group is saved as a <code>use</code> line plus tagged lines (<code>[exams] block youtube.com</code>), which you can also write by hand. Switching a group on is instant unless it contains allow/unblock/uncheck/unhide lines; switching it off waits like removing a block.</p>
+
+        <h4 aria-level="3">9. Escalation with strikes</h4>
+<pre>block youtube.com when strikes reddit.com 3        # 3rd block screen today
+block everything when strikes any 10
+block tiktok.com when strikes tiktok.com 2 per week</pre>
+        <p>A strike is one block screen being shown. <code>per week</code> counts the week; <code>any</code> counts all sites.</p>
+
+        <h4 aria-level="3">10. Delays and locks (the commitment part)</h4>
+<pre>block reddit.com delay 2h          # removing this line waits 2 hours
+allow khanacademy.org delay 1h     # adding this allow waits at least 1 hour
+lock 22:00-07:00                   # no loosening edits at night (same as: lock when 22:00-07:00)
+lock 22:00-07:00 pause             # also: waiting changes don't count down in those hours
+lock when downtime</pre>
+        <p>Tightening edits (block, limit, check, hide, downtime, unallow) are instant. Loosening edits (allow, unblock, uncheck, unhide, deleting a restricting line, pausing one with <code>#</code>) wait out the line's <code>delay</code>, or the default delay above. The Changes tab shows what is waiting and lets you cancel it. While a <code>lock</code> rule is active, loosening edits can't be started at all.</p>
+
+        <h4 aria-level="3">10b. Precedence: <code>priority</code></h4>
+<pre>block reddit.com
+allow reddit.com/r/learnmath                    # more specific address wins
+block reddit.com priority 5
+allow reddit.com/r/learnmath priority 1         # still blocked: 5 beats 1
+allow khanacademy.org priority 10               # always open
+check gambling priority 3
+uncheck gambling on example.com priority 3      # same priority: the uncheck cancels it</pre>
+        <p>A line's <code>priority</code> is a whole number from -99 to 99 (no <code>priority</code> = 0). The higher number wins first; only if the numbers are equal does the more specific address decide, and if that ties too a block beats an allow. <code>unblock</code> / <code>unallow</code> / <code>uncheck</code> / <code>unhide</code> and <code>allow creator</code> only cancel a line of equal or lower priority. Works on block, allow, unblock, unallow, check, uncheck, hide, unhide and creator lines; it goes before <code>delay</code>, e.g. <code>block reddit.com priority 5 delay 2h</code>.</p>
+
+        <h4 aria-level="3">10c. Trying something out: <code>trial</code></h4>
+<pre>block reddit.com trial 2h
+limit youtube.com 15m trial 8h
+check football trial 90m
+use exams trial 3h</pre>
+        <p>A <code>trial</code> line applies for that long and then deletes itself. When you press Save the editor turns <code>trial 2h</code> into <code>trial until 2026-12-10T20:00</code> (your local time), so the end time is visible and stays the same on every device. Add it to any line, including <code>use</code> to switch a group on for a while. A trial doesn't make an allow instant: adding a loosening line still waits out its delay first.</p>
+
+        <h4 aria-level="3">10d. Friction when you loosen: <code>friction</code></h4>
+<pre>block reddit.com friction            # removing or relaxing this line asks for a typed reason + 5 min cooldown
+block youtube.com friction 15m       # a longer cooldown before the delay even starts
+allow khanacademy.org delay 1h friction</pre>
+        <p>Works on any line. When a save would loosen a line that has friction, the preview asks for a short reason (at least 8 characters) and adds the cooldown to the delay. After you type the reason you also have to press the button a second time ("Yes, really loosen it"). The reason shows next to the waiting change and in the <em>Log of loosening changes</em> (Changes tab), so you can read it back later.</p>
+
+        <h4 aria-level="3">10e. AI budget, word filters, fallback</h4>
+<pre>ai budget 40 per day                       # Anthropic calls allowed per day (or per week)
+check football prefilter                   # only ask the AI when a page mentions a football word
+check football words "arsenal|chelsea|goal"  # your own regex as the filter
+check football instant "arsenal|chelsea"   # if any of these appear, block at once: no AI, no key needed
+check football on youtube.com fallback "football|premier league|arsenal" 3   # only when no AI can answer
+group ai-out when ai-budget-out:           # on once today's budget is used up
+    block youtube.com</pre>
+        <p><code>prefilter</code>, <code>words</code> and <code>instant</code> go on <code>check</code> lines only. A page with none of the <code>words</code> is allowed without any AI call; a page that mentions any <code>instant</code> word is blocked immediately, without any AI call (it also works with no API key, and it is checked against the title, channel/subreddit, description or page excerpt). <code>ai-budget-out</code> is a condition you can use in <code>when</code> or on a group header; it takes effect on the next page load. Local-model calls don't count towards the budget. </p>
+        <p><strong>When the AI is unavailable (<code>fallback</code>).</strong> Normally a check lets a page through if no AI can answer. With <code>fallback "word|another phrase" 3</code> it blocks on the words alone, ignoring context. This applies when the local model is not running and there is no working Anthropic key or credit, when <code>ai budget</code> is used up, or when the AI's answer can't be read. One mention in the title, channel, description or address blocks. The transcript or page text needs the number you give (3 if you leave it out). Videos without captions, or with transcripts turned off, are judged on the title, channel and description. A page the AI already allowed stays allowed. Words match from the start of a word (<code>goal</code> also matches <code>goalkeeper</code>); words of three letters or fewer must match whole. Lowering the number or adding words applies at once; raising it, removing words or removing <code>fallback</code> waits, because the old line stays in force until its delay is over.</p>
+        <p><strong>Focus sessions without an AI.</strong> If no AI can answer during a focus session, only sites you have allowed stay open (a plain <code>allow</code> line, such as <code>allow wikipedia.org</code>). Everything else is blocked until the session ends or the AI is back. Adding an <code>allow</code> line is loosening, so it waits out your delay: add your study sites before you need them.</p>
+        <p><strong>AI blocks on your other devices.</strong> With two-way gist sync set up, a video or page the AI blocks on one device is blocked on the others too, usually within a minute or two, without asking the AI again. The gist holds only fingerprints and category names (no titles or addresses) in <code>ai-blocks.json</code>, for 30 days. Only blocks are shared, never "allowed".</p>
+        <p>History shows how many checks went to Anthropic, the local model, memory, the words filter, or were refused by the budget.</p>
+
+        <h4 aria-level="3">10f. Commitment until a date: <code>lock until</code></h4>
+<pre>lock until 2026-12-20                # no loosening edits at all until the end of that day
+lock when 23:00-07:00                # or by time of day; the word when is optional</pre>
+        <p>While a lock is on, nothing can be loosened or removed (tightening still works). <code>until</code>, <code>from</code> and <code>on</code> dates work as in any condition.</p>
+
+        <h4 aria-level="3">10g. Everything except: <code>except</code></h4>
+<pre>block youtube.com except khanacademy.org, ted.com
+block everything except wikipedia.org when 09:00-17:00
+check football except bbc.co.uk       # the AI check skips those addresses
+limit reddit.com 30m except reddit.com/r/learnmath</pre>
+        <p><code>except</code> goes after the addresses and before <code>when</code>. It works on block, limit, check and hide lines and is the same as writing <code>when not (that address)</code>, so it also shows in the Today panel and the "Why was this blocked?" box.</p>
+
+        <h4 aria-level="3">10h. Same site, other addresses</h4>
+        <p>Subdomains always match (<code>reddit.com</code> covers <code>old.reddit.com</code> and <code>m.reddit.com</code>). Since 2.51.0 a few well-known alternative addresses match too: <code>redd.it</code> for Reddit, <code>youtu.be</code> and <code>youtube-nocookie.com</code> for YouTube, <code>x.com</code> and <code>twitter.com</code> for each other, <code>fb.com</code>, <code>fb.me</code> and <code>fb.watch</code> for Facebook, <code>instagr.am</code>, <code>twitch.com</code>, <code>lnkd.in</code>.</p>
+
+        <h4 aria-level="3">10i. Friction on everything: <code>friction all</code></h4>
+<pre>friction all                 # every loosening change needs a typed reason + a 5 minute cooldown
+friction all 15m
+allow khanacademy.org friction 8m   # or just this allow line</pre>
+        <p>With <code>friction all</code> in force, adding an <code>allow</code>, removing a block, raising a limit and every other loosening change asks for a reason (at least 8 characters), adds the cooldown before the normal delay and needs the second confirmation. Tightening stays instant. Removing the <code>friction all</code> line is itself a loosening change.</p>
+
+        <h4 aria-level="3">10j. Archive and cache copies</h4>
+        <p>Pages opened through the Wayback Machine, Google Translate, <code>*.translate.goog</code>, 12ft.io, r.jina.ai, Bing's cache or Google AMP are treated as the site they show, so <code>block reddit.com</code> and time limits apply to them. Archive.today pages with short ids (<code>archive.ph/Ab12c</code>) don't contain the real address, so block those services by name: Presets &gt; Close the archive loophole. Global &gt; Self-test warns if they're open.</p>
+
+        <h4 aria-level="3">10k. Dry run: <code>block … dry</code></h4>
+<pre>block reddit.com dry         # blocks nothing; counts every page it WOULD have blocked</pre>
+        <p>Try a new rule for a week before you trust it. Matches show in History under &ldquo;Dry-run rules&rdquo;. When you're happy, delete the word <code>dry</code> (that's a tightening change, so it takes effect at once). Only <code>block</code> lines can be dry. Adding or removing a dry line never waits for a delay, because it blocks nothing.</p>
+        <p>After a week, each dry rule shows up in Rules &gt; Changes &gt; Dry-run review with its count and a <em>Make it real</em> button (it removes the word <code>dry</code> in the editor; you still press Save).</p>
+
+        <h4 aria-level="3">10l. Scroll limit: <code>scroll</code></h4>
+<pre>scroll reddit.com, x.com 40 screens              # per day (the default)
+scroll x.com 15 screens per visit message "That's enough feed"</pre>
+        <p>A screen is one window height of scrolling down. When the count is reached the page gets the block screen, and reloading doesn't reset it (the daily count is kept per device). Per-visit counts start again when you open the page afresh. Raising the number or removing the line is a loosening change and waits for your delay.</p>
+
+        <h4 aria-level="3">10m. Slippery slope: strikes per hour</h4>
+<pre>limit reddit.com 30m                                   # the normal rule
+block reddit.com when strikes reddit.com 5 per hour message "Five tries in an hour. Closed for today."</pre>
+        <p><code>strikes SITE N per hour</code> is true once the block screen has shown N times within any one hour today. Used in a <code>when</code>, it escalates: after N tries the whole site stays blocked for the rest of the day, even if the original rule was only a time limit or a single page. Also available: <code>per day</code> and <code>per week</code>.</p>
+
+        <h4 aria-level="3">10o. Goals</h4>
+        <p><code>goal reddit.com, youtube.com under 2h per week</code> (or <code>per day</code>) and <code>goal clean 5 days per week</code> (days with no block screen). A goal only measures: it never blocks, so adding or removing one is instant. Progress shows in Today and Report; a small note appears on the page at 80% and again at 100%. The Report also gets a long view (months, current and best run) from up to 400 days of history (days older than 70 days keep only totals).</p>
+        <h4 aria-level="3">10p. Accountability messages</h4>
+        <p>Protection &gt; Accountability messages sends a phone notification (ntfy topic) or webhook when you queue a loosening change (with the reason), when it applies, when the partner lock or these settings change, on 10/25/50/100 block screens in a day, and a weekly summary. Changing or switching it off tells the old address first, and needs the partner's code if the partner lock is on. Failed messages are retried.</p>
+        <h4 aria-level="3">10q. Ask why before opening: <code>intent</code></h4>
+        <pre>intent reddit.com, youtube.com
+intent x.com pause 15s every 1h</pre>
+        <p>A screen asks what you are here to do before the page shows. You must type a few words and wait out the pause (default 10 seconds) before Go on works. The same answer covers the site for <code>every</code> (default 30 minutes), then it asks again. Answers and walk-aways appear in History under "What you said you were here for". Removing an <code>intent</code> line is a loosening, so it waits out your delay. The older word <code>ask</code> still works and means the same.</p>
+        <h4 aria-level="3">10r. FocusLock link (Firefox and Edge on a Mac)</h4>
+        <p>Nothing to set up in the extension. When FocusLock (the Mac app) protects this extension, it hands the browser a port and a secret, and the extension tells FocusLock once a minute that it is installed and running. If that stops while the browser is open, FocusLock closes the browser, so removing or switching off the extension gains nothing. Without FocusLock nothing is sent and nothing changes. The secret is never in the extension itself.</p>
+        <h4 aria-level="3">10s. Pixel app link (Firefox for Android)</h4>
+        <p>Protection &gt; Pixel app (only shown on Android). Paste the token from the Focus Filter Suite app (Protection &gt; Browser extension). The extension then tells the app every 5 seconds that it is running and allowed in private windows (the app blocks the browser otherwise), sends it a backup of your rules (blocks, limits, downtime) after every change and every 5 minutes, and after a reinstall adds back any rule the app has that this device lacks. A change that is still waiting out its delay is not sent until it applies. There is no off switch on purpose.</p>
+        <h4 aria-level="3">10t. Finding your way around</h4>
+        <p>The settings have five tabs: <strong>Today, Rules, Protection, History, Settings</strong>, and open on Today. On a phone they sit along the bottom, so every one is a single tap. A row with an arrow opens its own page; the link at the top (or your phone's Back button) returns.</p>
+        <p><strong>Today</strong> is laid out like the Pixel app's Today: a status card (Protected, or what needs attention, including private windows not being allowed, with the steps to fix it), a Getting started list that ticks itself and goes away when done (starter rules, private windows, test an address), the next downtime and blocks today, changes waiting out their delay (with Cancel), time on sites today, quick actions (test an address, focus session and search by default; tap Edit to show or hide any of seven, including Rules, Protection, History and Settings) and, on Sundays, the weekly report. <strong>Rules</strong>: the default delay, then <em>Commands</em> (the written rules) and <em>Changes</em> (unsaved and waiting edits, saved versions), what is blocked right now, focus session, import a blocklist, test an address and the setup guide. <strong>Protection</strong>: the default delay, partner lock, messages and, on Android, the Pixel app. <strong>History</strong>: this week or last week, your limits, who checked (how many AI checks the local model and Claude each answered in the last 7 days, and which answered last, with a rough figure for what the local ones saved), with export. <strong>Settings</strong>: search, AI model and key, sync, following a web address, the rules file, backup, appearance, this manual and the self-test.</p>
+        <p><strong>Settings &gt; Appearance</strong> sets the theme, accent colour, background, card style, corners, text size, font, where the tabs sit, the order of the tabs, the order of the sections on every page, the order of the sections on Today, and which sections show on History. <strong>Arrange this page</strong>, at the bottom of each page, jumps straight there. It changes only how things look. Underlined keywords in explanations open their topic in this manual.</p>
+        <h4 aria-level="3">10u. While writing rules</h4>
+        <p>Under the box, the line your cursor is on is explained in plain English, misspelt words get a &ldquo;Did you mean&hellip;&rdquo; fix, and chips offer what usually comes next. The box shows <strong>line numbers</strong>: a red dot marks a line that can't be read (click it to select the line), an amber one a line that works but has a note. Before a save that removes, pauses or waits, <strong>Review before saving</strong> says how many changes apply now and how many wait. After a save, <strong>Go back to the version before</strong> (a small bar at the bottom of Rules, for a day) puts the earlier lines back as an unsaved edit; anything that loosens still waits out its delay.</p>
+        <h4 aria-level="3">10w. Search, block screens, keys</h4>
+        <p><strong>Search</strong> (top of Settings, or press <code>/</code>) finds any setting. Typing a rule such as <code>block news.ycombinator.com</code> offers to add it to the written rules (nothing is saved until you press Save rules), and typing an address offers to test it. A <strong>block screen</strong> shows the site, the rule line, when the block ends if it can be known, and how long taking the rule out would wait. A number on the <strong>Rules</strong> tab means changes are waiting. Keys (when you are not typing): <code>/</code> search, <code>1</code>&ndash;<code>5</code> jump to a tab, <code>?</code> this manual.</p>
+        <h4 aria-level="3">10n. Tools in the settings</h4>
+        <p><strong>Test an address</strong> (Rules): type an address, optional search words and a pretend time, and tick &ldquo;Use my unsaved edits&rdquo; to try lines before saving. <strong>Import a blocklist</strong> turns another blocker's list into lines in the editor. <strong>Partner lock</strong> (Protection): loosening changes, after their delay, also need a code only your partner knows. <strong>Rules file</strong> (Settings): download or import <code>focus-rules.json</code>, shared with the other apps. <strong>Report export</strong> (History): download the week as a page or a CSV. The toolbar badge shows a red ! when something is wrong (hover for what) or a number for changes still waiting.</p>
+
+        <h4 aria-level="3">10x. Partner lock</h4>
+        <p>Protection &gt; Partner lock adds a second key. A loosening change still waits out its delay, and then also needs a code that only your partner knows. Your partner types the code themselves while you look away. Only a scrambled version is stored. Five wrong tries lock the box for 15 minutes. You can choose to have changes apply after 7, 14 or 30 days if your partner never answers, or never.</p>
+
+        <h4 aria-level="3">11. Recipes</h4>
+<p><strong>Study mode in the daytime</strong></p>
+<pre>define school = 09:00-16:00 weekdays
+block reddit.com, youtube.com, tiktok.com, instagram.com when school
+allow khanacademy.org, wikipedia.org
+hide shorts</pre>
+<p><strong>No phone scrolling at night, but music still works</strong></p>
+<pre>downtime 23:00-07:00 daily
+block instagram.com, tiktok.com, reddit.com when downtime and device phone
+allow spotify.com when downtime
+lock when 23:00-07:00</pre>
+<p><strong>A daily allowance that gets stricter on weekdays</strong></p>
+<pre>limit youtube.com 2h when weekends
+limit youtube.com 45m when weekdays
+limit reddit.com 3h per week
+block youtube.com when usage tiktok.com over 30m     # scroll tiktok too long and youtube closes too</pre>
+<p><strong>Exam season (a group you switch on for a period)</strong></p>
+<pre>group exams when from 2026-12-14 to 2027-01-10:
+    block youtube.com, reddit.com, twitter.com
+    limit instagram.com 10m
+    check gaming, memes
+    allow khanacademy.org
+    allow creator @professorleonard</pre>
+<p><strong>Football only on match days, and only certain channels</strong></p>
+<pre>check football on youtube.com
+uncheck football on youtube.com when sat 12:00-18:00
+allow creator @favouritefootballchannel
+block search transfer gossip on google.com</pre>
+<p><strong>Try something for a day first</strong></p>
+<pre>block twitter.com trial 24h
+check news on youtube.com trial 3h</pre>
+<p><strong>A rule that must win even if you later add an allow</strong></p>
+<pre>block tiktok.com priority 10
+allow tiktok.com/@somefriend                      # still blocked: priority 10 beats the more specific address</pre>
+<p><strong>Escalate if you keep trying</strong></p>
+<pre>block everything when strikes any 10
+block youtube.com when strikes youtube.com 3 per week</pre>
+<p><strong>Everything together</strong></p>
+<pre># school nights
+define school = 09:00-16:00 weekdays
+block reddit.com, youtube.com, tiktok.com when school
+limit instagram.com 30m when weekdays
+hide shorts
+
+# sleep
+downtime 23:00-07:00 daily
+block everything when downtime
+allow khanacademy.org when downtime
+lock when 23:00-07:00
+
+# AI checks, with an exception
+check gambling, "adult content"
+check football on youtube.com
+uncheck football on youtube.com when sat 15:00-17:00</pre>
+
+        <h4 aria-level="3">12. When a line is rejected</h4>
+<pre>block reddit.com when 25:00-26:00     # not a time: hours go 0-23
+block *.reddit.com                    # no wildcards: write reddit.com
+block reddit.com delay 2h when weekdays   # clauses go last: when …, then priority / trial / delay
+limit tiktok.com                      # a limit needs an amount: limit tiktok.com 30m
+check gaming on                       # `on` needs a site: check gaming on youtube.com
+use exams priority 2                  # groups don't take a priority</pre>
+        <p>Rejected lines are shown in red under the editor with the line number and what to fix; nothing is saved until every line is valid. The order of lines never matters. The order of the end clauses is flexible, but <code>when</code> comes before <code>message</code>, which comes before <code>priority</code>, <code>trial</code> and <code>delay</code>.</p>
+        <p>Use the History tab to see what is active right now, Rules &gt; Changes for unsaved and waiting edits, and the search box above the editor to find a line. The Manual has every detail.</p>
+      </div>
+    </div>
+
+    </div>
+
+    <div class="ffs-sub-panel" data-sub="changes" hidden>
+      <div class="ffs-list-editor">
+        <h3>Unsaved edits</h3>
+        <div class="hint">What pressing <em>Save rules</em> would do right now, compared with your saved rules. Tightening changes are instant; loosening ones wait out their delay.</div>
+        <div id="rules-draft"></div>
+      </div>
+      <div class="ffs-list-editor">
+        <h3>Waiting for a delay</h3>
+        <div class="hint">Loosening changes that have been started but are not applied yet. You can cancel them until the time shown.</div>
+        <div id="rules-pending"></div>
+      </div>
+      <div class="ffs-list-editor">
+        <h3>Dry-run review</h3>
+        <div class="hint">Rules ending in <code>dry</code> only count what they would have blocked. After a week each one appears here with its count, so you can make it real or keep testing.</div>
+        <div id="rules-dry-review"></div>
+      </div>
+      <div class="ffs-list-editor">
+        <h3>Suggestions (channels and sites)</h3>
+        <div class="hint">When the AI has judged the same YouTube channel the same way several times, a rule for that channel would save the checks. Adding one puts the line in the editor; you still press Save.</div>
+        <div id="rules-suggest"></div>
+      </div>
+      <div class="ffs-list-editor">
+        <h3>Saved versions</h3>
+        <div class="hint">The last 20 versions of your rules (this device). Restore puts a version back in the editor; pressing Save rules then applies it like any edit, so anything looser than what you have now waits out its delay.</div>
+        <div id="rules-history"></div>
+      </div>
+      <div class="ffs-list-editor">
+        <h3>Log of loosening changes</h3>
+        <div class="hint">What you started loosening, and the reason you gave when a line had <code>friction</code>.</div>
+        <div id="rules-log"></div>
+      </div>
+      <div class="ffs-list-editor">
+        <h3>Paused (commented out)</h3>
+        <div class="hint">Rules switched off with a <code>#</code> in front. Switching a rule back on is a normal edit: a tightening rule is instant, a loosening one waits.</div>
+        <div id="rules-paused"></div>
+      </div>
+      <div class="ffs-list-editor">
+        <h3>Notes</h3>
+        <div class="hint">Your other comment lines.</div>
+        <div id="rules-notes"></div>
+      </div>
+    </div>
+
+    <div class="ffs-sub-panel" data-sub="report" hidden>
+      <div class="ffs-list-editor">
+        <div class="ffs-subtabs ffs-weeks">
+          <button type="button" class="ffs-week active" id="report-this">This week</button>
+          <button type="button" class="ffs-week" id="report-last">Last week</button>
+        </div>
+        <div class="hint" id="report-ready" hidden></div>
+        <div id="report-body"></div>
+        <div class="hint" id="report-note" style="margin-top:10px"></div>
+        <div class="ffs-export">
+          <button type="button" id="report-copy">Copy as text</button>
+          <button type="button" id="report-html">Save as page</button>
+          <button type="button" id="report-csv">Save as spreadsheet</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="rules-list" hidden></div>
+  </div>
+
+  <div class="ffs-tab-panel" data-tab="global" hidden>
+    <h2>Global</h2>
+    <p class="intro">Settings that cover everything: the shared API key, and backup / restore. Everything else (delays, quiet-hours-style locks, limits, downtime) is a rule on the Rules tab, e.g. <code>lock when 23:00-07:00</code>.</p>
+
+    <div class="ffs-shared" id="rules-url-box">
+      <label>Follow rules from a web address (this device only)</label>
+      <div class="hint" style="margin-top:0">
+        Read-only option, for a device that should only receive rules (for two-way syncing use Sync between devices instead). Put your rules text at an https address (for example a secret GitHub gist's "Raw" link), paste it here, and this device will fetch it on start and every ~10 minutes. Fetched rules are treated like an edit: tightening lines apply now, loosening ones wait out their delay, and a lock rule still blocks loosening. This device then follows the address, so lines that aren't in it are removed here (also after a delay). Keep editing on your main device, copy the rules to the address, and the others pick them up.
+      </div>
+      <div class="row">
+        <input type="url" id="rules-url" placeholder="https://gist.githubusercontent.com/…/raw/rules.txt" style="flex:1;min-width:220px">
+        <button type="button" id="rules-url-save">Save &amp; sync now</button>
+        <button type="button" class="secondary" id="rules-url-clear">Stop following</button>
+      </div>
+      <div class="hint" id="rules-url-status" style="margin-top:6px"></div>
+      <div style="margin-top:6px"><button type="button" class="secondary" id="rules-copy">Copy my rules to clipboard</button> <span class="hint" id="rules-copy-status"></span></div>
+    </div>
+
+    <div class="ffs-shared" id="selftest-box">
+      <label>Self-test</label>
+      <div class="hint" style="margin-top:0">Checks that your rules parse, a dummy block fires, sync has room, the AI is reachable (free local model only) and private windows are allowed.</div>
+      <div style="margin-top:6px"><button type="button" id="selftest-run">Run self-test</button></div>
+      <div id="selftest-out" style="margin-top:6px"></div>
+    </div>
+
+    <div class="ffs-shared" id="share-box">
+      <label>One rule set for all your pieces (extension, Mac app, Pixel app)</label>
+      <div class="hint" style="margin-top:0">
+        A small shared file (<code>focus-rules.json</code>) carries what every piece can honour: blocked sites, daily/weekly limits and downtime windows. The extension's richer lines (AI checks, friction, conditions) stay here and are counted as &ldquo;not shared&rdquo;. When gist sync is on, the extension also keeps an up-to-date <code>focus-rules.json</code> in your gist, so the other apps can read it from the same address. Format notes are in <code>SHARED-RULES-FORMAT.md</code> inside the extension folder.
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">
+        <button type="button" id="share-export">Download focus-rules.json</button>
+        <input type="file" id="share-file" accept=".json,application/json">
+        <button type="button" id="share-import" disabled>Add its lines to the editor</button>
+      </div>
+      <div class="hint" id="share-out" style="margin-top:6px"></div>
+    </div>
+
+    <div class="ffs-shared" id="partner-box">
+      <label>Partner lock</label>
+      <div class="hint" style="margin-top:0">
+        With this on, every loosening change (removing a block, raising a limit, shortening a delay, syncing a looser rule from another device) still needs <strong>a code that only your partner knows</strong>, after its normal delay. Your partner should type the code themselves, here, while you look away. Only a scrambled version is stored, never the code. Five wrong tries lock the box for 15 minutes.
+      </div>
+      <div id="partner-off" style="margin-top:6px">
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <input type="password" id="partner-code1" placeholder="Partner types a code (6+ characters)" autocomplete="new-password" style="flex:1;min-width:200px">
+          <input type="password" id="partner-code2" placeholder="Same code again" autocomplete="new-password" style="flex:1;min-width:200px">
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">
+          <label for="partner-fallback" style="margin:0">If the partner never answers:</label>
+          <select id="partner-fallback">
+            <option value="0">never apply the change</option>
+            <option value="7">apply it 7 days later</option>
+            <option value="14">apply it 14 days later</option>
+            <option value="30">apply it 30 days later</option>
+          </select>
+          <button type="button" id="partner-on">Turn on</button>
+        </div>
+      </div>
+      <div id="partner-on-box" style="margin-top:6px" hidden>
+        <div><strong>On.</strong> <span id="partner-fb-text"></span></div>
+        <div id="partner-waiting" style="margin-top:6px"></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+          <input type="password" id="partner-code" placeholder="Partner's code" autocomplete="off" style="flex:1;min-width:200px">
+          <button type="button" id="partner-approve">Approve waiting changes</button>
+          <button type="button" id="partner-off-btn" class="secondary">Turn off</button>
+        </div>
+      </div>
+      <div class="hint" id="partner-status" style="margin-top:6px"></div>
+    </div>
+
+    <div class="ffs-shared" id="pixel-box" hidden>
+      <label>Pixel app pairing</label>
+      <div class="hint" style="margin-top:0">Pairs this browser with the Focus Filter Suite app on this phone. The app blocks Firefox unless this extension is running and allowed in private windows, and keeps a backup of your rules so a reinstall brings them back. In the app open Status &gt; Browser extension, tap the token to copy it, and paste it here. There is no off switch on purpose: turning the extension off is what the app notices.</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+        <input type="text" id="pixel-token" autocomplete="off" style="flex:1;min-width:220px">
+        <button type="button" id="pixel-save">Save token</button>
+      </div>
+      <div class="hint" id="pixel-status" style="margin-top:6px"></div>
+    </div>
+
+    <div class="ffs-shared" id="notify-box">
+      <label>Accountability messages</label>
+      <div class="hint" style="margin-top:0">
+        Your partner gets a message on their phone when you queue a loosening change (with your reason), when it takes effect, when the partner lock or these settings change, when block screens pile up, and a summary once a week. Easiest: install the free <strong>ntfy</strong> app on your partner's phone, subscribe to the topic below, and press Use this topic. <strong>Anyone who knows the topic name can read the messages, so keep it long and private</strong> (the one made for you is random). You can also paste any https address that accepts a web request (Slack, Discord and IFTTT webhooks work).
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">
+        <select id="notify-kind" aria-label="How to send the message"><option value="ntfy">ntfy topic</option><option value="webhook">Web address (webhook)</option></select>
+        <input type="text" id="notify-url" placeholder="https://ntfy.sh/your-private-topic" autocomplete="off" style="flex:1;min-width:240px">
+        <button type="button" class="secondary" id="notify-random">Make a private topic</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">
+        <label style="margin:0"><input type="checkbox" id="notify-weekly" checked> Weekly summary</label>
+        <input type="password" id="notify-code" placeholder="Partner's code (needed to change or switch off)" autocomplete="off" style="flex:1;min-width:200px" hidden>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+        <button type="button" id="notify-save">Save and send a test</button>
+        <button type="button" class="secondary" id="notify-off">Turn off</button>
+      </div>
+      <div class="hint" id="notify-status" style="margin-top:6px"></div>
+    </div>
+
+    <div class="ffs-shared" id="gist-box">
+      <label>Sync my rules between devices (two-way, this device only)</label>
+      <div class="hint" style="margin-top:0">
+        Keeps your rules in step on every device, in both directions, with no copying. Changes merge automatically about once a minute (and a few seconds after you save). If two devices change the same thing, the stricter version wins, and loosening changes that arrive from another device still wait out their delay.
+        <br><strong>First device:</strong> create a token at github.com/settings/tokens (a classic token with only the <code>gist</code> permission), paste it below and press Save &amp; sync. A private gist is created and its id is shown.
+        <br><strong>Every other device:</strong> press <em>Copy sync code</em> on the first device, then paste that one code into the second box here and press Save &amp; sync (no token needed). Or paste the same token and the gist id (or its address). The token and id stay on each device (never synced).
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+        <input type="password" id="gist-token" placeholder="GitHub token (ghp_…)" autocomplete="off" style="flex:1;min-width:220px">
+        <input type="text" id="gist-id" placeholder="Sync code, or gist id (other devices only)" autocomplete="off" style="flex:1;min-width:220px">
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+        <button type="button" id="gist-save">Save &amp; sync now</button>
+        <button type="button" id="gist-now">Sync now</button>
+        <button type="button" id="gist-code-copy">Copy sync code</button>
+        <button type="button" id="gist-clear">Forget token</button>
+      </div>
+      <label class="ffs-toggle-label" style="margin-top:6px"><input type="checkbox" id="gist-auto" checked><span>Sync automatically</span></label>
+      <div class="hint" id="gist-status" style="margin-top:6px"></div>
+      <div id="gist-url-row" hidden style="margin-top:6px"><span class="hint">Gist id for your other devices:</span> <input type="text" id="gist-url" readonly style="width:100%"></div>
+    </div>
+
+  <div class="ffs-shared ffs-quiet" hidden>
+    <label>Quiet hours</label>
+    <div class="hint" style="margin-top:0">
+      During this window of the day you can't <em>start</em> any loosening change (removing a block, pausing, allowlisting, turning a block off, shortening a delay, clearing the key, importing a looser file) on any tab (Sleep is exempt by default — see the option below). Changes you started earlier still come due as normal, and tightening changes and cancelling are always allowed.
+    </div>
+    <label class="ffs-toggle-label"><input type="checkbox" id="quiet-enabled"><span>Enable quiet hours</span></label>
+    <label class="ffs-toggle-label"><input type="checkbox" id="quiet-block-start"><span>Don't allow starting loosening changes in this window</span></label>
+    <label class="ffs-toggle-label"><input type="checkbox" id="quiet-pause-delays"><span>Pause running delays in this window (they carry on afterwards, nothing is cancelled)</span></label>
+    <label class="ffs-toggle-label"><input type="checkbox" id="quiet-exempt-sleep"><span>Sleep (downtime) is an exception: Sleep changes can be made, and their delays keep running, during this window</span></label>
+    <div class="hint" style="margin-top:0">Each option can be switched on instantly; switching one off is a loosening change and waits for the quiet-hours delay below. (The Sleep exception is the other way round: turning it <em>off</em> is instant, turning it <em>on</em> waits.)</div>
+    <div class="row">
+      <input type="time" id="quiet-start" value="23:00">
+      <span style="align-self:center">to</span>
+      <input type="time" id="quiet-end" value="07:00">
+      <button type="button" id="quiet-save-window">Save window</button>
+    </div>
+    <label for="quiet-delay">Delay for changing quiet hours (seconds)</label>
+    <div class="row">
+      <input type="number" id="quiet-delay" min="0" step="1">
+      <button type="button" id="quiet-save-delay">Save</button>
+    </div>
+    <div class="hint">
+      Turning quiet hours on, lengthening the window, or raising this delay is instant. Turning quiet hours off, shortening the window, or lowering this delay is itself a loosening change, so it is queued using <em>this</em> delay — a separate one that can be started at <strong>any time of day</strong>, including during quiet hours.
+    </div>
+    <div id="quiet-state" class="hint"></div>
+    <div id="quiet-pending"></div>
+  </div>
+
+  <div class="ffs-shared ffs-reduce" hidden>
+    <label>Delay reductions (shared)</label>
+    <div class="hint" style="margin-top:0">
+      This shared setting covers the quiet-hours delay. <strong>Each site has its own reduction setting on its own tab</strong>, under that site's delay, so you can make (say) Instagram's delay far harder to shorten than Reddit's. Lowering a delay takes a percentage of <em>that delay's own length</em>, never less than 100%. At 200%, lowering a 60-minute delay waits 2 hours, which is longer than simply waiting out the 60 minutes and switching the feature itself — so setting a delay to 0 is never the shortcut. Until the reduction comes due, everything that delay governs still follows the old delay.
+    </div>
+    <label for="reduce-percent">Lowering a delay waits (% of that delay)</label>
+    <div class="row">
+      <input type="number" id="reduce-percent" min="100" max="1000" step="10">
+      <button type="button" id="reduce-save-percent">Save</button>
+    </div>
+    <label for="reduce-delay">Delay for lowering this percentage (seconds)</label>
+    <div class="row">
+      <input type="number" id="reduce-delay" min="0" step="1">
+      <button type="button" id="reduce-save-delay">Save</button>
+    </div>
+    <div class="hint">
+      Starts at <strong>100%</strong>, which is the old behaviour (lowering a delay waits exactly that delay). Raising the percentage or this delay is instant; lowering either is queued using this delay, stretched by the current percentage.
+    </div>
+    <div id="reduce-pending"></div>
+  </div>
+
+  <div class="ffs-shared">
+    <label for="apiKey">Anthropic API key <span class="ffs-muted" style="font-weight:400;">(shared by YouTube/Reddit/Web — Instagram doesn't use AI classification at all)</span></label>
+    <div class="row">
+      <input type="password" id="apiKey" placeholder="sk-ant-...">
+      <button type="button" id="saveApiKey">Save</button>
+    </div>
+    <div class="hint">
+      Used only to call api.anthropic.com directly from your browser. Stored locally and never sent anywhere else.
+      Get a key at <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a>.
+      <strong>Clearing this field is treated as a loosening change</strong> (no key means nothing ever gets AI-classified, across YouTube/Reddit/Web), so it's delayed using the <em>longest</em> of your delays.
+    </div>
+
+    <div id="shared-pending"></div>
+
+    <label for="ai-provider" style="margin-top:20px;">Which AI checks the pages <span class="ffs-muted" style="font-weight:400;">(this device only)</span></label>
+    <div class="row">
+      <select id="ai-provider">
+        <option value="anthropic">Anthropic (uses the API key above)</option>
+        <option value="localfirst">Local model first, Anthropic only when it is unsure</option>
+        <option value="local">A model running on this computer (Anthropic only if it is off)</option>
+      </select>
+    </div>
+    <div id="ai-local-box" hidden>
+      <div class="row" style="margin-top:8px;">
+        <input type="text" id="ai-url" placeholder="http://127.0.0.1:11434/v1/chat/completions" spellcheck="false">
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <input type="text" id="ai-model" placeholder="llama3.2:3b" spellcheck="false">
+      </div>
+    </div>
+    <div class="row" style="margin-top:8px;">
+      <label for="ai-strong" style="margin:0 8px 0 0;font-weight:400;">Anthropic model for the YouTube transcript check</label>
+      <select id="ai-strong">
+        <option value="sonnet">Sonnet (more accurate, costs more)</option>
+        <option value="haiku">Haiku (cheapest)</option>
+      </select>
+    </div>
+    <div class="row" style="margin-top:8px;">
+      <button type="button" id="ai-save">Save</button>
+      <button type="button" id="ai-test" class="secondary">Test</button>
+      <span id="ai-status" class="ffs-muted"></span>
+    </div>
+    <div class="hint">
+      Every other check already runs on Haiku, the cheapest Claude model. <strong>Local model first</strong> asks the local model and only sends the page to Anthropic when it answers “unsure” (or is off), which keeps most checks free. A local model is any server that speaks the OpenAI chat format: <strong>Ollama</strong> (<code>http://127.0.0.1:11434/v1/chat/completions</code>), <strong>LM Studio</strong> (<code>http://127.0.0.1:1234/v1/chat/completions</code>) or <strong>llama.cpp</strong> (<code>http://127.0.0.1:8080/v1/chat/completions</code>). If Ollama answers “403”, start it with <code>OLLAMA_ORIGINS="moz-extension://*"</code>. <strong>If the local server is off, the check goes to Anthropic instead</strong> (so switching the server off isn't a way round the blocks). That needs your Anthropic key above; with no key saved, pages aren't blocked by AI while the local server is off. Small models (1–3B) are fast but guess worse than Claude, so keep your categories simple. Your Anthropic key stays saved; switching back is one click. While a key is saved, a change that takes checking away from Claude (Anthropic to a local option, local first to local only, or a new local address or model while one is in use) waits your longest delay. Going back towards Claude is instant.
+    </div>
+
+    </div>
+
+  <div class="ffs-shared" id="backup-box">
+    <label>Backup / restore settings</label>
+    <div class="row">
+      <button type="button" id="exportSettings" class="secondary">Export to file</button>
+      <button type="button" id="importSettingsBtn" class="secondary">Import from file...</button>
+      <input type="file" id="importFile" accept=".txt,.json,text/plain,application/json" style="display:none;">
+    </div>
+    <div class="hint">
+      Exports your blocklists, allowlist, toggle states, and each site's delay setting to a plain text (JSON) file — <strong>your API key is never included</strong>, so the file is safe to store or share. Importing does <strong>not</strong> bypass the delay mechanism: it's diffed against your current settings and applies exactly like manual edits — tightening changes (including turning a block on) apply instantly, loosening changes (including turning a block off) are queued and delayed the same as if you'd typed them in by hand.
+    </div>
+    <div id="import-export-status" class="hint"></div>
+  </div>
+
+  </div>
+
+  <p><span id="status"></span></p>
+
+  <div class="ffs-version" id="ffs-version" role="contentinfo"></div>
+
+  <script src="clock.js"></script>
+  <script src="sleep-core.js"></script>
+  <script src="quiet-core.js"></script>
+  <script src="partner-core.js"></script>
+  <script src="limits-core.js"></script>
+  <script src="rules-core.js"></script>
+  <script src="rules-text.js"></script>
+  <script src="rules-explain.js"></script>
+  <script src="rules-edits.js"></script>
+  <script src="rules-sync.js"></script>
+  <script src="rules-share.js"></script>
+  <script src="rules-import.js"></script>
+  <script src="report-export.js"></script>
+  <script src="limits-ui.js"></script>
+  <script src="rules-describe.js"></script>
+  <script src="rules-help-ui.js"></script>
+  <script src="rules-highlight-ui.js"></script>
+  <script src="rules-ui.js"></script>
+  <script src="options.js"></script>
+  <script src="notify-core.js"></script>
+  <script src="partner-ui.js"></script>
+  <script src="notify-ui.js"></script>
+  <script src="pixel-ui.js"></script>
+  <script src="delay-ui.js"></script>
+  <script src="look-ui.js"></script>
+  <script src="manual-ui.js"></script>
+  <script src="today-ui.js"></script>
+  <script src="layout-ui.js"></script>
+  <script src="extras-ui.js"></script>
+  <script src="search-ui.js"></script>
+  <script src="tools-ui.js"></script>
+  <script src="guide-ui.js"></script>
+</body>
+</html>
