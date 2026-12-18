@@ -84,19 +84,51 @@ public enum BlockMatcher {
     /// because Mail, Messages, Music and Safari live there and are common block targets.
     public static let protectedPathPrefixes: [String] = [
         "/System/Library/", "/usr/libexec/", "/usr/sbin/", "/usr/bin/", "/usr/lib/",
-        "/sbin/", "/bin/", "/Library/Apple/", "/usr/local/libexec/focuslock",
+        "/sbin/", "/bin/", "/Library/Apple/",
         "/Applications/FocusLock.app/",
     ]
 
+    /// Our programs outside the app bundle, by exact path: /usr/local is often writable by the user (Homebrew on
+    /// Intel Macs), so a folder prefix there would shield anything copied next to them.
+    public static let protectedExecutables: Set<String> = [
+        "/usr/local/libexec/focuslockd", "/usr/local/libexec/focuslockwatchdog", "/usr/local/bin/focuslockctl",
+        "/usr/local/libexec/focuslock-app",     // where the first version put the app
+    ]
+
     public static func isProtected(_ p: RunningProcess) -> Bool {
-        isProtectedIdentity(p) || protectedPathPrefixes.contains { p.executablePath.hasPrefix($0) }
+        isProtectedIdentity(p) || isInProtectedPlace(p)
     }
 
-    /// Protected by who it is, not by where it lives. Script rules use this one, because a script is
-    /// run BY an interpreter that may live in /usr/bin (the python3 that ships with the developer tools).
+    static func isInProtectedPlace(_ p: RunningProcess) -> Bool {
+        protectedExecutables.contains(p.executablePath) || protectedPathPrefixes.contains { p.executablePath.hasPrefix($0) }
+    }
+
+    /// Protected by who it is: a protected name or bundle ID, but only where the real one lives. A name and an
+    /// Info.plist are the user's to choose, so a blocked app copied to ~/Applications and renamed "Dock" (or given
+    /// the bundle ID com.apple.finder) is not protected by it. Script rules use this one rather than `isProtected`,
+    /// because a script is run BY an interpreter that may live in /usr/bin (the python3 of the developer tools).
     public static func isProtectedIdentity(_ p: RunningProcess) -> Bool {
+        guard isInProtectedPlace(p) else { return false }
         if let id = p.bundleID?.lowercased(), protectedBundleIDs.contains(id) { return true }
         return protectedNames.contains(p.name.lowercased())
+    }
+
+    /// A launcher (sudo, sh -c, python...) running one of our own tools or scripts: the first word after its
+    /// options names FocusLock. Only that word counts, so a FocusLock word further along (an output file called
+    /// focuslock.mp4) does not shield a blocked command.
+    static func launchesFocusLock(_ p: RunningProcess) -> Bool {
+        guard p.isLauncher else { return false }
+        for argument in p.arguments.dropFirst() {
+            let lowered = argument.lowercased()
+            if lowered.hasPrefix("-") || lowered.contains("=") { continue }          // options, env X=1
+            let first = lowered.split(separator: " ").first.map(String.init) ?? lowered   // sh -c "focuslockctl status"
+            let word = (first as NSString).lastPathComponent
+            if RunningProcess.launchers.contains(String(word.prefix { $0.isLetter })) && word.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "." }) {
+                continue                                                               // sudo env python3 ...
+            }
+            return word.contains("focuslock")
+        }
+        return false
     }
 
     /// A script / command rule: any of the program's name or its first words contains the text.
@@ -119,9 +151,8 @@ public enum BlockMatcher {
 
     public static func shouldTerminate(_ p: RunningProcess, blocked: [BlockedApp]) -> Bool {
         if !isProtected(p), blocked.contains(where: { matches(p, $0) }) { return true }
-        // Script rules: never touch FocusLock's own processes, or anything whose command line mentions it.
-        guard !isProtectedIdentity(p),
-              !p.arguments.contains(where: { $0.lowercased().contains("focuslock") }) else { return false }
+        // Script rules: never touch FocusLock's own processes, or a launcher running one of them.
+        guard !isProtectedIdentity(p), !launchesFocusLock(p) else { return false }
         return blocked.contains { matchesScript(p, $0) }
     }
 }

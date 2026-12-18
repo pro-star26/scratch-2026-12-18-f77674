@@ -1017,8 +1017,9 @@ public enum RuleParser {
         guard tokens.count >= 3 else { throw RuleError(usage) }
         let name = tokens[1].lowercased()
         guard isSessionName(name), !reserved.contains(name) else { throw RuleError(usage) }
-        guard let minutes = parseDuration(tokens[2], max: 12 * 60), minutes >= 5 else {
-            throw RuleError("\"\(tokens[2])\" isn't a session length between 5m and 12h.")
+        // Same range as the Pixel app: 1 minute to 24 hours, and a longer length is refused rather than cut down.
+        guard let minutes = parseDuration(tokens[2], max: 24 * 60 + 1), (1...(24 * 60)).contains(minutes) else {
+            throw RuleError("\"\(tokens[2])\" isn't a length (use 45m or 2h, up to 24h).")
         }
         var strict = false
         var rest = Array(tokens[3...])

@@ -126,6 +126,32 @@ final class BlockMatcherTests: XCTestCase {
         XCTAssertFalse(BlockMatcher.shouldTerminate(loginwindow, blocked: [rule]))
     }
 
+    func testAProtectedNameOrBundleIDOutsideItsRealPlaceProtectsNothing() {
+        let rule = BlockedApp(bundleID: "com.hnc.Discord", nameContains: "discord", displayName: "Discord")
+        // A copy of a blocked app renamed to Dock, or claiming Finder's bundle ID, is still blocked.
+        let renamed = process("/Users/me/Applications/Discord.app/Contents/MacOS/Dock", bundleID: "com.hnc.Discord")
+        let posing = process("/Users/me/Applications/Discord.app/Contents/MacOS/Discord", bundleID: "com.apple.finder")
+        for p in [renamed, posing] {
+            XCTAssertFalse(BlockMatcher.isProtected(p), p.executablePath)
+            XCTAssertTrue(BlockMatcher.shouldTerminate(p, blocked: [rule]), p.executablePath)
+        }
+        // The same goes for script rules: an interpreter copied to ~/bin/focuslockd is not FocusLock.
+        let script = BlockedApp(scriptContains: "yt-dlp", displayName: "yt-dlp (command)")
+        XCTAssertTrue(BlockMatcher.shouldTerminate(command("/Users/me/bin/focuslockd", ["focuslockd", "/opt/homebrew/bin/yt-dlp"]), blocked: [script]))
+        // Nor is a copy next to our programs in /usr/local, which Homebrew can leave writable.
+        XCTAssertTrue(BlockMatcher.shouldTerminate(process("/usr/local/libexec/focuslock-x/Discord.app/Contents/MacOS/Discord"), blocked: [rule]))
+    }
+
+    func testAFocusLockWordLaterInTheCommandDoesNotShieldIt() {
+        let rule = BlockedApp(scriptContains: "yt-dlp", displayName: "yt-dlp (command)")
+        XCTAssertTrue(BlockMatcher.shouldTerminate(command("/opt/homebrew/bin/yt-dlp", ["yt-dlp", "-o", "focuslock.mp4", "url"]), blocked: [rule]))
+        XCTAssertTrue(BlockMatcher.shouldTerminate(command("/usr/bin/python3", ["python3", "/opt/homebrew/bin/yt-dlp", "focuslock"]), blocked: [rule]))
+        // ...while a launcher running FocusLock's own tool is left alone.
+        let lock = BlockedApp(scriptContains: "lock", displayName: "lock (command)")
+        XCTAssertFalse(BlockMatcher.shouldTerminate(command("/usr/bin/sudo", ["sudo", "focuslockctl", "status"]), blocked: [lock]))
+        XCTAssertFalse(BlockMatcher.shouldTerminate(command("/bin/zsh", ["zsh", "-c", "/usr/local/bin/focuslockctl status"]), blocked: [lock]))
+    }
+
     func testScriptRuleSeesThroughFlagsInFrontOfTheScript() {
         let rule = BlockedApp(scriptContains: "yt-dlp", displayName: "yt-dlp (command)")
         let flagged = command("/opt/homebrew/bin/python3.12", ["python3.12", "-u", "-B", "-W", "ignore", "/Users/me/bin/yt-dlp", "url"])
