@@ -13,6 +13,15 @@ swift build -c "$CONFIG"
 echo "==> Packaging FocusLock.app"
 bash scripts/make-app.sh "$BIN" .build/app
 
+echo "==> Signing the command-line tool and services"
+# The daemon only answers the exact installed app and focuslockctl (it pins their code hashes), so each must carry a
+# signature. The FocusLock Local certificate when it exists, otherwise ad-hoc (enough for pinning).
+SIGN_ID="-"
+if security find-identity -p codesigning 2>/dev/null | grep -q "FocusLock Local"; then SIGN_ID="FocusLock Local"; fi
+for tool in focuslockctl focuslockd focuslockwatchdog; do
+  codesign --force --sign "$SIGN_ID" --identifier "com.focuslock.$tool" "$BIN/$tool"
+done
+
 echo "==> Stopping any running copy (needs sudo for the system services)"
 # A previous install may have its files locked (immutable) and a watchdog that restores them.
 # Order: unlock the files, tell both services to stand down, then stop them.

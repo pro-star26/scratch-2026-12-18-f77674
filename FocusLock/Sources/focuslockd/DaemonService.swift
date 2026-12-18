@@ -20,18 +20,35 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockXPC {
     func start() {
         let l = NSXPCListener(machServiceName: focusLockMachServiceName)
         l.delegate = self
-        #if !DEBUG
-        if focusLockClientRequirement.contains("REPLACE_TEAM_ID") {
-            print("focuslockd: WARNING - client code-signing requirement not configured; any local process can talk to the daemon (the loosening delay still applies to every looser change).")
+        // Checked on every build, debug included: the dev install script builds debug, and before this the check was
+        // compiled out there (and never configured in release), so any local process could drive the root daemon.
+        let (requirement, pinned) = clientRequirements.current()
+        if requirement == nil {
+            print("focuslockd: WARNING - no signed, root-owned FocusLock client found to pin (\(ClientRequirement.clientPaths().joined(separator: ", "))); accepting any local client until one is installed.")
         } else {
-            l.setConnectionCodeSigningRequirement(focusLockClientRequirement)
+            print("focuslockd: XPC clients pinned to \(pinned.joined(separator: ", "))")
         }
-        #endif
         l.resume()
         listener = l
     }
 
+    /// Re-read about every 10 s, so a reinstalled app or CLI is accepted without restarting the daemon.
+    private let clientRequirements = ClientRequirementCache()
+    private var warnedUnpinned = false
+    private let warnLock = NSLock()
+
     func listener(_ listener: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
+        if let requirement = clientRequirements.current().requirement {
+            // Checked by the system against the connecting process's audit token on every message; a client whose
+            // code doesn't match gets its connection invalidated and is never served.
+            connection.setCodeSigningRequirement(requirement)
+        } else {
+            warnLock.lock()
+            let first = !warnedUnpinned
+            warnedUnpinned = true
+            warnLock.unlock()
+            if first { engine.recordEvent("xpcUnpinned", "No installed FocusLock client could be pinned; any local process can talk to the daemon") }
+        }
         connection.exportedInterface = NSXPCInterface(with: FocusLockXPC.self)
         connection.exportedObject = self
         connection.resume()

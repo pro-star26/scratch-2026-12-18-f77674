@@ -196,13 +196,16 @@ and no dev removal script: protected files are restored and the services restart
 - **Website blocking is the browser extension's job.** Browsers without it (or with it switched off, which the heartbeat guard
   catches) don't block sites, and other apps that open web pages aren't covered. A Network Extension content filter would cover
   everything (it is entitlement-gated).
-- **SNTP is unauthenticated.** It stops "change the date", not an attacker who controls your network.
 - **State file is JSON in a root-only folder**, not signed. Root can edit it.
 - **A corrupted state file with a corrupted backup starts fresh** (no lock) rather than failing closed.
-- **Release builds need signing.** Replace `REPLACE_TEAM_ID` in `XPCProtocol.swift` and sign the app
-  and CLI; until then release daemons log a warning and accept any local client (the delay
-  still applies to every looser change). Distribution needs the $99/yr Apple Developer account;
-  running your own builds does not.
+- **SNTP is unauthenticated**, so a big jump forward is only believed once HTTPS time (apple.com, cloudflare.com,
+  google.com) agrees.
+- **Only the installed app and CLI can talk to the daemon.** On every new connection the daemon pins the code hash
+  (cdhash) of `/Applications/FocusLock.app` and `/usr/local/bin/focuslockctl`, if they are signed (ad-hoc is enough)
+  and root-owned, and the system refuses any other process. A reinstalled client is picked up within about 10 s.
+  `install-dev.sh` signs every binary for this. If neither client can be pinned the daemon logs `xpcUnpinned` and
+  accepts any local client. With an Apple Developer account, put your team ID in `XPCProtocol.swift` instead.
+  Distribution needs the $99/yr account; running your own builds does not.
 
 ## Stage 4: hardening (built)
 

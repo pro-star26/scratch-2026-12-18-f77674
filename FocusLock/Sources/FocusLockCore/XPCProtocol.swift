@@ -3,9 +3,8 @@ import Foundation
 
 public let focusLockMachServiceName = "com.focuslock.daemon"
 
-/// Code-signing requirement the daemon applies to XPC clients in release builds.
-/// Replace REPLACE_TEAM_ID with your Apple Developer team ID once you sign the app + CLI.
-/// (Debug builds accept any local client; the loosening delay still applies to every looser change.)
+/// Code-signing requirement for XPC clients once you sign with an Apple Developer ID: replace REPLACE_TEAM_ID with your
+/// team ID. Until then the daemon pins the exact installed app and CLI instead (see `ClientRequirement`).
 public let focusLockClientRequirement =
     "anchor apple generic and certificate leaf[subject.OU] = \"REPLACE_TEAM_ID\""
 
