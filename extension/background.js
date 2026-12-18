@@ -234,9 +234,12 @@ async function checkClock(force) {
     lastClockCheck = after;
     C.setOffset(off);
     const cur = (await chrome.storage.local.get(CLOCK_KEY))[CLOCK_KEY];
-    if (!cur || Math.abs((cur.off || 0) - off) > 5000) await chrome.storage.local.set({ [CLOCK_KEY]: { off, at: after } });
+    // Also rewritten when the saved correction is an unverified jump correction, so it becomes a checked one.
+    if (!cur || cur.unverified || Math.abs((cur.off || 0) - off) > 5000) await chrome.storage.local.set({ [CLOCK_KEY]: { off, at: after } });
   } catch (e) { /* best effort */ } finally { clockChecking = false; }
 }
+// Back online: check at once, so a jump correction saved while offline (or after the computer slept) is confirmed quickly.
+try { self.addEventListener("online", () => { checkClock(true); }); } catch (e) { /* ignore */ }
 try { if (Date.__ffsClock) Date.__ffsClock.onJump = () => { checkClock(true); }; } catch (e) { /* ignore */ }
 checkClock(true);
 
