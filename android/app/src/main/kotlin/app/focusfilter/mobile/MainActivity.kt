@@ -280,8 +280,10 @@ class MainActivity : Activity() {
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
         try {
             when (ev.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> { swipeX = ev.rawX; swipeY = ev.rawY; swipeConsumed = false }
+                android.view.MotionEvent.ACTION_DOWN -> { swipeX = ev.rawX; swipeY = ev.rawY; swipeConsumed = false; touching = true }
+                android.view.MotionEvent.ACTION_CANCEL -> touching = false
                 android.view.MotionEvent.ACTION_UP -> {
+                    touching = false
                     val dx = ev.rawX - swipeX; val dy = ev.rawY - swipeY
                     val w = resources.displayMetrics.widthPixels
                     if (!swipeConsumed && openScreen == null && currentFocus !is EditText && swipeX > dp(32) && swipeX < w - dp(32) &&
@@ -508,8 +510,11 @@ class MainActivity : Activity() {
             "${LockState.overlayGranted(this)}|${LockState.usageGranted(this)}|${MediaEnforcer.hasAccess(this)}|${DisplayDim.canWriteSecure(this)}|${DisplayDim.status(this)}|${AppReviewer.status(this)}|${AppReviewer.tagStatus(this)}|" +
             "${Clock.now() / 60_000}|$dark|${consented()}|${UsageStore.snapshot(this, Clock.now()).values.sum() / 60_000}"
 
+    /** A finger is down: the screen isn't redrawn under it, so a tap is never lost to a background refresh. */
+    internal var touching = false
+
     internal fun refreshIfChanged() {
-        if (safeShown) return
+        if (safeShown || touching) return
         val sig = try { signature() } catch (e: Throwable) { return }
         if (sig != lastSig) render()
     }

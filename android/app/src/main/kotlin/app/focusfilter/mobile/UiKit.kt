@@ -206,30 +206,63 @@ internal fun MainActivity.tint(c: Int): Int = (c and 0x00FFFFFF) or ((if (dark) 
 internal fun MainActivity.accentOf(id: String): Int = cBlue
 
 /**
- * Short notes and warnings show as they are. A longer explanation goes behind one (i) on the heading of the card
- * it describes (or on the card itself when it has no heading), so it is always clear what it refers to.
+ * Help text: one plain sentence, then "More" for the rest (SUITE-SPEC §2).
+ * A one-sentence note shows as it is. A longer one goes behind the help icon on its card's heading (which opens one
+ * sentence, then More); with no heading, or for a warning, its first sentence shows with "More ›".
+ * Every help icon and More link opens something: nothing here is ever a dead tap.
  */
 internal fun MainActivity.footer(s: String, color: Int = cSecondary) {
     val host = curBody ?: root
+    val (first, rest) = HelpText.split(s)
     val box = lastCard?.takeIf { it.parent === host }
-    if (s.length <= 70 || color != cSecondary || box == null) {
+    if (rest.isEmpty()) {
         host.addView(label(s, 13f, color).apply { setPadding(dp(22), dp(6), dp(22), dp(2)) })
         return
     }
+    // Several notes for one card share one help icon and one More.
     @Suppress("UNCHECKED_CAST")
-    val existing = box.tag as? ArrayList<String>
-    if (existing != null) { existing.add(s); return }
+    val existing = box?.tag as? ArrayList<String>
+    if (existing != null && color == cSecondary) { existing.add(s); return }
     val notes = arrayListOf(s)
-    box.tag = notes
-    val at = host.indexOfChild(box)
-    val head = lastHeader?.takeIf { at > 0 && host.getChildAt(at - 1) === it }
-    val title = head?.let { (it.getChildAt(0) as? TextView)?.text?.toString() } ?: "How this works"
-    val open = { showText(title, notes.joinToString("\n\n")) }
-    if (head != null) head.addView(label("ⓘ", 17f, cBlue).apply {
-        minWidth = dp(44); minHeight = dp(40); gravity = Gravity.CENTER_VERTICAL or Gravity.END
-        contentDescription = "About $title"
-        isClickable = true; setOnClickListener { open() }
-    }) else box.add(rowShell(open).apply { addView(label("ⓘ  How this works", 14f, cBlue)) })
+    if (box != null && color == cSecondary) box.tag = notes
+    val at = box?.let { host.indexOfChild(it) } ?: -1
+    val head = lastHeader?.takeIf { box != null && at > 0 && host.getChildAt(at - 1) === it }
+    val title = head?.let { (it.getChildAt(0) as? TextView)?.text?.toString() } ?: "Help"
+    val all = { notes.joinToString("\n\n") }
+    if (head != null && color == cSecondary) { if (head.findViewWithTag<View>("help") == null) head.addView(helpIcon(title, all)); return }
+    host.addView(moreLine(first, color) { showHelp(title, all()) })
+}
+
+/** "First sentence.  More ›": the whole line is the tap target. */
+internal fun MainActivity.moreLine(first: String, color: Int, onMore: () -> Unit): View =
+    label("", 13f, color).apply {
+        val more = "  More ›"
+        text = android.text.SpannableString(first + more).apply {
+            setSpan(android.text.style.ForegroundColorSpan(cBlue), first.length, first.length + more.length, 0)
+        }
+        setPadding(dp(22), dp(6), dp(22), dp(6)); minHeight = dp(40)
+        contentDescription = "$first More"
+        isClickable = true; setOnClickListener { onMore() }
+    }
+
+/** The help icon (ic_r_help) used on headings: a 48dp target that always opens [showHelp]. */
+internal fun MainActivity.helpIcon(title: String, text: () -> String): View = android.widget.FrameLayout(this).apply {
+    tag = "help"
+    minimumWidth = dp(48); minimumHeight = dp(48)
+    contentDescription = "Help: $title"
+    isClickable = true; isFocusable = true
+    pressable(this)
+    setOnClickListener { showHelp(title, text()) }
+    addView(android.widget.ImageView(this@helpIcon).apply { setImageResource(R.drawable.ic_r_help); setColorFilter(cBlue) },
+        android.widget.FrameLayout.LayoutParams(dp(20), dp(20)).apply { gravity = Gravity.CENTER })
+}
+
+/** One sentence, with More for the rest. */
+internal fun MainActivity.showHelp(title: String, text: String) {
+    val (first, rest) = HelpText.split(text)
+    val b = AlertDialog.Builder(this, dialogTheme).setTitle(title).setMessage(first).setPositiveButton("OK", null)
+    if (rest.isNotEmpty()) b.setNeutralButton("More") { _, _ -> showText(title, text) }
+    b.display()
 }
 
 /** Pills that wrap onto as many lines as needed, so a long list of apps takes a few lines, not a screen. */

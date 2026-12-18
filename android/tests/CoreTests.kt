@@ -53,7 +53,15 @@ fun intentProtect() {
     check("protect: ordinary app screen isn't touched", GuardPolicy.shouldBounceProtected("com.example.x", node, listOf("Keep app")) == null)
 }
 
+fun helpText() {
+    check("help: one sentence has no more", HelpText.split("Tightening is instant.") == ("Tightening is instant." to ""))
+    check("help: first sentence then the rest", HelpText.split("Loosening waits. Set a delay first.") == ("Loosening waits." to "Set a delay first."))
+    check("help: e.g. doesn't end a sentence", HelpText.split("Pick one, e.g. three. Then save.").first == "Pick one, e.g. three.")
+    check("help: a line break ends the sentence", HelpText.split("Short\nLonger part").second == "Longer part")
+}
+
 fun main() {
+    helpText()
     json()
     schedule()
     engine()
