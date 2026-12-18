@@ -35,7 +35,7 @@ object Clock {
             try { netWall = SystemClock.currentNetworkTimeClock().millis(); netEl = el } catch (e: Throwable) { }
         }
         val net = if (netEl > 0L && el >= netEl) netWall + (el - netEl) else null
-        val r = TrustedClock.read(state, System.currentTimeMillis(), el, auto, net)
+        val r = TrustedClock.read(state, System.currentTimeMillis(), el, auto, net, netCapable = android.os.Build.VERSION.SDK_INT >= 33)
         state = r.state
         if (r.moved != 0L) { lastMoved = r.moved; lastMovedAt = r.now }
         if (r.moved != 0L || persistedAt < 0L || el < persistedAt || el - persistedAt > 60_000L) {

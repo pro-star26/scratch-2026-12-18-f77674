@@ -238,7 +238,7 @@ internal fun MainActivity.screenOwner(s: Settings) {
         try { startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) } catch (e: Exception) { toast("Open Settings → System → Developer options.") }
     })
     if (isOwner) {
-        ownerCard.add(toggleRow(s, Features.OWNER_LOCK, "Android itself refuses: safe mode, factory reset, USB debugging, changing the date and time, Force stop / Clear data, new users, unknown-source installs, and removing apps named by protect lines."))
+        ownerCard.add(toggleRow(s, Features.OWNER_LOCK, "Android itself refuses: safe mode, factory reset, USB debugging, changing the date, time or time zone, Force stop / Clear data (this app included), new users, switching users, work, clone and private profiles, changing default apps (launcher, keyboard, browser), unknown-source installs, and removing apps named by protect lines."))
         ownerCard.add(toggleRow(s, Features.OWNER_SUSPEND, "Blocked apps are suspended by Android and can't start, so there is no screen to get round. You see Android's \"app paused\" box instead of the block screen. System and essential apps are never suspended."))
         val canGive = !s.isOn(Features.OWNER_LOCK) && !s.isOn(Features.OWNER_SUSPEND)
         ownerCard.add(actionRow(if (canGive) "Give up device owner" else "Give up device owner (switch both off first; that waits for the Protection delay)") {

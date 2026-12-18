@@ -323,7 +323,7 @@ class GuardService : AccessibilityService() {
         val missing = if (Lockdown.active(s, now)) LockState.missing(this) - Need.ACCESSIBILITY else emptySet()
 
         // 1. Self-protection: pages that uninstall or force-stop this app, change the clock, or open developer options.
-        if (GuardPolicy.shouldBounce(pkg, root, s, now, getString(R.string.app_name), AdminReceiver.isActive(this), MediaEnforcer.hasAccess(this))) {
+        if (GuardPolicy.shouldBounce(pkg, root, s, now, getString(R.string.app_name), AdminReceiver.isActive(this), MediaEnforcer.hasAccess(this), batteryUnrestricted())) {
             val wait = Engine.formatSeconds(s.delaySeconds(Groups.GUARD))
             blockAndStay(
                 "Protected page",
@@ -494,7 +494,11 @@ class GuardService : AccessibilityService() {
      */
     private fun sweepPip(s: app.focusfilter.core.Settings, now: Long) {
         if (android.os.Build.VERSION.SDK_INT < 26) return
-        val ws = windows
+        // Every display, not just the phone's own: a blocked app moved to a connected screen (desktop mode, casting) or a
+        // freeform window is otherwise never the focused window, so the normal check wouldn't see it.
+        val ws = if (android.os.Build.VERSION.SDK_INT >= 30) {
+            try { val all = windowsOnAllDisplays; (0 until all.size()).flatMap { all.valueAt(it) } } catch (e: Throwable) { windows }
+        } else windows
         if (ws.isNullOrEmpty()) return
         // An app in the other half of a split screen isn't the focused window, so the normal check doesn't see it. It counts
         // once it has stayed there for a couple of seconds (an app that is just leaving the screen doesn't).
@@ -775,6 +779,10 @@ class GuardService : AccessibilityService() {
     } catch (e: Exception) {
         pkg
     }
+
+    private fun batteryUnrestricted(): Boolean = try {
+        (getSystemService(POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(packageName)
+    } catch (e: Exception) { false }
 
     /** Home screens, keyboards, system UI and this app itself are never blocked, so the phone stays usable. */
     private fun isSystemExempt(pkg: String): Boolean {

@@ -23,7 +23,10 @@ object TrustedClock {
      * setting the clock by hand doesn't touch). It beats everything else: a clock that disagrees with it is wrong, whether
      * automatic time is on, the phone restarted, or neither.
      */
-    fun read(st: State, nowWall: Long, nowElapsed: Long, autoTime: Boolean, net: Long? = null): Reading {
+    fun read(st: State, nowWall: Long, nowElapsed: Long, autoTime: Boolean, net: Long? = null, netCapable: Boolean = false): Reading {
+        // A phone that can tell us the network time (Android 13+) has none yet: automatic time being on proves nothing
+        // (it can be switched on offline, after the clock was set by hand), so a jump waits for the network to confirm it.
+        val believeAuto = autoTime && !netCapable
         if (net != null) {
             val diff = nowWall - net
             return if (kotlin.math.abs(diff) <= TOLERANCE_MS) Reading(nowWall, State(nowWall, nowElapsed), 0L) else Reading(net, State(net, nowElapsed), diff)
@@ -32,12 +35,12 @@ object TrustedClock {
         if (nowElapsed >= st.elapsed) {
             val expected = st.wall + (nowElapsed - st.elapsed)
             val diff = nowWall - expected
-            return if (kotlin.math.abs(diff) <= TOLERANCE_MS || autoTime) Reading(nowWall, State(nowWall, nowElapsed), 0L)
+            return if (kotlin.math.abs(diff) <= TOLERANCE_MS || believeAuto) Reading(nowWall, State(nowWall, nowElapsed), 0L)
             else Reading(expected, State(expected, nowElapsed), diff)
         }
         // restarted since the last reading
         val floor = st.wall + nowElapsed
-        if (autoTime) return Reading(nowWall, State(nowWall, nowElapsed), 0L)
+        if (believeAuto) return Reading(nowWall, State(nowWall, nowElapsed), 0L)
         // Automatic time is off and nothing online has confirmed the time yet: a jump forward across a restart can't be told
         // from a long sleep, so it isn't believed until the network confirms it (the cost is only that waits don't count the time the phone was off).
         return if (kotlin.math.abs(nowWall - floor) <= TOLERANCE_MS) Reading(nowWall, State(nowWall, nowElapsed), 0L)

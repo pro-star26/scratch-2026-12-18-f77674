@@ -223,7 +223,7 @@ internal fun MainActivity.askLockEverywhere() {
     AlertDialog.Builder(this, dialogTheme).setTitle("Lock every device for").setItems(names.toTypedArray()) { _, i ->
         val until = Clock.now() + mins[i] * 60_000L
         confirm("Lock everywhere until " + SleepSchedule.formatClock(until, Clock.now()) + "?",
-            "Every device that syncs with your gist locks until then (downtime on this phone). It can't be ended early from the gist.", "Lock") {
+            "Every device that syncs with your gist locks until then. On this phone that is downtime, and nothing can be loosened until it ends.", "Lock") {
             GistSync.lockEverywhere(this, until, "Lock everywhere") { m -> toast(m); render() }
         }
     }.setNegativeButton("Cancel", null).display()

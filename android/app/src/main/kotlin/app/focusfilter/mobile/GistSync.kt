@@ -264,9 +264,13 @@ object GistSync {
         return m
     }
 
-    /** Starts a downtime for [lock] through the normal path (adding downtime is tightening, so it is instant). */
+    /**
+     * Starts a downtime for [lock] through the normal path (adding downtime is tightening, so it is instant), and a strict
+     * lock until its end, so neither that downtime nor anything else can be loosened before then.
+     */
     private fun applyLock(ctx: Context, lock: SuiteSync.Lock): String? {
         val now = Clock.now(ctx)
+        if (lock.until > now) try { Store.request(ctx, Change.lockUntil(lock.until)) } catch (e: Exception) { }
         val dur = SuiteSync.lockDurationToStart(lock, now, lockCoveredUntil(ctx)) ?: return null
         val entry = SleepSchedule.makeOneOff(now, dur) ?: return null
         val o = Store.request(ctx, Change.addSchedule(entry))
@@ -297,8 +301,9 @@ object GistSync {
     fun deviceState(ctx: Context): SuiteSync.Device {
         val s = Store.get(ctx)
         val now = Clock.now(ctx)
-        val covered = lockCoveredUntil(ctx)
-        val lockUntil = p(ctx).getLong("lockUntil", 0L)
+        val strictLock = s.sessions[Change.LOCK_SESSION]?.endAt ?: 0L
+        val covered = maxOf(lockCoveredUntil(ctx), strictLock)
+        val lockUntil = maxOf(p(ctx).getLong("lockUntil", 0L), strictLock)
         val locked = covered > now
         val down = try { SleepSchedule.status(s.schedules, now).active } catch (e: Throwable) { false }
         val svc = Watchdog.isServiceEnabled(ctx)
@@ -307,7 +312,7 @@ object GistSync {
             !LockState.overlayGranted(ctx) || !LockState.usageGranted(ctx) || Watchdog.debuggingOn(ctx) -> "warn"
             else -> "ok"
         }
-        val session = s.sessions.values.map { it.endAt }.filter { it > now }.maxOrNull()
+        val session = s.sessions.filterKeys { it != Change.LOCK_SESSION }.values.map { it.endAt }.filter { it > now }.maxOrNull()
         val version = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName } catch (e: Exception) { "?" }
         return SuiteSync.Device(
             id = deviceId(ctx), name = deviceName(ctx), kind = "android", app = "Focus Filter Suite for Android $version", at = now,

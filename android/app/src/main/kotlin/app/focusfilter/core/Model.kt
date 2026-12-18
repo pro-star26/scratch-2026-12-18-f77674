@@ -197,9 +197,14 @@ data class Change(val kind: String, val key: String = "", val value: String = ""
         const val TAG_ADD = "tag+"
         const val TAG_REMOVE = "tag-"
         const val OPT = "opt"
-        val kinds = setOf(OPT, AI_CLEAR, TAG_ADD, TAG_REMOVE, RULE_ADD, RULE_REMOVE, RULE_PAUSE, SESSION_START, SESSION_STOP, SESSION_BREAK, FRIEND_SET, FRIEND_CLEAR, BSCHED_ADD, BSCHED_REMOVE, USER_BLOCK, USER_UNBLOCK, AI_MODEL, AI_LOCAL, LIMIT, FREEZE_WINDOW, AI_ALLOW, AI_DISALLOW, AI_BLOCK, AI_KEY, AI_RULES, TOGGLE, DELAY, SCHED_ADD, SCHED_REMOVE, ALLOW_ADD, ALLOW_REMOVE, ALLOW_NOW_ADD, ALLOW_NOW_REMOVE, UNLOCK)
+        /** "Lock everywhere": a strict lock until [value] (epoch ms). Only ever extends, so it never waits. */
+        const val LOCK = "lock-until"
+        /** The session name a lock runs under: strict, so loosening is locked until it ends (see Engine.strictUntil). */
+        const val LOCK_SESSION = "lock-everywhere"
+        val kinds = setOf(OPT, AI_CLEAR, TAG_ADD, TAG_REMOVE, RULE_ADD, RULE_REMOVE, RULE_PAUSE, SESSION_START, SESSION_STOP, SESSION_BREAK, FRIEND_SET, FRIEND_CLEAR, BSCHED_ADD, BSCHED_REMOVE, USER_BLOCK, USER_UNBLOCK, AI_MODEL, AI_LOCAL, LIMIT, FREEZE_WINDOW, AI_ALLOW, AI_DISALLOW, AI_BLOCK, AI_KEY, AI_RULES, TOGGLE, DELAY, SCHED_ADD, SCHED_REMOVE, ALLOW_ADD, ALLOW_REMOVE, ALLOW_NOW_ADD, ALLOW_NOW_REMOVE, UNLOCK, LOCK)
 
         fun toggle(key: String, on: Boolean) = Change(TOGGLE, key, on.toString())
+        fun lockUntil(untilMs: Long) = Change(LOCK, "", untilMs.toString())
         fun delay(group: String, seconds: Long) = Change(DELAY, group, seconds.toString())
         fun addSchedule(entry: String) = Change(SCHED_ADD, "", entry)
         fun removeSchedule(entry: String) = Change(SCHED_REMOVE, "", entry)
