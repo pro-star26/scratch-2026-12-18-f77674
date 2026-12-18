@@ -1,6 +1,7 @@
 import Foundation
 #if canImport(Darwin)
 import Darwin
+import Security
 #endif
 
 public protocol NetworkTimeProvider {
@@ -113,38 +114,67 @@ public final class SNTPTimeProvider: NetworkTimeProvider {
         return value
     }
 
-    private static func query(host: String, timeout: TimeInterval) -> Date? {
+    /// Asks one server. Every address the name resolves to is tried in turn, IPv6 and IPv4 (an IPv6-only network,
+    /// or one where IPv4 time is blocked, still gets an answer).
+    static func query(host: String, timeout: TimeInterval) -> Date? {
         var hints = addrinfo()
-        hints.ai_family = AF_INET
+        hints.ai_family = AF_UNSPEC
         hints.ai_socktype = SOCK_DGRAM
+        hints.ai_protocol = IPPROTO_UDP
         var result: UnsafeMutablePointer<addrinfo>?
-        guard getaddrinfo(host, "123", &hints, &result) == 0, let info = result else { return nil }
+        guard getaddrinfo(host, "123", &hints, &result) == 0, let first = result else { return nil }
         defer { freeaddrinfo(result) }
 
-        let fd = socket(info.pointee.ai_family, info.pointee.ai_socktype, info.pointee.ai_protocol)
+        var node: UnsafeMutablePointer<addrinfo>? = first
+        var tried = 0
+        while let info = node, tried < 4 {
+            node = info.pointee.ai_next
+            let family = info.pointee.ai_family
+            guard family == AF_INET || family == AF_INET6 else { continue }
+            tried += 1
+            if let date = query(address: info.pointee.ai_addr, length: info.pointee.ai_addrlen, family: family,
+                                type: info.pointee.ai_socktype, proto: info.pointee.ai_protocol, timeout: timeout) {
+                return date
+            }
+        }
+        return nil
+    }
+
+    private static func query(address: UnsafeMutablePointer<sockaddr>, length: socklen_t, family: Int32, type: Int32,
+                              proto: Int32, timeout: TimeInterval) -> Date? {
+        let fd = socket(family, type, proto)
         guard fd >= 0 else { return nil }
         defer { close(fd) }
 
         var tv = timeval(tv_sec: Int(timeout), tv_usec: 0)
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+        // A connected UDP socket only receives datagrams from that server, so a reply from anyone else is dropped.
+        guard connect(fd, address, length) == 0 else { return nil }
 
         var request = [UInt8](repeating: 0, count: 48)
         request[0] = 0x1B   // LI = 0, version 3, mode 3 (client)
-        let sent = request.withUnsafeBytes { raw -> Int in
-            sendto(fd, raw.baseAddress, 48, 0, info.pointee.ai_addr, info.pointee.ai_addrlen)
-        }
+        // A random transmit timestamp: the server copies it into "originate", so an answer that doesn't echo it was
+        // not an answer to this request.
+        var nonce = [UInt8](repeating: 0, count: 8)
+        _ = SecRandomCopyBytes(kSecRandomDefault, nonce.count, &nonce)
+        request.replaceSubrange(40..<48, with: nonce)
+        let sent = request.withUnsafeBytes { raw -> Int in send(fd, raw.baseAddress, 48, 0) }
         guard sent == 48 else { return nil }
 
         var reply = [UInt8](repeating: 0, count: 48)
-        let got = reply.withUnsafeMutableBytes { raw -> Int in
-            recv(fd, raw.baseAddress, 48, 0)
-        }
+        let got = reply.withUnsafeMutableBytes { raw -> Int in recv(fd, raw.baseAddress, 48, 0) }
         guard got >= 48 else { return nil }
+        return parseReply(reply, nonce: nonce)
+    }
 
+    /// The server's transmit time from a reply, or nil if it isn't a usable answer to the request with this nonce.
+    static func parseReply(_ reply: [UInt8], nonce: [UInt8]) -> Date? {
+        guard reply.count >= 48 else { return nil }
         let leap = reply[0] >> 6
         let mode = reply[0] & 0x07
         let stratum = reply[1]
-        guard mode == 4, leap != 3, stratum != 0 else { return nil }
+        guard mode == 4, leap != 3, stratum != 0, stratum < 16 else { return nil }
+        guard Array(reply[24..<32]) == nonce else { return nil }
 
         let seconds = Double(be32(reply, 40))
         let fraction = Double(be32(reply, 44)) / 4_294_967_296.0

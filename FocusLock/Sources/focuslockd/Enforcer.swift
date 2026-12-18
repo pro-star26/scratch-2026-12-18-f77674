@@ -326,6 +326,7 @@ final class Enforcer {
     // MARK: - Websites
 
     private func syncHosts(active: Bool, domains: [String]) {
+        if tickCount % 60 == 0 { refreshHostsBackup() }
         let desired: [String]? = (active && !domains.isEmpty) ? domains.sorted() : nil
         // Re-check the file every 30s while active, in case something rewrote it.
         let forceRecheck = desired != nil && tickCount % 30 == 0
@@ -338,10 +339,7 @@ final class Enforcer {
         if desired == nil { ImmutableFlags.set(realHosts, on: false) }
         guard let current = try? String(contentsOfFile: hostsPath, encoding: .utf8) else { return }
 
-        let backup = supportDir + "/hosts.orig"
-        if !FileManager.default.fileExists(atPath: backup) {
-            try? current.write(toFile: backup, atomically: true, encoding: .utf8)
-        }
+        refreshHostsBackup(current)
 
         let updated = HostsFile.render(existing: current, domains: desired ?? [])
         if updated != current {
@@ -358,6 +356,24 @@ final class Enforcer {
         // While sites are blocked, nobody (not even root) can edit the file without clearing the flag first.
         if desired != nil { ImmutableFlags.set(realHosts, on: true) }
         appliedDomains = desired
+    }
+
+    /// hosts.orig: a copy of the user's own /etc/hosts entries (everything outside our managed block), kept up to date
+    /// when they change. It was written once and never refreshed, so it went stale. It is only a record: nothing is
+    /// ever restored from it, and the managed block is always rebuilt from the rules, so editing the user's entries (or
+    /// this copy) can't take a block away. It never contains the managed block itself, and lives in the root-only
+    /// state folder.
+    private func refreshHostsBackup(_ known: String? = nil) {
+        guard let current = known ?? (try? String(contentsOfFile: "/etc/hosts", encoding: .utf8)) else { return }
+        let userPart = HostsFile.userEntries(current)
+        let backup = supportDir + "/hosts.orig"
+        guard (try? String(contentsOfFile: backup, encoding: .utf8)) != userPart else { return }
+        do {
+            try userPart.write(toFile: backup, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: backup)
+        } catch {
+            print("focuslockd: could not refresh hosts.orig: \(error)")
+        }
     }
 
     // MARK: - Helpers

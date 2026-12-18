@@ -176,7 +176,7 @@ public enum AppInventory {
 // MARK: - Prompt and answer
 
 public enum AIPrompt {
-    public static let model = "claude-haiku-4-5-20251001"
+    public static let model = "claude-haiku-5-5"
 
     /// Same text -> same fingerprint, across launches (Swift's own hashValue changes every run).
     public static func fingerprint(_ text: String) -> String {
@@ -346,7 +346,10 @@ public final class AnthropicService: AIService, VideoJudge {
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         let body: [String: Any] = [
             "model": AIPrompt.model,
-            "max_tokens": 150,
+            // Haiku 5.5 thinks by default; a one-line yes/no verdict doesn't need it, and thinking would eat max_tokens.
+            "thinking": ["type": "disabled"],
+            // The newer tokenizer counts about 30% more tokens for the same text, so leave room for the JSON verdict.
+            "max_tokens": 300,
             "messages": [["role": "user", "content": prompt]],
         ]
         guard let encoded = try? JSONSerialization.data(withJSONObject: body) else { return .failure(.badReply("request")) }
@@ -378,14 +381,23 @@ public final class AnthropicService: AIService, VideoJudge {
             }
             guard let data = data,
                   let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-                  let content = json["content"] as? [[String: Any]],
-                  let text = content.first?["text"] as? String else {
+                  let content = json["content"] as? [[String: Any]] else {
                 outcome = .failure(.badReply("no text"))
                 return
             }
             if let use = json["usage"] as? [String: Any], let input = use["input_tokens"] as? Int {
                 let output = use["output_tokens"] as? Int ?? 0
-                Self.onCost?((Double(input) * 1 + Double(output) * 5) / 1_000_000)   // Haiku 4.5 list price
+                // Haiku 5.5 list price for prompts under 100k tokens: $0.10 in, $0.50 out per million.
+                Self.onCost?((Double(input) * 0.10 + Double(output) * 0.50) / 1_000_000)
+            }
+            if (json["stop_reason"] as? String) == "refusal" {
+                outcome = .failure(.badReply("the model declined to answer"))
+                return
+            }
+            // The answer is the first text block (any thinking block comes before it).
+            guard let text = content.first(where: { ($0["type"] as? String) == "text" })?["text"] as? String else {
+                outcome = .failure(.badReply("no text"))
+                return
             }
             if let answer = AIPrompt.parse(text) {
                 outcome = .success(answer)

@@ -35,6 +35,11 @@ public enum HostsFile {
         return kept.joined(separator: "\n")
     }
 
+    /// The user's own entries: the file without our managed block (what hosts.orig keeps a copy of).
+    public static func userEntries(_ contents: String) -> String {
+        strip(contents)
+    }
+
     /// Returns the hosts file with a fresh managed block for `domains` (or none if empty).
     public static func render(existing: String, domains: [String]) -> String {
         var base = strip(existing)
