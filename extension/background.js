@@ -267,7 +267,7 @@ async function updateBadge() {
       const allowed = await new Promise((res) => {
         try { const p = chrome.extension.isAllowedIncognitoAccess(res); if (p && p.then) p.then(res, () => res(true)); } catch (e) { res(true); }
       });
-      if (allowed === false) problems.push("private windows are not covered (allow it in edge://extensions > Details > Allow in InPrivate)");
+      if (allowed === false) problems.push("private windows are not covered (allow the extension there: " + ((self.FFS_BROWSER && self.FFS_BROWSER.words.privateHow) || "the browser's extension settings") + ")");
     } catch (e) { /* ignore */ }
     try {
       const ps = ((await chrome.storage.local.get("ffs_pixel_state")).ffs_pixel_state) || {};
@@ -1136,7 +1136,64 @@ try {
 // reason. It's idempotent, so calling it more than once is harmless.
 runMigrations();
 
+// ---------- Snapchat: Firefox "unsupported browser" wall ----------
+// www.snapchat.com / web.snapchat.com actively check the browser and
+// wall off anything that doesn't look like Chrome/Edge — Firefox
+// included, on both desktop and Android. This was in the extension
+// briefly (2.9.0) and then removed (2.9.1) because rewriting the same
+// header a second time could conflict with a separate extension already
+// doing this on desktop. Re-added here in a conflict-safe form: before
+// touching anything, this checks the User-Agent Firefox was about to
+// send. If it's already something else (no "Firefox" in it — the sign
+// another extension already rewrote it, whatever it rewrote it to),
+// this leaves it alone entirely rather than overwriting someone else's
+// fix. It only steps in when the outgoing header still says Firefox,
+// i.e. nothing else has touched it — which is exactly the situation on
+// a device (e.g. Android) with no separate wall-bypass extension
+// installed.
+const SNAPCHAT_SPOOFED_UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36";
 
+function installSnapchatUserAgentFix() {
+  try {
+    if (!chrome.webRequest || !chrome.webRequest.onBeforeSendHeaders) return;
+    chrome.webRequest.onBeforeSendHeaders.addListener(
+      (details) => {
+        try {
+          const headers = details.requestHeaders || [];
+          const uaHeader = headers.find((h) => h.name.toLowerCase() === "user-agent");
+          const currentUA = uaHeader ? uaHeader.value : "";
+          // Something else already rewrote this request's User-Agent
+          // (it no longer says Firefox) — leave it exactly as-is rather
+          // than risk clobbering another extension's fix.
+          if (currentUA && !/firefox/i.test(currentUA)) return {};
+
+          if (uaHeader) {
+            uaHeader.value = SNAPCHAT_SPOOFED_UA;
+          } else {
+            headers.push({ name: "User-Agent", value: SNAPCHAT_SPOOFED_UA });
+          }
+          return { requestHeaders: headers };
+        } catch (err) {
+          console.error("FFS: Snapchat UA header rewrite failed for one request", err);
+          return {};
+        }
+      },
+      { urls: ["*://*.snapchat.com/*"] },
+      ["blocking", "requestHeaders"]
+    );
+  } catch (err) {
+    // If this fails (e.g. running under Chrome, where MV3 blocking
+    // webRequest isn't available), Snapchat's structural blocking toggles
+    // still register fine via the content script — this fix just won't
+    // apply, and the browser-wall problem (if this browser hits it) would
+    // remain unfixed, same as before this feature existed.
+    console.error("FFS: could not install Snapchat User-Agent fix", err);
+  }
+}
+
+// Firefox only (browser.js says which browser this is): Edge and Chrome are let in by Snapchat as they are.
+if (self.FFS_BROWSER && self.FFS_BROWSER.id === "firefox") installSnapchatUserAgentFix();
 
 // ---------- Website time limits: usage counter ----------
 // Time used today lives in storage.local (per device) as

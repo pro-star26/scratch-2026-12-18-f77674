@@ -1,5 +1,6 @@
 // Edge runs the background as a service worker: the same files, in the same order.
 importScripts(
+  "browser.js",
   "clock.js",
   "quiet-core.js",
   "limits-core.js",

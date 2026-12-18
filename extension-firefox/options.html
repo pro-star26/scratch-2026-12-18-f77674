@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Focus Filter Suite — Settings</title>
 <script src="theme.js"></script>
+<script src="browser.js"></script>
 <style>
   html { color-scheme: light; }
   body {
@@ -231,7 +232,7 @@
   }
   .ffs-toggle-row .ffs-pending-item { margin-top: 6px; margin-left: 30px; }
 
-  /* Mobile (Firefox for Android and small windows) */
+  /* Mobile (phones and small windows) */
   @media (max-width: 480px) {
     body { margin: 16px auto; padding: 0 12px; }
     h1 { font-size: 18px; }
@@ -550,7 +551,8 @@
     <h2>Snapchat</h2>
     <p class="intro">No AI classification here — purely structural blocking based on the page you're on, same approach as Instagram, so no API key is needed for this tab to work. Each block is independently toggleable, same instant-on/delayed-off rule as everything else. Spotlight and Stories are blocked by redirecting away (and muting/stopping any video) the moment you land on one of those pages.</p>
 
-    <div class="warning">
+    <div class="warning" data-b-only="chromium"><span data-b="snapchat">Edge is accepted by Snapchat on the web as it is, so nothing extra is needed to open it.</span></div>
+    <div class="warning" data-b-only="firefox">
       Re-added in 2.9.0, revised through 2.9.8. Targets <strong>Firefox on both desktop and Android</strong>. Getting past Snapchat's "unsupported browser" wall is handled two ways: a background User-Agent rewrite for the network request itself (conflict-safe against any separate extension you already use for this — it only acts when nothing else has already rewritten the header), and, as of 2.9.7, a page-level spoof of <code>navigator.userAgent</code> and related properties that runs before Snapchat's own script does — since a browser check can just as easily run client-side in the page's own JS as on the server. Both <strong>Spotlight</strong> and <strong>Stories</strong> are matched against confirmed markup, with hiding reasserted continuously to survive Snapchat's own React re-renders. On Android, use "Request desktop site" so the page you get matches the markup this was built against.
     </div>
 
@@ -1069,11 +1071,11 @@ intent x.com pause 15s every 1h</pre>
         <p>A screen asks what you are here to do before the page shows. You must type a few words and wait out the pause (default 10 seconds) before Go on works. The same answer covers the site for <code>every</code> (default 30 minutes), then it asks again. Answers and walk-aways appear in History under "What you said you were here for". Removing an <code>intent</code> line is a loosening, so it waits out your delay. The older word <code>ask</code> still works and means the same.</p>
         <h4 aria-level="3">10r. FocusLock link (Firefox and Edge on a Mac)</h4>
         <p>Nothing to set up in the extension. When FocusLock (the Mac app) protects this extension, it hands the browser a port and a secret, and the extension tells FocusLock once a minute that it is installed and running. If that stops while the browser is open, FocusLock closes the browser, so removing or switching off the extension gains nothing. Without FocusLock nothing is sent and nothing changes. The secret is never in the extension itself.</p>
-        <h4 aria-level="3">10s. Pixel app link (Firefox for Android)</h4>
-        <p>Protection &gt; Pixel app (only shown on Android). Paste the token from the Focus Filter Suite app (Protection &gt; Browser extension). The extension then tells the app every 5 seconds that it is running and allowed in private windows (the app blocks the browser otherwise), sends it a backup of your rules (blocks, limits, downtime) after every change and every 5 minutes, and after a reinstall adds back any rule the app has that this device lacks. A change that is still waiting out its delay is not sent until it applies. There is no off switch on purpose.</p>
+        <h4 aria-level="3">10s. Pixel app link (<span data-b="android">Edge for Android</span>)</h4>
+        <p>Protection &gt; Pixel app (only shown on Android). Paste the token from the Focus Filter Suite app (Protection &gt; Browser extension). The extension then tells the app every 5 seconds that it is running and allowed in <span data-b="private">InPrivate windows</span> (the app blocks the browser otherwise), sends it a backup of your rules (blocks, limits, downtime) after every change and every 5 minutes, and after a reinstall adds back any rule the app has that this device lacks. A change that is still waiting out its delay is not sent until it applies. There is no off switch on purpose.</p>
         <h4 aria-level="3">10t. Finding your way around</h4>
         <p>The settings have five tabs: <strong>Today, Rules, Protection, History, Settings</strong>, and open on Today. On a phone they sit along the bottom, so every one is a single tap. A row with an arrow opens its own page; the link at the top (or your phone's Back button) returns.</p>
-        <p><strong>Today</strong> is laid out like the Pixel app's Today: a status card (Protected, or what needs attention, including private windows not being allowed, with the steps to fix it), a Getting started list that ticks itself and goes away when done (starter rules, private windows, test an address), the next downtime and blocks today, changes waiting out their delay (with Cancel), time on sites today, quick actions (test an address, focus session and search by default; tap Edit to show or hide any of seven, including Rules, Protection, History and Settings) and, on Sundays, the weekly report. <strong>Rules</strong>: the default delay, then <em>Commands</em> (the written rules) and <em>Changes</em> (unsaved and waiting edits, saved versions), what is blocked right now, focus session, import a blocklist, test an address and the setup guide. <strong>Protection</strong>: the default delay, partner lock, messages and, on Android, the Pixel app. <strong>History</strong>: this week or last week, your limits, who checked (how many AI checks the local model and Claude each answered in the last 7 days, and which answered last, with a rough figure for what the local ones saved), with export. <strong>Settings</strong>: search, AI model and key, sync, following a web address, the rules file, backup, appearance, this manual and the self-test.</p>
+        <p><strong>Today</strong> is laid out like the Pixel app's Today: a status card (Protected, or what needs attention, including <span data-b="private">InPrivate windows</span> not being allowed, with the steps to fix it), a Getting started list that ticks itself and goes away when done (starter rules, <span data-b="private">InPrivate windows</span>, test an address), the next downtime and blocks today, changes waiting out their delay (with Cancel), time on sites today, quick actions (test an address, focus session and search by default; tap Edit to show or hide any of seven, including Rules, Protection, History and Settings) and, on Sundays, the weekly report. <strong>Rules</strong>: the default delay, then <em>Commands</em> (the written rules) and <em>Changes</em> (unsaved and waiting edits, saved versions), what is blocked right now, focus session, import a blocklist, test an address and the setup guide. <strong>Protection</strong>: the default delay, partner lock, messages and, on Android, the Pixel app. <strong>History</strong>: this week or last week, your limits, who checked (how many AI checks the local model and Claude each answered in the last 7 days, and which answered last, with a rough figure for what the local ones saved), with export. <strong>Settings</strong>: search, AI model and key, sync, following a web address, the rules file, backup, appearance, this manual and the self-test.</p>
         <p><strong>Settings &gt; Appearance</strong> sets the theme, accent colour, background, card style, corners, text size, font, where the tabs sit, the order of the tabs, the order of the sections on every page, the order of the sections on Today, and which sections show on History. <strong>Arrange this page</strong>, at the bottom of each page, jumps straight there. It changes only how things look. Underlined keywords in explanations open their topic in this manual.</p>
         <h4 aria-level="3">10u. While writing rules</h4>
         <p>Under the box, the line your cursor is on is explained in plain English, misspelt words get a &ldquo;Did you mean&hellip;&rdquo; fix, and chips offer what usually comes next. The box shows <strong>line numbers</strong>: a red dot marks a line that can't be read (click it to select the line), an amber one a line that works but has a note. Before a save that removes, pauses or waits, <strong>Review before saving</strong> says how many changes apply now and how many wait. After a save, <strong>Go back to the version before</strong> (a small bar at the bottom of Rules, for a day) puts the earlier lines back as an unsaved edit; anything that loosens still waits out its delay.</p>
@@ -1237,7 +1239,7 @@ use exams priority 2                  # groups don't take a priority</pre>
 
     <div class="ffs-shared" id="selftest-box">
       <label>Self-test</label>
-      <div class="hint" style="margin-top:0">Checks that your rules parse, a dummy block fires, sync has room, the AI is reachable (free local model only) and private windows are allowed.</div>
+      <div class="hint" style="margin-top:0">Checks that your rules parse, a dummy block fires, sync has room, the AI is reachable (free local model only) and <span data-b="private">InPrivate windows</span> are allowed.</div>
       <div style="margin-top:6px"><button type="button" id="selftest-run">Run self-test</button></div>
       <div id="selftest-out" style="margin-top:6px"></div>
     </div>
@@ -1290,7 +1292,7 @@ use exams priority 2                  # groups don't take a priority</pre>
 
     <div class="ffs-shared" id="pixel-box" hidden>
       <label>Pixel app pairing</label>
-      <div class="hint" style="margin-top:0">Pairs this browser with the Focus Filter Suite app on this phone. The app blocks Firefox unless this extension is running and allowed in private windows, and keeps a backup of your rules so a reinstall brings them back. In the app open Status &gt; Browser extension, tap the token to copy it, and paste it here. There is no off switch on purpose: turning the extension off is what the app notices.</div>
+      <div class="hint" style="margin-top:0">Pairs this browser with the Focus Filter Suite app on this phone. The app blocks <span data-b="name">Edge</span> unless this extension is running and allowed in <span data-b="private">InPrivate windows</span>, and keeps a backup of your rules so a reinstall brings them back. In the app open Status &gt; Browser extension, tap the token to copy it, and paste it here. There is no off switch on purpose: turning the extension off is what the app notices.</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
         <input type="text" id="pixel-token" autocomplete="off" style="flex:1;min-width:220px">
         <button type="button" id="pixel-save">Save token</button>

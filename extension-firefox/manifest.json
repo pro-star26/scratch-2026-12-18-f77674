@@ -16,6 +16,7 @@
   ],
   "background": {
     "scripts": [
+      "browser.js",
       "clock.js",
       "quiet-core.js",
       "limits-core.js",

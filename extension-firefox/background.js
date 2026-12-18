@@ -267,7 +267,7 @@ async function updateBadge() {
       const allowed = await new Promise((res) => {
         try { const p = chrome.extension.isAllowedIncognitoAccess(res); if (p && p.then) p.then(res, () => res(true)); } catch (e) { res(true); }
       });
-      if (allowed === false) problems.push("private windows are not covered (allow the extension there in Add-ons)");
+      if (allowed === false) problems.push("private windows are not covered (allow the extension there: " + ((self.FFS_BROWSER && self.FFS_BROWSER.words.privateHow) || "the browser's extension settings") + ")");
     } catch (e) { /* ignore */ }
     try {
       const ps = ((await chrome.storage.local.get("ffs_pixel_state")).ffs_pixel_state) || {};
@@ -1192,7 +1192,8 @@ function installSnapchatUserAgentFix() {
   }
 }
 
-installSnapchatUserAgentFix();
+// Firefox only (browser.js says which browser this is): Edge and Chrome are let in by Snapchat as they are.
+if (self.FFS_BROWSER && self.FFS_BROWSER.id === "firefox") installSnapchatUserAgentFix();
 
 // ---------- Website time limits: usage counter ----------
 // Time used today lives in storage.local (per device) as

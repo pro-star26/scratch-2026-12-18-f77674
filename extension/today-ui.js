@@ -152,9 +152,7 @@
     });
     if (ctx.priv === false && showPrivHelp) {
       const h = row(); h.classList.add("ffs-td-issue");
-      h.appendChild(el("span", "ffs-td-grow", isEdge()
-        ? "Open edge://extensions, choose Details under Focus Filter Suite, then switch on Allow in InPrivate."
-        : "Open the Add-ons page (menu, then Add-ons and themes), choose Focus Filter Suite, then set Run in Private Windows to Allow."));
+      h.appendChild(el("span", "ffs-td-grow", FFS_BROWSER.words.privateSteps));
       c.appendChild(h);
     }
     try {
