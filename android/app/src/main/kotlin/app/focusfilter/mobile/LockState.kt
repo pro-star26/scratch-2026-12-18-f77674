@@ -6,6 +6,8 @@ import android.app.usage.UsageStatsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -78,32 +80,59 @@ object LockState {
         false
     }
 
-    /** Apps that are never covered besides the core's fixed list: this app, launchers, keyboards and the chosen dialer. */
+    /** Apps that are never covered besides the core's fixed list: this app, the launcher in use, the phone's own
+     *  keyboards (and the chosen one) and the chosen dialer. Any other app that merely says it is a launcher or a
+     *  keyboard is covered like everything else (before, every one was exempt, so installing a second launcher or a
+     *  keyboard app was a way past the lock). */
     @Synchronized
     fun exemptPackages(ctx: Context): Set<String> {
-        val nowMs = Clock.now()
-        if (nowMs - exemptAt < 60_000L && exemptCache.isNotEmpty()) return exemptCache
-        val set = HashSet<String>()
-        set.add(ctx.packageName)
-        try {
-            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-            ctx.packageManager.queryIntentActivities(home, 0).forEach { set.add(it.activityInfo.packageName) }
-            ctx.packageManager.queryIntentServices(Intent("android.view.InputMethod"), 0).forEach { set.add(it.serviceInfo.packageName) }
-        } catch (e: Exception) {
-            // keep what we have
-        }
+        val up = android.os.SystemClock.elapsedRealtime()
+        if (up - exemptAt in 0 until 60_000L && exemptCache.isNotEmpty()) return exemptCache
+        val set = HashSet(trustedHomeAndKeyboards(ctx))
         try {
             (ctx.getSystemService(Context.TELECOM_SERVICE) as TelecomManager).defaultDialerPackage?.let { set.add(it) }
         } catch (e: Exception) {
             // no dialer info
         }
         exemptCache = set
-        exemptAt = nowMs
+        exemptAt = up
         return set
     }
 
     private var exemptCache: Set<String> = emptySet()
     private var exemptAt = 0L
+
+    /**
+     * This app, the launcher in use and the keyboards that came with the phone (or the one picked in Settings).
+     * Shared by the accessibility service and the lock service so the two can't drift apart. When no default launcher
+     * is chosen (Android would show a chooser), only launchers that came with the phone count.
+     */
+    fun trustedHomeAndKeyboards(ctx: Context): Set<String> {
+        val set = HashSet<String>()
+        set.add(ctx.packageName)
+        val pm = ctx.packageManager
+        fun isSystemApp(p: String): Boolean = try {
+            pm.getApplicationInfo(p, 0).flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+        } catch (e: Exception) { false }
+        try {
+            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            val chosen = pm.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+            if (chosen != null && chosen != "android") set.add(chosen)
+            else pm.queryIntentActivities(home, 0).forEach { ri -> ri.activityInfo.packageName.let { if (isSystemApp(it)) set.add(it) } }
+        } catch (e: Exception) {
+            // keep what we have
+        }
+        try {
+            val chosenIme = AndroidSettings.Secure.getString(ctx.contentResolver, AndroidSettings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
+            if (!chosenIme.isNullOrEmpty()) set.add(chosenIme)
+            pm.queryIntentServices(Intent("android.view.InputMethod"), 0).forEach { ri ->
+                ri.serviceInfo.packageName.let { if (isSystemApp(it)) set.add(it) }
+            }
+        } catch (e: Exception) {
+            // keep what we have
+        }
+        return set
+    }
 
     // ---- foreground app, from Usage access (works while the accessibility service is off)
     private var lastFg: String? = null
@@ -113,8 +142,12 @@ object LockState {
     @Synchronized
     fun foreground(ctx: Context): String? {
         if (!usageGranted(ctx)) { lastFg = null; lastScan = 0L; return null }
-        val now = Clock.now()
-        val from = if (lastScan == 0L) now - 5 * 60_000L else lastScan - 2_000L
+        // Android stamps usage events with the phone's own clock, so the query must use that clock too, not the
+        // trusted Clock.now(): with the phone set ahead, a trusted "now" would end the window before every recent event
+        // and the app in front would never be seen. If the phone clock moved since the last scan (back, or far ahead),
+        // look at the last five minutes again.
+        val now = System.currentTimeMillis()
+        val from = if (lastScan == 0L || lastScan > now || now - lastScan > 10 * 60_000L) now - 5 * 60_000L else lastScan - 2_000L
         try {
             val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
             val events = usm.queryEvents(from, now)

@@ -777,29 +777,13 @@ class GuardService : AccessibilityService() {
 
     /** Home screens, keyboards, system UI and this app itself are never blocked, so the phone stays usable. */
     private fun isSystemExempt(pkg: String): Boolean {
-        val now = Clock.now()
-        if (now - exemptCachedAt > 60_000L || exemptCache.isEmpty()) {
-            val set = HashSet<String>()
-            set.add(packageName)
-            set.add("com.android.systemui")
-            set.add("android")
-            try {
-                // Only the launcher you are using and keyboards that came with the phone (or the one you picked) are exempt:
-                // any other app that merely says it is a launcher or a keyboard is blocked like everything else.
-                val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-                packageManager.resolveActivity(home, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName?.let { set.add(it) }
-                val chosenIme = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
-                if (!chosenIme.isNullOrEmpty()) set.add(chosenIme)
-                packageManager.queryIntentServices(Intent("android.view.InputMethod"), 0).forEach { ri ->
-                    val p = ri.serviceInfo.packageName
-                    val fl = try { packageManager.getApplicationInfo(p, 0).flags } catch (e: Exception) { 0 }
-                    if (fl and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0) set.add(p)
-                }
-            } catch (e: Exception) {
-                // keep what we have
-            }
-            exemptCache = set
-            exemptCachedAt = now
+        // Monotonic, so a clock that moves (or is corrected backwards) can't stop the list from refreshing.
+        val up = android.os.SystemClock.elapsedRealtime()
+        if (up - exemptCachedAt !in 0 until 60_000L || exemptCache.isEmpty()) {
+            // Only the launcher you are using and keyboards that came with the phone (or the one you picked) are exempt:
+            // any other app that merely says it is a launcher or a keyboard is blocked like everything else.
+            exemptCache = LockState.trustedHomeAndKeyboards(this) + setOf("com.android.systemui", "android")
+            exemptCachedAt = up
         }
         return pkg in exemptCache
     }
