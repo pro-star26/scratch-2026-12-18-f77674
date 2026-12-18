@@ -14,7 +14,8 @@
 //   adding a limit, lowering one, restoring a paused one  -> instant (tightens)
 //   raising a limit, pausing one                           -> delayed (loosens)
 //   deleting an already-paused one                         -> instant (nothing enforced)
-var FFSLimits = (function () {
+// Listed by several content-script entries: parsed once per page, then reused.
+var FFSLimits = (typeof FFSLimits !== "undefined" && FFSLimits) || (function () {
   "use strict";
 
   var MAX_MINUTES = 1440;

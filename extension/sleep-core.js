@@ -21,6 +21,7 @@
 // exclusive.
 
 (function (root) {
+  if (root.FFSSleep) return; // listed by several content-script entries: once per page is enough
   "use strict";
 
   const MAX_ENTRIES = 12;                    // keeps the synced settings object comfortably small

@@ -25,7 +25,8 @@
 // Rules run top to bottom. `block` and `allow` are final (first match wins);
 // `hide`, `check` and `limit` stack. `check` asks the page check about those
 // categories and blocks if one matches.
-var FFSRules = (function () {
+// Listed by several content-script entries: parsed once per page, then reused.
+var FFSRules = (typeof FFSRules !== "undefined" && FFSRules) || (function () {
   "use strict";
 
   var L = (typeof FFSLimits !== "undefined" ? FFSLimits : null);

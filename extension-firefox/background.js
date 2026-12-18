@@ -14,7 +14,7 @@
 //      anything whose time has come, so it happens even if the options
 //      page isn't open.
 
-const MODEL = "claude-haiku-4-5-20251001"; // fast tier: instant title/channel/description checks, Reddit, web (proven)
+const MODEL = "claude-haiku-5-5"; // fast tier: instant title/channel/description checks, Reddit, web (proven)
 const MODEL_STRONG = "claude-sonnet-5-5";  // strong tier: YouTube transcript pass (the ambiguous cases)
 function allowedLine(allowed) {
   const a = (allowed || []).filter(Boolean);
@@ -22,7 +22,7 @@ function allowedLine(allowed) {
 }
 
 const BROAD = "Treat each blocked category as a topic area that includes closely related things: its competitions, teams, players, jargon and abbreviations (for example UCL means the Champions League for football), plus highlights, clips, news, analysis and discussion about it. ";
-const MODEL_FALLBACK = "claude-haiku-4-5-20251001"; // used if an API key/account can't use the above
+const MODEL_FALLBACK = "claude-haiku-5-5"; // used if an API key/account can't use the above
 // Bump the suffix to discard every saved verdict at once (2.25.7: verdicts saved
 // while a misbehaving model was in use were being reused forever).
 const CLASSIFY_CACHE_KEY = "ffs_classify_cache_v3";
@@ -879,7 +879,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (intentCache.size > 400) intentCache.clear();
       intentCache.set(key, off);
       sendResponse({ off });
-    })().catch(() => sendResponse({ off: false }));
+    })().catch(() => sendResponse({ error: true })); // the page shows "Couldn't check" with Retry: never let through
     return true;
   }
 

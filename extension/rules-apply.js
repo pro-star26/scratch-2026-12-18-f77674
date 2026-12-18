@@ -5,7 +5,8 @@
 // Once sites.rules.migrated is true, the written rules are the ONLY source of
 // blocking: the old per-site switches and lists are left in storage untouched
 // (as a backup) but no longer read. Until then the old settings still apply.
-var FFSApply = (function () {
+// Listed by several content-script entries: parsed once per page, then reused.
+var FFSApply = (typeof FFSApply !== "undefined" && FFSApply) || (function () {
   "use strict";
 
   var L = typeof FFSLimits !== "undefined" ? FFSLimits : null;

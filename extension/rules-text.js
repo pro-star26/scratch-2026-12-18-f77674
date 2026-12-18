@@ -26,7 +26,8 @@
 // subdomain or path part adds specificity; a rule with no website, or
 // `otherwise`, is the least specific). `unblock` / `unallow` cancel a `block` /
 // `allow` of the same or broader scope. At equal specificity, block beats allow.
-var FFSRulesText = (function () {
+// Listed by several content-script entries: parsed once per page, then reused.
+var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (function () {
   "use strict";
 
   var L = (typeof FFSLimits !== "undefined" ? FFSLimits : null);
