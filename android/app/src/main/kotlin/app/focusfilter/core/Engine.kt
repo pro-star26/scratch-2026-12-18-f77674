@@ -327,12 +327,13 @@ object Engine {
         if (s.friendKey.isNotEmpty()) {
             if (s.friendLockUntil > now) return Outcome.Rejected(s, "Too many wrong codes. Try again in ${formatSeconds((s.friendLockUntil - now + 999) / 1000)}.")
             if (code == null) return Outcome.Rejected(s, NEEDS_CODE)
-            if (!Totp.verify(s.friendKey, code, now)) {
+            val step = Totp.acceptStep(s.friendKey, code, now, s.friendLastStep)
+            if (step == null) {
                 val fails = s.friendFails + 1
                 val locked = if (fails >= 5) s.copy(friendFails = 0, friendLockUntil = now + 30 * 60_000L) else s.copy(friendFails = fails)
                 return Outcome.Rejected(locked, if (fails >= 5) "Wrong code. No more tries for 30 minutes." else "That code isn't right.")
             }
-            s1 = s.copy(friendFails = 0)
+            s1 = s.copy(friendFails = 0, friendLastStep = step)
         }
         if (s1 !== s) return requestChecked(s1, c, now, zone)
         return requestChecked(s, c, now, zone)

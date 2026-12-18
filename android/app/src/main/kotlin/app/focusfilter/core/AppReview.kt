@@ -17,11 +17,14 @@ object AppReview {
     /** Weakest to strongest. Moving down the list is a loosening. */
     data class ModelOption(val id: String, val name: String, val blurb: String)
     val models = listOf(
-        ModelOption("claude-haiku-4-5-20251001", "Haiku", "Cheapest."),
+        ModelOption("claude-haiku-5-5", "Haiku", "Cheapest."),
         ModelOption("claude-sonnet-5-5", "Sonnet", "More accurate, costs more.")
     )
     const val MODEL = "claude-sonnet-5-5"
-    fun tier(id: String): Int = models.indexOfFirst { it.id == id }
+    /** Older saved IDs that now mean a listed model. */
+    private val renamed = mapOf("claude-haiku-4-5-20251001" to "claude-haiku-5-5", "claude-haiku-4-5" to "claude-haiku-5-5")
+    fun canonical(id: String): String = renamed[id] ?: id
+    fun tier(id: String): Int = models.indexOfFirst { it.id == canonical(id) }
     fun modelLabel(id: String): String = models.firstOrNull { it.id == id }?.name ?: id
     const val MAX_BATCH = 25
     const val MAX_KEY = 200

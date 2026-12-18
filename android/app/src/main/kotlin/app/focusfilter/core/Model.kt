@@ -297,7 +297,9 @@ data class Settings(
     /** The friend's code key (base32), or empty. With one set, loosening needs a code from the friend's authenticator. */
     val friendKey: String = "",
     val friendFails: Int = 0,
-    val friendLockUntil: Long = 0L
+    val friendLockUntil: Long = 0L,
+    /** The last friend's-code time step accepted, so the same code can't be used twice. */
+    val friendLastStep: Long = 0L
 ) {
     fun isOn(key: String) = toggles[key] == true
     val protection get() = isOn(Features.GUARD)
@@ -420,6 +422,7 @@ object SettingsCodec {
         if (s.friendKey.isNotEmpty()) m["friendKey"] = s.friendKey
         if (s.friendFails > 0) m["friendFails"] = s.friendFails
         if (s.friendLockUntil > 0L) m["friendLockUntil"] = s.friendLockUntil
+        if (s.friendLastStep > 0L) m["friendLastStep"] = s.friendLastStep
         m["aiSince"] = s.aiSince
         m["aiBlocked"] = s.aiBlocked
         m["aiOk"] = s.aiOk
@@ -493,7 +496,7 @@ object SettingsCodec {
         val freezeWindow = (root["freezeWindow"] as? String)?.takeIf { Freeze.parse(it) != null } ?: d.freezeWindow
         val aiKey = (root["aiKey"] as? String)?.takeIf { Engine.validAiKey(it) } ?: ""
         val aiRules = (root["aiRules"] as? String)?.takeIf { it.isNotBlank() && it.length <= AppReview.MAX_RULES } ?: d.aiRules
-        val aiModel = (root["aiModel"] as? String)?.takeIf { AppReview.tier(it) >= 0 } ?: d.aiModel
+        val aiModel = (root["aiModel"] as? String)?.let { AppReview.canonical(it) }?.takeIf { AppReview.tier(it) >= 0 } ?: d.aiModel
         val sessions = LinkedHashMap<String, Session>()
         (root["sessions"] as? Map<*, *>)?.forEach { (k, v) ->
             val e = ((v as? Map<*, *>)?.get("e") as? Number)?.toLong()
@@ -564,6 +567,7 @@ object SettingsCodec {
             friendKey = friendKey,
             friendFails = ((root["friendFails"] as? Number)?.toInt() ?: 0).coerceIn(0, 1000),
             friendLockUntil = ((root["friendLockUntil"] as? Number)?.toLong() ?: 0L).coerceAtLeast(0L),
+            friendLastStep = ((root["friendLastStep"] as? Number)?.toLong() ?: 0L).coerceAtLeast(0L),
             aiSince = aiSince,
             aiBlocked = pkgList("aiBlocked"),
             aiOk = pkgList("aiOk"),

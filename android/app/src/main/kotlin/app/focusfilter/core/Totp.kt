@@ -57,6 +57,19 @@ object Totp {
         return ok
     }
 
+    /**
+     * Like [verify], but a code is accepted only once: returns the time step it matched, which must be later than
+     * [lastStep] (the last one accepted), or null. Storing the result and passing it back refuses a replayed code.
+     */
+    fun acceptStep(secret: String, entered: String, nowMs: Long, lastStep: Long): Long? {
+        val e = entered.filter { it.isDigit() }
+        if (e.length != 6) return null
+        val key = decode(secret) ?: return null
+        val c = nowMs / 1000 / STEP_SECONDS
+        for (d in -1..1) { val st = c + d; if (st > lastStep && code(key, st) == e) return st }
+        return null
+    }
+
     /** The link an authenticator app reads (shown as text to send to the friend; not a QR code). */
     fun uri(secret: String, label: String = "Focus Filter"): String = "otpauth://totp/" + label.replace(" ", "%20") + "?secret=" + secret + "&issuer=" + label.replace(" ", "%20")
 }
