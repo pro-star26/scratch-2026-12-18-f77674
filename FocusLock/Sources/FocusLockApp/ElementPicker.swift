@@ -120,14 +120,14 @@ final class ElementPicker {
         let box = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         box.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue)
         box.isOpaque = false
-        box.backgroundColor = NSColor.systemRed.withAlphaComponent(0.18)
+        box.backgroundColor = Theme.ns.red.withAlphaComponent(0.18)
         box.hasShadow = false
         box.ignoresMouseEvents = true
         box.hidesOnDeactivate = false
         box.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         let border = NSView()
         border.wantsLayer = true
-        border.layer?.borderColor = NSColor.systemRed.cgColor
+        border.layer?.borderColor = Theme.ns.red.cgColor
         border.layer?.borderWidth = 2
         box.contentView = border
         highlight = box

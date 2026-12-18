@@ -36,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private static let openSettingsNotification = Notification.Name("com.focuslock.openSettings")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppearanceChoice.apply(UserDefaults.standard.string(forKey: "appearance") ?? AppearanceChoice.system.rawValue)
         // Only one copy should run. If another is already up (for example the login agent's copy),
         // ask it to show its settings window and quit this one.
         let myPID = ProcessInfo.processInfo.processIdentifier
@@ -390,6 +391,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             window.title = "Focus Filter Suite"
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.setContentSize(NSSize(width: 900, height: 640))
+            window.contentMinSize = SettingsView.minimumSize
             window.isReleasedWhenClosed = false
             window.delegate = self
             window.center()
@@ -643,7 +645,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
     }
 
-    @objc private func openProtectionFromMenu() { model.section = .protection; model.protectionPage = .health; openSettings() }
+    @objc private func openProtectionFromMenu() { model.section = .protection; model.protectionPage = .checks; openSettings() }
     @objc private func openTodayFromMenu() { model.section = .today; openSettings() }
 
     private func headerText(_ status: EngineStatus?) -> String {

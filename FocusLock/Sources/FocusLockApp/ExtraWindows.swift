@@ -48,15 +48,13 @@ struct HistoryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Every change to your rules, newest first. Undo puts the lines back; putting back something stricter is instant, putting back something looser waits the Rules delay like any other change.")
-                .font(.callout).foregroundColor(.secondary)
-            if !message.isEmpty { Text(message).font(.callout).foregroundColor(.orange) }
+            HelpText("Every change to your rules, newest first. Undo puts the lines back; putting back something stricter is instant, putting back something looser waits the Rules delay like any other change.")
+            if !message.isEmpty { Text(message).font(.callout).foregroundColor(Theme.orange) }
             List(entries) { entry in
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(entry.summary).font(.body)
-                        Text("\(entry.at.formatted(date: .abbreviated, time: .shortened)) - \(entry.source)\(entry.undone ? " - undone" : "")")
-                            .font(.caption).foregroundColor(.secondary)
+                        HelpText("\(entry.at.formatted(date: .abbreviated, time: .shortened)) - \(entry.source)\(entry.undone ? " - undone" : "")")
                     }
                     Spacer()
                     Button("Undo") { undo(entry) }.disabled(entry.undone)
@@ -131,7 +129,7 @@ struct StatsView: View {
                         ForEach(report.goals, id: \.label) { goal in
                             HStack {
                                 Image(systemName: goal.met ? "checkmark.circle.fill" : "xmark.circle.fill")
-                                    .foregroundColor(goal.met ? .green : .red)
+                                    .foregroundColor(goal.met ? Theme.green : Theme.red)
                                 Text("\(goal.label): \(Int(goal.usedMinutes.rounded())) of \(goal.limitMinutes) min")
                                 Spacer()
                             }
@@ -145,8 +143,7 @@ struct StatsView: View {
                         }
                         .frame(height: CGFloat(report.intents.count) * 34 + 30)
                     }
-                    Text("Loosening requests: \(report.requests.count) (\(report.appliedCount) went through, \(report.cancelledCount) cancelled). Stops by the AI filter: \(report.filterBlocks).")
-                        .font(.callout).foregroundColor(.secondary)
+                    HelpText("Loosening requests: \(report.requests.count) (\(report.appliedCount) went through, \(report.cancelledCount) cancelled). Stops by the AI filter: \(report.filterBlocks).")
                 }
                 .padding(18)
             } else {
@@ -183,7 +180,7 @@ struct StatsView: View {
     private func stat(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading) {
             Text(value).font(.title2).bold()
-            Text(label).font(.caption).foregroundColor(.secondary)
+            Text(label).font(.caption).foregroundColor(Theme.muted)
         }
     }
 
@@ -197,6 +194,8 @@ struct StatsView: View {
 
 struct PartnerView: View {
     let client: DaemonClient
+    /// Shown under the partner password (the rule sharing that used to be its own page).
+    var footer: AnyView = AnyView(EmptyView())
     @State private var info = PartnerInfo(isSet: false, email: nil, waitingForPartner: [])
     @State private var password = ""
     @State private var confirm = ""
@@ -207,9 +206,8 @@ struct PartnerView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("A partner password is held by someone else. With it set, every change that loosens Focus Filter Suite needs the password as well as the delay: the delay runs first, then the change waits for your partner to type it. Making things stricter never needs it.")
-                    .font(.callout).foregroundColor(.secondary)
-                if !message.isEmpty { Text(message).foregroundColor(.orange) }
+                HelpText("A partner password is held by someone else. With it set, every change that loosens Focus Filter Suite needs the password as well as the delay: the delay runs first, then the change waits for your partner to type it. Making things stricter never needs it.")
+                if !message.isEmpty { Text(message).foregroundColor(Theme.orange) }
                 if !info.isSet {
                     Text("Set it with your partner next to you, and don't keep a note of it.").font(.headline)
                     SecureField("Password", text: $password)
@@ -245,10 +243,11 @@ struct PartnerView: View {
                     }
                     Button("I forgot it (it goes away after 7 days)") { forgot() }
                 }
+                footer
             }
             .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(minWidth: 520, minHeight: 420)
         .onAppear { load() }
     }
 
@@ -314,8 +313,7 @@ struct LocalAIView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Use a model running on this Mac (Ollama) for the AI checks instead of an API key. Nothing leaves your Mac, and there is no key to delete. Install Ollama, then run `ollama pull llama3.2` in Terminal.")
-                .font(.callout).foregroundColor(.secondary)
+            HelpText("Use a model running on this Mac (Ollama) for the AI checks instead of an API key. Nothing leaves your Mac, and there is no key to delete. Install Ollama, then run `ollama pull llama3.2` in Terminal.")
             Toggle("Use the local model for AI checks", isOn: $enabled)
             TextField("Address", text: $host)
             TextField("Model", text: $model)
@@ -324,12 +322,12 @@ struct LocalAIView: View {
                 Text("Local first, Claude when unsure").tag(true)
             }
             .pickerStyle(.segmented).labelsHidden().disabled(!enabled)
-            if !message.isEmpty { Text(message).foregroundColor(.orange) }
+            if !message.isEmpty { Text(message).foregroundColor(Theme.orange) }
             HStack {
                 Button("Check connection") { check() }
                 Button("Save") { save() }
             }
-            Text("With an API key saved, Claude answers whenever the local model can't. Asking Claude less (local first, then local only) waits the AI delay, and asking it more is instant. With no key, turning it off waits.").font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+            HelpText("With an API key saved, Claude answers whenever the local model can't. Asking Claude less (local first, then local only) waits the AI delay, and asking it more is instant. With no key, turning it off waits.")
             Spacer()
         }
         .padding(18)

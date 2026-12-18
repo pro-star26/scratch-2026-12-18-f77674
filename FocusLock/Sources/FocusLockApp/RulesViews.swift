@@ -74,20 +74,19 @@ struct LimitsTab: View {
     var body: some View {
         Form {
             Section("Daily time limits") {
-                Text("A limit blocks an app for the rest of the day once you have used it for that long. Time is counted while the app is in front, and starts again at midnight. Setting a lower limit, or adding one, is instant. Raising a limit, or pausing one, waits the Rules delay, and a paused limit stays listed so you can switch it back on.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                HelpText("A limit blocks an app for the rest of the day once you have used it for that long. Time is counted while the app is in front, and starts again at midnight. Setting a lower limit, or adding one, is instant. Raising a limit, or pausing one, waits the Rules delay, and a paused limit stays listed so you can switch it back on.")
 
                 if rows.isEmpty {
-                    Text("No limits yet.").foregroundColor(.secondary)
+                    Text("No limits yet.").foregroundColor(Theme.muted)
                 }
                 ForEach(rows) { row in
                     limitRow(row)
                 }
 
-                HStack {
+                FlowRow(spacing: 8) {
                     TextField("App name, like Steam or Discord", text: $appName)
                         .onSubmit(add)
+                        .frame(minWidth: 220, idealWidth: 260)
                     Menu("Pick") {
                         ForEach(installed, id: \.key) { app in
                             Button(app.name) { appName = app.name }
@@ -105,6 +104,7 @@ struct LimitsTab: View {
                     }
                     Button("Add limit", action: add)
                         .disabled(!reachable || appName.trimmingCharacters(in: .whitespaces).isEmpty || minutes < 1)
+                        .fixedSize()
                 }
             }
 
@@ -126,7 +126,7 @@ struct LimitsTab: View {
                 if usage.isEmpty {
                     Text("Nothing counted yet. The Focus Filter Suite app reports which app is in front, so keep it running.")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.muted)
                 }
                 ForEach(usage.prefix(8)) { entry in
                     LabeledContent(entry.name) { Text(RuleParserFormat.minutes(entry.minutes)).monospacedDigit() }
@@ -149,16 +149,16 @@ struct LimitsTab: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Image(systemName: over ? "hourglass.bottomhalf.filled" : "hourglass")
-                    .foregroundColor(over ? .red : .secondary)
+                    .foregroundColor(over ? Theme.red : Theme.muted)
                 Text(row.app).font(.headline)
-                Text(RuleParser.formatDuration(row.minutes) + " a day").foregroundColor(.secondary)
+                Text(RuleParser.formatDuration(row.minutes) + " a day").foregroundColor(Theme.muted)
                 if let condition = row.condition {
-                    Text("when " + condition).font(.caption).foregroundColor(.secondary)
+                    Text("when " + condition).font(.caption).foregroundColor(Theme.muted)
                 }
                 Spacer()
                 if let waiting = model.pendingChange({ isRemoval($0, of: row.line) }) {
                     Text("Pausing in \(OverlayController.format(waiting.remaining))")
-                        .font(.caption).monospacedDigit().foregroundColor(.orange)
+                        .font(.caption).monospacedDigit().foregroundColor(Theme.orange)
                     Button("Keep") { model.cancelChange(waiting.id) }.controlSize(.small)
                 } else {
                     if row.isPlain {
@@ -168,11 +168,11 @@ struct LimitsTab: View {
                 }
             }
             ProgressView(value: min(spent, Double(row.minutes)), total: Double(max(row.minutes, 1)))
-                .tint(over ? .red : .accentColor)
+                .tint(over ? Theme.red : Theme.accent)
             Text(over ? "Blocked for the rest of today (\(RuleParserFormat.minutes(spent)) used)"
                       : "\(RuleParserFormat.minutes(spent)) used, \(RuleParserFormat.minutes(Double(row.minutes) - spent)) left")
                 .font(.caption)
-                .foregroundColor(over ? .red : .secondary)
+                .foregroundColor(over ? Theme.red : Theme.muted)
             if editing == row.line {
                 HStack {
                     TextField("", value: $editMinutes, format: .number)
@@ -188,7 +188,7 @@ struct LimitsTab: View {
                      ? "Lower: applies at once."
                      : "Higher: the old limit stays until the Rules delay has passed.")
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.muted)
             }
         }
         .padding(.vertical, 4)
@@ -207,7 +207,7 @@ enum RuleParserFormat {
 
 struct RulesTab: View {
     @ObservedObject var model: SettingsModel
-    @StateObject private var order = SectionOrder("rules", [("rules", "Your rules"), ("meaning", "What your rules mean"), ("paused", "Paused rules"), ("manual", "Writing rules by hand"), ("delay", "Delay"), ("old", "Old Apps list"), ("schedules", "Schedules"), ("locks", "Locks")])
+    @StateObject private var order = SectionOrder("rules", [("rules", "Your rules"), ("meaning", "What your rules mean"), ("paused", "Paused rules"), ("manual", "Writing rules by hand"), ("delay", "Delay"), ("old", "Old Apps list"), ("schedules", "Schedules")])
     @State private var text = ""
     @State private var loadedOnce = false
     /// The saved lines the editor was last brought up to date with.
@@ -327,16 +327,13 @@ struct RulesTab: View {
         case "delay": delaySection
         case "old": oldSection
         case "schedules": schedulesSection
-        case "locks": locksSection
         default: EmptyView()
         }
     }
 
     @ViewBuilder private var rulesSection: some View {
         Section("Your rules") {
-            Text("One rule per line. Anything stricter applies at once; allow, unblock and uncheck rules, and removing a rule, wait the Rules delay (a line may add `delay 2h` to wait longer).")
-                .font(.caption)
-                .foregroundColor(.secondary)
+            HelpText("One rule per line. Anything stricter applies at once; allow, unblock and uncheck rules, and removing a rule, wait the Rules delay (a line may add `delay 2h` to wait longer).")
             TextEditor(text: $text)
                 .font(.system(.body, design: .monospaced))
                 .frame(minHeight: 150)
@@ -345,27 +342,30 @@ struct RulesTab: View {
                 ForEach(problems, id: \.0) { number, message in
                     Label("Line \(number): \(message)", systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)
-                        .foregroundColor(.orange)
+                        .foregroundColor(Theme.orange)
                 }
             }
-            HStack {
+            // Two rows: what you can add (wraps in a narrow window), then saving. Buttons keep their natural size.
+            FlowRow(spacing: 8) {
                 Button("New rule...") { model.showNewRule = true }.disabled(!reachable)
-                Button("Pick an element to cover...") { model.onPickElement?() }.disabled(!reachable)
                 Button("Add app...") {
                     if let line = model.appRuleLine() { text += (text.isEmpty || text.hasSuffix("\n") ? "" : "\n") + line }
                 }.disabled(!reachable)
-                Button("Weekly report...") { model.onShowReport?() }.disabled(!reachable)
-                Button("Why was this blocked?...") { model.onShowBlockLog?() }.disabled(!reachable)
-                Text("Click a part, or drag a box (for apps like Obsidian that don't expose their parts)")
-                    .font(.caption).foregroundColor(.secondary)
+                Button("Cover part of an app...") { model.onPickElement?() }
+                    .disabled(!reachable)
+                    .help("Click a part, or drag a box (for apps like Obsidian that don't expose their parts)")
+            }
+            HStack(spacing: 8) {
                 if changed {
                     Text("\(changes.add.count) to add, \(changes.remove.count) to remove")
-                        .font(.caption).foregroundColor(.secondary)
+                        .font(.caption).foregroundColor(Theme.muted)
+                        .lineLimit(1)
                 }
-                Spacer()
-                Button("Revert") { text = saved.lines.joined(separator: "\n") }.disabled(!changed)
+                Spacer(minLength: 8)
+                Button("Revert") { text = saved.lines.joined(separator: "\n") }.disabled(!changed).fixedSize()
                 Button("Apply rules") { applyRules() }
-                .disabled(!reachable || !changed || !problems.isEmpty)
+                    .disabled(!reachable || !changed || !problems.isEmpty)
+                    .fixedSize()
             }
         }
     }
@@ -373,7 +373,7 @@ struct RulesTab: View {
     @ViewBuilder private var meaningSection: some View {
         Section("What your rules mean") {
             let lines = saved.lines
-            if lines.isEmpty { Text("No rules yet.").foregroundColor(.secondary) }
+            if lines.isEmpty { Text("No rules yet.").foregroundColor(Theme.muted) }
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 let defs = RuleParser.buildDefs(lines)
                 let groups = RuleParser.groupTable(lines)
@@ -381,22 +381,22 @@ struct RulesTab: View {
                     switch RuleParser.parseLine(RuleParser.expandGroups(line, table: groups), defs: defs) {
                     case .rule(let rule): Text(RuleText.describe(rule))
                     case .define(let name, let when): Text("`\(name)` means \(RuleText.describeCondition(when))")
-                    case .comment: Text(line).foregroundColor(.secondary)
+                    case .comment: Text(line).foregroundColor(Theme.muted)
                     case .blank: EmptyView()
-                    case .error(let message): Text(message).foregroundColor(.orange)
+                    case .error(let message): Text(message).foregroundColor(Theme.orange)
                     }
                     if let waiting = pendingFor(line) {
                         Text("Changing in \(OverlayController.format(waiting.remaining))")
-                            .font(.caption).monospacedDigit().foregroundColor(.orange)
+                            .font(.caption).monospacedDigit().foregroundColor(Theme.orange)
                     }
                 }
             }
             if let waitingAdds = model.status?.pending.filter({ if case .addRuleLine = $0.action { return true }; return false }), !waitingAdds.isEmpty {
                 ForEach(waitingAdds) { change in
                     HStack {
-                        Text(change.summary).foregroundColor(.orange)
+                        Text(change.summary).foregroundColor(Theme.orange)
                         Spacer()
-                        Text(OverlayController.format(change.remaining)).monospacedDigit().foregroundColor(.orange)
+                        Text(OverlayController.format(change.remaining)).monospacedDigit().foregroundColor(Theme.orange)
                         Button("Cancel") { model.cancelChange(change.id) }.controlSize(.small)
                     }
                 }
@@ -439,8 +439,7 @@ struct RulesTab: View {
     @ViewBuilder private var oldSection: some View {
         if !model.draft.blockedApps.isEmpty {
             Section("Old Apps list") {
-                Text("These came from the Apps tab, which rules replace. They still block during locks. Turn them into rules, and the old entries are removed once the Apps delay has passed.")
-                    .font(.caption).foregroundColor(.secondary)
+                HelpText("These came from the Apps tab, which rules replace. They still block during locks. Turn them into rules, and the old entries are removed once the Apps delay has passed.")
                 ForEach(model.draft.blockedApps, id: \.self) { app in
                     Text(app.displayName + (app.scriptContains != nil ? " (command)" : ""))
                 }
@@ -455,9 +454,6 @@ struct RulesTab: View {
         }
     }
 
-    @ViewBuilder private var locksSection: some View {
-        LockSections(model: model)
-    }
 
     var body: some View {
         Form {

@@ -34,7 +34,7 @@ final class OverlayController: NSObject {
         reasonLabel.font = .systemFont(ofSize: 15)
         reasonLabel.textColor = NSColor.white.withAlphaComponent(0.6)
         errorLabel.font = .systemFont(ofSize: 13)
-        errorLabel.textColor = NSColor.systemRed
+        errorLabel.textColor = Theme.ns.red
         endLabel.font = .systemFont(ofSize: 15)
         endLabel.textColor = NSColor.white.withAlphaComponent(0.8)
         endButton.bezelStyle = .rounded
@@ -100,7 +100,7 @@ final class OverlayController: NSObject {
     }
 
     func showError(_ message: String) {
-        errorLabel.textColor = NSColor.systemRed
+        errorLabel.textColor = Theme.ns.red
         errorLabel.stringValue = message
     }
 

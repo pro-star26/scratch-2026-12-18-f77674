@@ -28,7 +28,8 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var aiApps: [AIAppView] = []
     /// Which page of the main window is open, and the other bits of navigation.
     @Published var section: AppSection = .today
-    @Published var protectionPage: ProtectionPage = .health
+    @Published var protectionPage: ProtectionPage = .checks
+    @Published var settingsPage: SettingsPage = .look
     @Published var showNewRule = false
     @Published private(set) var health: ProtectionHealth?
     @Published private(set) var accessibilityOK = AX.trusted

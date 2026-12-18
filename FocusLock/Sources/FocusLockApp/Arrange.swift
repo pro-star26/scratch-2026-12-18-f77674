@@ -77,7 +77,7 @@ struct LocalModelWarning: View {
         VStack(alignment: .leading, spacing: 0) {
             if !message.isEmpty {
                 Label(message, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundColor(.orange)
+                    .foregroundColor(Theme.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -118,11 +118,11 @@ struct AIAnswersCard: View {
                 }
                 if let saved = a.saved, a.local > 0 {
                     Text(saved < 0.01 ? "Local saved under 1c (estimate)" : String(format: "Local saved about $%.2f (estimate)", saved))
-                        .font(.caption).foregroundColor(.secondary)
+                        .font(.caption).foregroundColor(Theme.muted)
                 }
                 if let who = a.lastWho, let at = a.lastAt {
                     Text("Last check: " + (who == "local" ? "local model" : "Claude") + " at " + at.formatted(date: .omitted, time: .shortened))
-                        .font(.caption).foregroundColor(.secondary)
+                        .font(.caption).foregroundColor(Theme.muted)
                 }
             }
         }
@@ -133,7 +133,7 @@ struct AIAnswersCard: View {
     private func figure(_ number: Int, _ what: String) -> some View {
         VStack(alignment: .leading) {
             Text("\(number)").font(.title2).bold()
-            Text(what).font(.caption).foregroundColor(.secondary)
+            Text(what).font(.caption).foregroundColor(Theme.muted)
         }
     }
 

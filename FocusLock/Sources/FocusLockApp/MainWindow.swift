@@ -6,7 +6,9 @@ import FocusLockCore
 // MARK: - The pages of the main window
 
 enum AppSection: String, CaseIterable, Codable, Identifiable {
-    case today, rules, protection, history, sharing, settings
+    // The suite's five tabs, in this order, on every app (SUITE-SPEC.md §2). The old Sharing page now lives in
+    // Protection > Partner and Settings > Sync.
+    case today, rules, protection, history, settings
 
     var id: String { rawValue }
 
@@ -16,7 +18,6 @@ enum AppSection: String, CaseIterable, Codable, Identifiable {
         case .rules: return "Rules"
         case .protection: return "Protection"
         case .history: return "History"
-        case .sharing: return "Backup & sharing"
         case .settings: return "Settings"
         }
     }
@@ -27,7 +28,6 @@ enum AppSection: String, CaseIterable, Codable, Identifiable {
         case .rules: return "text.badge.checkmark"
         case .protection: return "checkmark.shield"
         case .history: return "clock.arrow.circlepath"
-        case .sharing: return "square.and.arrow.up.on.square"
         case .settings: return "gearshape"
         }
     }
@@ -35,12 +35,11 @@ enum AppSection: String, CaseIterable, Codable, Identifiable {
     /// What the page is for, in plain words (shown when arranging the sidebar).
     var blurb: String {
         switch self {
-        case .today: return "What is blocked now, what is waiting, and what needs attention."
+        case .today: return "Your devices, what is blocked now and what is waiting."
         case .rules: return "What is blocked, limited or locked, and when."
-        case .protection: return "Is everything switched on and working, browsers, and the partner password."
-        case .history: return "Changes you made (with undo), your stats, and why things were blocked."
-        case .sharing: return "Bring rules in from the browser extension or a shared file, or send yours out."
-        case .settings: return "AI, the order of this sidebar, and help."
+        case .protection: return "Checks, this Mac, browsers and your partner."
+        case .history: return "Changes with undo, streaks and stats."
+        case .settings: return "Look, sync, AI, data and help."
         }
     }
 }
@@ -100,6 +99,8 @@ final class SidebarLayout: ObservableObject {
 // MARK: - Window root
 
 struct SettingsView: View {
+    /// Small enough for a 13-inch screen next to another window; every row below wraps instead of squashing.
+    static let minimumSize = CGSize(width: 760, height: 520)
     @ObservedObject var model: SettingsModel
     @StateObject private var layout = SidebarLayout()
 
@@ -121,7 +122,7 @@ struct SettingsView: View {
                                 Text("\(badge(for: section))")
                                     .font(.caption2).bold()
                                     .padding(.horizontal, 6).padding(.vertical, 1)
-                                    .background(Capsule().fill(Color.orange.opacity(0.85)))
+                                    .background(Capsule().fill(Theme.orange.opacity(0.85)))
                                     .foregroundColor(.white)
                             }
                         }
@@ -129,7 +130,7 @@ struct SettingsView: View {
                     }
                     .buttonStyle(.plain)
                     .padding(.vertical, 2)
-                    .listRowBackground(model.section == section ? Color.accentColor.opacity(0.22) : Color.clear)
+                    .listRowBackground(model.section == section ? Theme.accent.opacity(0.22) : Color.clear)
                 }
                 .onMove { layout.moveVisible(from: $0, to: $1) }
             }
@@ -148,7 +149,9 @@ struct SettingsView: View {
                 }
             }
         }
-        .frame(minWidth: 800, minHeight: 560)
+        .frame(minWidth: SettingsView.minimumSize.width, minHeight: SettingsView.minimumSize.height)
+        .tint(Theme.accent)
+        .accentColor(Theme.accent)
         .onAppear { model.refreshHealth(force: true) }
     }
 
@@ -176,7 +179,6 @@ struct SettingsView: View {
         case .rules: EmptyView()
         case .protection: ProtectionView(model: model)
         case .history: HistorySection(model: model)
-        case .sharing: SharingView(model: model)
         case .settings: SettingsSection(model: model, layout: layout)
         }
     }
@@ -196,21 +198,21 @@ struct PendingStrip: View {
             VStack(alignment: .leading, spacing: 6) {
                 if !compact {
                     Text("Waiting to take effect").font(.headline)
-                    Text("Loosening anything waits out the delay you set. Until then the old rule still applies, and you can cancel at any time.")
-                        .font(.caption).foregroundColor(.secondary)
+                    HelpText("Loosening anything waits out the delay you set. Until then the old rule still applies, and you can cancel at any time.")
                 }
                 ForEach(compact ? Array(waiting.prefix(2)) : waiting) { change in
                     HStack(spacing: 8) {
                         Image(systemName: change.awaitingPartner == true ? "person.badge.key" : "clock")
-                            .foregroundColor(.orange)
+                            .fixedSize()
+                            .foregroundColor(Theme.orange)
                         Text(change.summary).lineLimit(1)
                         Spacer()
                         if change.awaitingPartner == true {
-                            Text("waiting for your partner").foregroundColor(.orange)
+                            Text("waiting for your partner").foregroundColor(Theme.orange)
                         } else {
-                            Text(OverlayController.format(change.remaining)).monospacedDigit().foregroundColor(.orange)
+                            Text(OverlayController.format(change.remaining)).monospacedDigit().foregroundColor(Theme.orange)
                         }
-                        Button("Cancel") { model.cancelChange(change.id) }.controlSize(.small)
+                        Button("Cancel") { model.cancelChange(change.id) }.controlSize(.small).fixedSize()
                     }
                     .font(compact ? .caption : .callout)
                 }
@@ -221,7 +223,7 @@ struct PendingStrip: View {
             }
             .padding(compact ? 8 : 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.orange.opacity(0.12))
+            .background(Theme.orange.opacity(0.12))
             .cornerRadius(compact ? 0 : 8)
         }
     }
@@ -232,7 +234,7 @@ struct PendingStrip: View {
 struct TodayView: View {
     @ObservedObject var model: SettingsModel
     @AppStorage("setupChecklistHidden") private var checklistHidden = false
-    @StateObject private var order = SectionOrder("today", [("status", "Status"), ("local", "Local model warning"), ("setup", "Getting started"), ("waiting", "Waiting to take effect"), ("protection", "Protection"), ("checked", "Who checked"), ("quick", "Quick actions")])
+    @StateObject private var order = SectionOrder("today", [("devices", "All devices"), ("status", "Status"), ("local", "Local model warning"), ("setup", "Getting started"), ("waiting", "Waiting to take effect"), ("sessions", "Focus sessions"), ("protection", "Protection"), ("checked", "Who checked"), ("quick", "Quick actions")])
 
     var body: some View {
         ScrollView {
@@ -247,11 +249,15 @@ struct TodayView: View {
 
     @ViewBuilder private func section(_ id: String) -> some View {
         switch id {
+        case "devices":
+            DevicesCard(model: model)
+        case "sessions":
+            FocusSessionsCard(model: model)
         case "status":
             VStack(alignment: .leading, spacing: 4) {
                 Text(model.statusHeadline).font(.title2).bold()
                 if !model.statusDetail.isEmpty {
-                    Text(model.statusDetail).font(.callout).foregroundColor(.secondary)
+                    Text(model.statusDetail).font(.callout).foregroundColor(Theme.muted)
                 }
             }
         case "local":
@@ -269,7 +275,7 @@ struct TodayView: View {
         case "quick":
             VStack(alignment: .leading, spacing: 8) {
                 Text("Quick actions").font(.headline)
-                HStack {
+                FlowRow {
                     Button("New rule...") { model.section = .rules; model.showNewRule = true }
                     Button("Cover part of an app...") { model.onPickElement?() }
                     Button("Weekly report...") { model.onShowReport?() }
@@ -294,10 +300,10 @@ struct HealthSummary: View {
             HStack {
                 Text("Protection").font(.headline)
                 Spacer()
-                Button("See everything") { model.section = .protection }.buttonStyle(.link)
+                Button("See everything") { model.section = .protection; model.protectionPage = .checks }.buttonStyle(.link).fixedSize()
             }
             if attention.isEmpty {
-                Label("Everything is switched on and working.", systemImage: "checkmark.circle.fill").foregroundColor(.green)
+                Label("Everything is switched on and working.", systemImage: "checkmark.circle.fill").foregroundColor(Theme.green)
             } else {
                 ForEach(attention) { row in HealthRowView(model: model, row: row) }
             }
@@ -311,9 +317,9 @@ struct HealthRowView: View {
 
     private var color: Color {
         switch row.level {
-        case .good: return .green
-        case .warning: return .orange
-        case .problem: return .red
+        case .good: return Theme.green
+        case .warning: return Theme.orange
+        case .problem: return Theme.red
         }
     }
 
@@ -323,13 +329,16 @@ struct HealthRowView: View {
                 .foregroundColor(color)
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.title).fontWeight(.medium)
-                Text(row.detail).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(row.detail).font(.caption).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             if let target = row.fixSection.flatMap({ AppSection(rawValue: $0) }), let label = row.fixLabel {
                 Button(label) {
-                    if row.id == "access" { AX.openSettings() } else { model.section = target }
-                }.controlSize(.small)
+                    if row.id == "access" { AX.openSettings() } else {
+                        model.section = target
+                        if label == "Browsers" { model.protectionPage = .browsers }
+                    }
+                }.controlSize(.small).fixedSize()
             }
         }
     }
@@ -358,8 +367,7 @@ struct SetupChecklist: View {
                 Spacer()
                 Button("Hide") { hide() }.buttonStyle(.link)
             }
-            Text("Focus Filter Suite makes it slow to undo your own rules: making things stricter is instant, but loosening them waits out a delay you choose. This list goes away when the first three are done.")
-                .font(.caption).foregroundColor(.secondary)
+            HelpText("Focus Filter Suite makes it slow to undo your own rules: making things stricter is instant, but loosening them waits out a delay you choose. This list goes away when the first three are done.")
             item("The background service is running", done: SetupSteps.serviceRunning(model),
                  help: "It does the blocking, so closing this window changes nothing. If this stays unticked, run scripts/install-dev.sh.",
                  button: nil)
@@ -370,11 +378,11 @@ struct SetupChecklist: View {
                  help: "Pick a website or app to block. You can also bring your list across from the browser extension.",
                  button: ("New rule...", { model.section = .rules; model.showNewRule = true }))
             Label("Blocked apps are quit without asking (and force-quit after three seconds), so unsaved work in them is lost. Save first, or block them only for times you are not working.", systemImage: "exclamationmark.triangle.fill")
-                .font(.caption).foregroundColor(.orange).fixedSize(horizontal: false, vertical: true)
-            Text("Also worth doing").font(.subheadline).foregroundColor(.secondary).padding(.top, 4)
+                .font(.caption).foregroundColor(Theme.orange).fixedSize(horizontal: false, vertical: true)
+            Text("Also worth doing").font(.subheadline).foregroundColor(Theme.muted).padding(.top, 4)
             item("Keep the browser extension installed", done: !model.saved.protectedExtensions.isEmpty,
                  help: "Focus Filter Suite can install it for you and close the browser if it is removed or switched off, so save what you are typing in the browser first. Chrome and Edge then say \"Managed by your organization\": that is just how the install is forced.",
-                 button: ("Browsers", { model.section = .protection }))
+                 button: ("Browsers", { model.section = .protection; model.protectionPage = .browsers }))
             item("Let Focus Filter Suite cover parts of apps", done: model.accessibilityOK,
                  help: "Needs the Accessibility permission. Skip it if you will never use covers.",
                  button: ("Allow...", { AX.openSettings() }))
@@ -384,69 +392,84 @@ struct SetupChecklist: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.accentColor.opacity(0.08))
+        .background(Theme.accent.opacity(0.08))
         .cornerRadius(8)
     }
 
     private func item(_ title: String, done: Bool, help: String, button: (String, () -> Void)?) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: done ? "checkmark.circle.fill" : "circle").foregroundColor(done ? .green : .secondary)
+            Image(systemName: done ? "checkmark.circle.fill" : "circle").foregroundColor(done ? Theme.green : Theme.muted)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).fontWeight(.medium)
-                Text(help).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(help).font(.caption).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
-            if let button = button, !done { Button(button.0, action: button.1).controlSize(.small) }
+            if let button = button, !done { Button(button.0, action: button.1).controlSize(.small).fixedSize() }
         }
     }
 }
 
 // MARK: - Protection
 
+/// The Protection sub-pages, with the suite's names (SUITE-SPEC.md §2).
 enum ProtectionPage: String, CaseIterable, Identifiable {
-    case health = "Health", browsers = "Browsers", partner = "Partner"
+    case checks = "Checks", device = "This device", browsers = "Browsers", partner = "Partner", harder = "Making loosening harder"
     var id: String { rawValue }
 }
 
 struct ProtectionView: View {
     @ObservedObject var model: SettingsModel
-    @StateObject private var order = SectionOrder("protection", [("checks", "Is everything working?"), ("limits", "What Focus Filter Suite can't stop")])
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("", selection: $model.protectionPage) {
-                ForEach(ProtectionPage.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .padding(12)
+            SubPagePicker(selection: $model.protectionPage)
             Divider()
             switch model.protectionPage {
-            case .health:
+            case .checks:
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        ForEach(order.ids, id: \.self) { id in
-                            if id == "checks" {
-                                Text("Is everything working?").font(.title3).bold()
-                                ForEach(HealthChecks.rows(status: model.status, health: model.health, accessibility: model.accessibilityOK, extensionsConfigured: !model.saved.protectedExtensions.isEmpty)) { row in
-                                    HealthRowView(model: model, row: row)
-                                }
-                                Divider()
-                            } else {
-                                LimitsNote()
-                            }
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Is everything working?").font(.title3).bold()
+                        ForEach(HealthChecks.rows(status: model.status, health: model.health, accessibility: model.accessibilityOK, extensionsConfigured: !model.saved.protectedExtensions.isEmpty)) { row in
+                            HealthRowView(model: model, row: row)
                         }
-                        ArrangeButton(order: order)
                     }
                     .padding(20)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+            case .device:
+                ThisDeviceView(model: model)
             case .browsers:
                 ExtensionsTab(model: model)
             case .partner:
-                PartnerView(client: model.daemon)
+                PartnerView(client: model.daemon, footer: AnyView(SharingSections(model: model)))
+            case .harder:
+                LooseningHarderView(model: model)
             }
         }
+    }
+}
+
+/// A row of sub-page buttons that wraps in a narrow window (a segmented picker squashes its labels instead).
+struct SubPagePicker<Page: Hashable & Identifiable & RawRepresentable & CaseIterable>: View where Page.RawValue == String, Page.AllCases: RandomAccessCollection {
+    @Binding var selection: Page
+
+    var body: some View {
+        FlowRow(spacing: 6, lineSpacing: 6) {
+            ForEach(Page.allCases) { page in
+                Button { selection = page } label: {
+                    Text(page.rawValue)
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .foregroundColor(selection == page ? .white : Theme.text)
+                        .background(Capsule().fill(selection == page ? Theme.accent : Theme.surface))
+                        .overlay(Capsule().stroke(selection == page ? Color.clear : Theme.line))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .fixedSize()
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -460,7 +483,7 @@ struct LimitsNote: View {
             ForEach(Self.points, id: \.self) { point in
                 HStack(alignment: .top, spacing: 8) {
                     Text("•")
-                    Text(point).font(.callout).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(point).font(.callout).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -486,58 +509,25 @@ struct HistorySection: View {
             HStack {
                 Picker("", selection: $page) {
                     Text("Changes and undo").tag(0)
-                    Text("Your stats").tag(1)
+                    Text("Streaks and stats").tag(1)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 280)
-                Spacer()
-                Button("Weekly report...") { model.onShowReport?() }
-                Button("Why was this blocked?...") { model.onShowBlockLog?() }
+                .fixedSize()
+                Spacer(minLength: 8)
+                Button("Weekly report...") { model.onShowReport?() }.fixedSize()
+                Button("Why was this blocked?...") { model.onShowBlockLog?() }.fixedSize()
             }
             .disabled(model.status == nil)
             .padding(12)
             Divider()
-            if page == 0 { HistoryView(client: model.daemon) } else { StatsView(client: model.daemon) }
-        }
-    }
-}
-
-// MARK: - Backup and sharing
-
-struct SharingView: View {
-    @ObservedObject var model: SettingsModel
-    @StateObject private var order = SectionOrder("sharing", [("in", "Bring rules in"), ("out", "Send rules out")])
-
-    var body: some View {
-        Form {
-            ForEach(order.ids, id: \.self) { id in
-                if id == "in" {
-                    Section("Bring rules in") {
-                        row("Import from the browser extension...", "Reads a list of sites or rules exported from the Focus Filter extension and shows what it would add first.", "import-extension")
-                        row("Import a focus-rules.json file...", "A shared file of blocks, limits and downtime. Anything that loosens your rules waits out your delay, like any other change.", "import-rules")
-                        row("Follow a shared link...", "Paste the raw link to a focus-rules.json once; Focus Filter Suite re-reads it every 30 minutes.", "gist")
-                    }
-                } else {
-                    Section("Send rules out") {
-                        row("Export focus-rules.json...", "Writes your sites, limits and downtime in the shared format. Entries from other programs in the same file are kept.", "export")
-                    }
+            if page == 0 { HistoryView(client: model.daemon) } else {
+                VStack(spacing: 0) {
+                    StreakCard(model: model).padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                    Divider()
+                    StatsView(client: model.daemon)
                 }
             }
-            ArrangeButton(order: order)
-        }
-        .formStyle(.grouped)
-        .disabled(model.status == nil)
-    }
-
-    private func row(_ title: String, _ help: String, _ action: String) -> some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).fontWeight(.medium)
-                Text(help).font(.caption).foregroundColor(.secondary)
-            }
-            Spacer()
-            Button("Choose...") { model.onAction?(action) }
         }
     }
 }
@@ -558,6 +548,12 @@ enum WarningPreferences {
 }
 
 struct WarningsView: View {
+    var body: some View {
+        Form { WarningsSection() }.formStyle(.grouped)
+    }
+}
+
+struct WarningsSection: View {
     @AppStorage("warnLeads") private var leadsText = "15,5,1"
     @AppStorage("warnNotify") private var notify = true
 
@@ -572,58 +568,73 @@ struct WarningsView: View {
     }
 
     var body: some View {
-        Form {
             Section("Warn me before something starts") {
-                Text("A heads-up before a lock, downtime, a block with a time window, or a schedule starts, so you can save your work. Warnings never loosen anything; they only tell you what is coming.")
-                    .font(.caption).foregroundColor(.secondary)
+                HelpText("A heads-up before a lock, downtime, a block with a time window, or a schedule starts, so you can save your work. Warnings never loosen anything; they only tell you what is coming.")
                 Toggle("15 minutes before", isOn: binding(15))
                 Toggle("5 minutes before", isOn: binding(5))
                 Toggle("1 minute before", isOn: binding(1))
                 Toggle("Also send a macOS notification", isOn: $notify)
-                Text("Time limits still warn at 5 and 1 minutes left. Notifications need Focus Filter Suite to be allowed in System Settings > Notifications.")
-                    .font(.caption).foregroundColor(.secondary)
+                HelpText("Time limits still warn at 5 and 1 minutes left. Notifications need Focus Filter Suite to be allowed in System Settings > Notifications.")
             }
-        }
-        .formStyle(.grouped)
     }
 }
 
 // MARK: - Settings (AI, sidebar, help)
 
+/// The Settings sub-pages, with the suite's names (SUITE-SPEC.md §2).
+enum SettingsPage: String, CaseIterable, Identifiable {
+    case look = "Look", sync = "Sync", ai = "AI", data = "Data", help = "Help"
+    var id: String { rawValue }
+}
+
 struct SettingsSection: View {
     @ObservedObject var model: SettingsModel
     @ObservedObject var layout: SidebarLayout
     @AppStorage("setupChecklistHidden") private var checklistHidden = false
-    @State private var page = "Sidebar"
+    @AppStorage("appearance") private var appearance = AppearanceChoice.system.rawValue
+    @State private var aiPage = 0
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("", selection: $page) {
-                Text("Sidebar").tag("Sidebar")
-                Text("Warnings").tag("Warnings")
-                Text("AI").tag("AI")
-                Text("Local AI").tag("Local AI")
-                Text("Help").tag("Help")
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .padding(12)
+            SubPagePicker(selection: $model.settingsPage)
             Divider()
-            switch page {
-            case "Warnings": WarningsView()
-            case "AI": AITab(model: model)
-            case "Local AI": LocalAIView(client: model.daemon)
-            case "Help": help
-            default: sidebar
+            switch model.settingsPage {
+            case .look: look
+            case .sync: SyncSettingsView(model: model)
+            case .ai:
+                VStack(spacing: 0) {
+                    Picker("", selection: $aiPage) {
+                        Text("Claude").tag(0)
+                        Text("Model on this Mac").tag(1)
+                    }
+                    .pickerStyle(.segmented).labelsHidden().fixedSize().padding(.top, 10)
+                    if aiPage == 0 { AITab(model: model) } else { LocalAIView(client: model.daemon) }
+                }
+            case .data: DataSettingsView(model: model)
+            case .help: help
             }
         }
     }
 
-    private var sidebar: some View {
+    private var look: some View {
         Form {
+            Section("Appearance") {
+                Picker("Theme", selection: $appearance) {
+                    ForEach(AppearanceChoice.allCases) { Text($0.rawValue).tag($0.rawValue) }
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+                .onChange(of: appearance) { AppearanceChoice.apply($0) }
+            }
+            sidebarSection
+            WarningsSection()
+        }
+        .formStyle(.grouped)
+    }
+
+    private var sidebarSection: some View {
             Section("Arrange the sidebar") {
-                Text("Drag the pages in the sidebar, or use the arrows. Switch a page off to hide it. Settings always stays, so you can come back here. This only changes how the window looks, so it applies at once.")
-                    .font(.caption).foregroundColor(.secondary)
+                HelpText("Drag the pages in the sidebar, or use the arrows. Switch a page off to hide it. Settings always stays, so you can come back here. This only changes how the window looks, so it applies at once.")
                 ForEach(layout.order) { section in
                     HStack {
                         Toggle("", isOn: Binding(get: { !layout.hidden.contains(section) },
@@ -631,16 +642,15 @@ struct SettingsSection: View {
                             .labelsHidden()
                             .disabled(section == .settings)
                         Label(section.title, systemImage: section.icon)
-                        Text(section.blurb).font(.caption).foregroundColor(.secondary).lineLimit(1)
-                        Spacer()
-                        Button { layout.move(section, by: -1) } label: { Image(systemName: "arrow.up") }
-                        Button { layout.move(section, by: 1) } label: { Image(systemName: "arrow.down") }
+                            .fixedSize()
+                        Text(section.blurb).font(.caption).foregroundColor(Theme.muted).lineLimit(1)
+                        Spacer(minLength: 8)
+                        Button { layout.move(section, by: -1) } label: { Image(systemName: "arrow.up") }.fixedSize()
+                        Button { layout.move(section, by: 1) } label: { Image(systemName: "arrow.down") }.fixedSize()
                     }
                 }
-                Button("Put everything back in the usual order") { layout.reset() }
+                Button("Put everything back in the usual order") { layout.reset() }.fixedSize()
             }
-        }
-        .formStyle(.grouped)
     }
 
     private var help: some View {
@@ -649,7 +659,7 @@ struct SettingsSection: View {
                 Button("Show the getting-started list again") { checklistHidden = false; model.section = .today }
                 Button("Where am I? (Wi-Fi name and place)...") { model.onAction?("where-am-i") }
                 Text("The Wi-Fi name and place are what rules like `when wifi \"Home\"` and `when near ...` use.")
-                    .font(.caption).foregroundColor(.secondary)
+                    .font(.caption).foregroundColor(Theme.muted)
             }
             Section { LimitsNote() }
         }
@@ -665,14 +675,16 @@ struct NewRuleSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     enum Kind: String, CaseIterable, Identifiable {
-        case block = "Block", allow = "Allow (an exception)", limit = "Limit daily time", lock = "Lock the whole Mac", quiet = "No loosening", intent = "Ask why first"
+        // The suite's rule kinds, same names and order on every app (SUITE-SPEC.md §2).
+        case block = "Block", allow = "Allow", limit = "Limit", downtime = "Downtime", lock = "Lock", intent = "Ask why first", quiet = "No loosening"
         var id: String { rawValue }
         var help: String {
             switch self {
             case .block: return "It can't be opened or visited."
             case .allow: return "An exception to a block."
             case .limit: return "Closed once you've used it for this long today. Apps only."
-            case .lock: return "A full-screen lock at set times."
+            case .downtime: return "Says when downtime is; other rules can then say `when downtime`."
+            case .lock: return "The whole Mac locks, full screen, at set times."
             case .quiet: return "While it is on, nothing that loosens Focus Filter Suite can be started, and waiting changes stop counting down."
             case .intent: return "Opens only after you say what you're there for and for how long."
             }
@@ -701,8 +713,8 @@ struct NewRuleSheet: View {
     @State private var quietBlocks = true
     @State private var quietPauses = true
 
-    private var usesTarget: Bool { kind != .lock && kind != .quiet }
-    private var timeRequired: Bool { kind == .lock || kind == .quiet }
+    private var usesTarget: Bool { kind != .lock && kind != .quiet && kind != .downtime }
+    private var timeRequired: Bool { kind == .lock || kind == .quiet || kind == .downtime }
 
     var line: String {
         let subject: String
@@ -722,12 +734,13 @@ struct NewRuleSheet: View {
         case .allow: text = "allow \(subject)\(condition)"
         case .limit: text = "limit \(subject) \(Self.duration(limitMinutes))\(condition)"
         case .lock: text = "block everything when \(range) \(days.word)"
+        case .downtime: text = "downtime \(range) \(days.word)"
         case .quiet:
             if quietBlocks { text = "lock \(range) \(days.word)" + (quietPauses ? " pause" : "") }
             else { text = "quiet \(range) \(days.word) nolock" }
         case .intent: text = "intent \(subject)\(condition)"
         }
-        if kind != .allow {
+        if kind != .allow && kind != .downtime {
             if reasonToLoosen { text += " friction" }
             if extraWait > 0 { text += " delay \(Self.duration(extraWait))" }
         }
@@ -763,14 +776,15 @@ struct NewRuleSheet: View {
             Picker("What should it do?", selection: $kind) {
                 ForEach(Kind.allCases) { Text($0.rawValue).tag($0) }
             }
-            Text(kind.help).font(.caption).foregroundColor(.secondary)
+            .fixedSize()
+            HelpText(kind.help)
 
             if usesTarget {
                 HStack {
                     Picker("It applies to", selection: $target) {
                         ForEach(Target.allCases) { Text($0.rawValue).tag($0) }
                     }
-                    .frame(maxWidth: 260)
+                    .fixedSize()
                     TextField(placeholder, text: $name)
                     if target == .app {
                         Button("Choose app...") {
@@ -779,6 +793,7 @@ struct NewRuleSheet: View {
                                 if parts.count > 1 { name = String(parts[1]) }
                             }
                         }
+                        .fixedSize()
                     }
                 }
             }
@@ -786,8 +801,12 @@ struct NewRuleSheet: View {
                 MinutesField("Daily limit (minutes)", value: $limitMinutes, presets: [15, 30, 60, 120])
             }
 
-            if kind == .lock || kind == .quiet {
+            if timeRequired {
                 timeFields
+                if kind == .downtime || kind == .lock {
+                    Picker("On", selection: $days) { ForEach(Days.allCases) { Text($0.rawValue).tag($0) } }
+                        .pickerStyle(.segmented)
+                }
                 if kind == .quiet {
                     Picker("On", selection: $days) { ForEach(Days.allCases) { Text($0.rawValue).tag($0) } }
                         .pickerStyle(.segmented)
@@ -802,24 +821,24 @@ struct NewRuleSheet: View {
                     .pickerStyle(.segmented)
             }
 
-            if kind != .allow {
+            if kind != .allow && kind != .downtime {
                 Toggle("Ask me for a typed reason before this can be loosened", isOn: $reasonToLoosen)
                 MinutesField("Extra wait before loosening (minutes)", value: $extraWait, presets: [0, 60, 24 * 60])
             }
 
             GroupBox {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("The rule, as text").font(.caption).foregroundColor(.secondary)
+                    Text("The rule, as text").font(.caption).foregroundColor(Theme.muted)
                     Text(line).font(.system(.body, design: .monospaced)).textSelection(.enabled)
                     if let problem = problem {
-                        Label(problem, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundColor(.orange)
+                        Label(problem, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundColor(Theme.orange)
                     } else {
-                        Text(preview).font(.caption).foregroundColor(.secondary)
+                        Text(preview).font(.caption).foregroundColor(Theme.muted)
                         if loosens {
                             Label("This loosens your rules, so it waits \(model.delayText(.rules)) before it takes effect.",
-                                  systemImage: "clock").font(.caption).foregroundColor(.orange)
+                                  systemImage: "clock").font(.caption).foregroundColor(Theme.orange)
                         } else {
-                            Label("This is stricter, so it applies at once.", systemImage: "bolt").font(.caption).foregroundColor(.secondary)
+                            Label("This is stricter, so it applies at once.", systemImage: "bolt").font(.caption).foregroundColor(Theme.muted)
                         }
                     }
                 }
@@ -835,7 +854,7 @@ struct NewRuleSheet: View {
             }
         }
         .padding(20)
-        .frame(width: 560)
+        .frame(width: 600)
     }
 
     private var placeholder: String {
@@ -850,7 +869,7 @@ struct NewRuleSheet: View {
         HStack {
             Text("From"); TextField("09:00", text: $from).frame(width: 70)
             Text("until"); TextField("17:00", text: $until).frame(width: 70)
-            Text("(24-hour clock)").font(.caption).foregroundColor(.secondary)
+            Text("(24-hour clock)").font(.caption).foregroundColor(Theme.muted)
         }
     }
 }
