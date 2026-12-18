@@ -307,13 +307,13 @@ struct LocalAIView: View {
     let client: DaemonClient
     @State private var enabled = false
     @State private var host = "http://localhost:11434"
-    @State private var model = "llama3.2"
+    @State private var model = "gemma3:4b"
     @State private var first = false
     @State private var message = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HelpText("Use a model running on this Mac (Ollama) for the AI checks instead of an API key. Nothing leaves your Mac, and there is no key to delete. Install Ollama, then run `ollama pull llama3.2` in Terminal.")
+            HelpText("Use a model running on this Mac (Ollama) for the AI checks instead of an API key. Nothing leaves your Mac, and there is no key to delete. Install Ollama, then run `ollama pull gemma3:4b` in Terminal (or any model you prefer; small models guess worse than Claude).")
             Toggle("Use the local model for AI checks", isOn: $enabled)
             TextField("Address", text: $host)
             TextField("Model", text: $model)

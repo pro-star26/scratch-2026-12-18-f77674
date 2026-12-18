@@ -27,13 +27,16 @@ final class OllamaStarter {
         }
     }
 
+    /// Both browser families, so starting Ollama from here never shuts out the other one.
+    static let origins = "chrome-extension://*,moz-extension://*"
+
     private func launch(port: Int) {
-        // The Firefox extension may only talk to Ollama when this is set.
-        run("/bin/launchctl", ["setenv", "OLLAMA_ORIGINS", "moz-extension://*"])?.waitUntilExit()
+        // The extension (Edge/Chrome and Firefox) may only talk to Ollama when this is set.
+        run("/bin/launchctl", ["setenv", "OLLAMA_ORIGINS", Self.origins])?.waitUntilExit()
         if port == 11434, let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.electron.ollama") {
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.activates = false
-            configuration.environment = ["OLLAMA_ORIGINS": "moz-extension://*"]
+            configuration.environment = ["OLLAMA_ORIGINS": Self.origins]
             NSWorkspace.shared.openApplication(at: app, configuration: configuration)
             return
         }
@@ -41,7 +44,7 @@ final class OllamaStarter {
         if server?.isRunning == true { return }
         let places = ["/opt/homebrew/bin/ollama", "/usr/local/bin/ollama"]
         guard let tool = places.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { return }
-        server = run(tool, ["serve"], extra: ["OLLAMA_ORIGINS": "moz-extension://*", "OLLAMA_HOST": "127.0.0.1:\(port)"])
+        server = run(tool, ["serve"], extra: ["OLLAMA_ORIGINS": Self.origins, "OLLAMA_HOST": "127.0.0.1:\(port)"])
     }
 
     @discardableResult
