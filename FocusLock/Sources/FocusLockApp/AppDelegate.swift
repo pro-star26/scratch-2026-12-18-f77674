@@ -14,7 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var dockMenu: NSMenu?
     private var statusItem: NSStatusItem?
     private var statusMenu = NSMenu()
-    private var statusIconLocked: Bool?
+    private var statusIconState: MenuBarIcon.State?
     private let environment = EnvironmentWatcher()
     private let toast = Toast()
     private lazy var intents = IntentPrompter(client: client, toast: toast)
@@ -498,7 +498,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         } else {
             NSApp.dockTile.badgeLabel = nil
         }
-        updateStatusIcon(locked: status.isLocked)
+        updateStatusIcon(MenuBarIcon.state(isLocked: status.isLocked, waitingCount: status.pending.count))
         rebuildMenu(status: status)
     }
 
@@ -570,18 +570,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         statusMenu.autoenablesItems = false
         item.menu = statusMenu
         statusItem = item
-        updateStatusIcon(locked: false)
+        updateStatusIcon(.unlocked)
     }
 
-    private func updateStatusIcon(locked: Bool) {
-        guard statusIconLocked != locked, let button = statusItem?.button else { return }
-        statusIconLocked = locked
-        let name = locked ? "lock.fill" : "lock"
-        let image = NSImage(systemSymbolName: name, accessibilityDescription: "Focus Filter Suite")
-        image?.isTemplate = true            // follows the menu bar's light / dark look
-        button.image = image
+    /// Open padlock, closed padlock, or open with a small clock while a looser change waits out its delay.
+    private func updateStatusIcon(_ state: MenuBarIcon.State) {
+        guard statusIconState != state, let button = statusItem?.button else { return }
+        statusIconState = state
+        button.image = MenuBarIcon.image(state)     // a template image: follows the menu bar's light / dark look
+        button.imagePosition = .imageOnly
         button.title = ""
-        button.toolTip = "Focus Filter Suite"
+        button.toolTip = MenuBarIcon.description(state)
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
