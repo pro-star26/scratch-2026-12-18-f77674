@@ -226,6 +226,7 @@ class GuardService : AccessibilityService() {
     // ---------------------------------------------------------------- evaluation
 
     private fun evaluate() {
+        try { GistSync.tick(this) } catch (e: Throwable) { }
         evalDueAt = Long.MAX_VALUE
         var nextIn = IDLE_TICK_MS
         try {

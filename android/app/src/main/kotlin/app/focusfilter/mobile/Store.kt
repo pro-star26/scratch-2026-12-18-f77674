@@ -66,7 +66,11 @@ object Store {
     fun request(ctx: Context, change: Change): Outcome {
         val current = get(ctx)
         val outcome = Engine.request(current, change, Clock.now(), java.time.ZoneId.systemDefault(), freshCode())
-        if (outcome.settings != current) { if (outcome is Outcome.Applied || outcome is Outcome.Queued) track(ctx, current, outcome.settings, change); save(prefs(ctx), outcome.settings) }
+        if (outcome.settings != current) {
+            if (outcome is Outcome.Applied || outcome is Outcome.Queued) track(ctx, current, outcome.settings, change)
+            save(prefs(ctx), outcome.settings)
+            try { GistSync.changed(ctx) } catch (e: Throwable) { }
+        }
         try { FocusWidget.refresh(ctx.applicationContext) } catch (e: Throwable) { }
         Watchdog.scheduleNextSweep(ctx.applicationContext, outcome.settings)
         // Switching review on, or giving it a key, starts a review straight away.

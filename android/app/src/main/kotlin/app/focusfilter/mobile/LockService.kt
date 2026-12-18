@@ -118,6 +118,7 @@ class LockService : Service() {
     }
 
     private fun step() {
+        try { GistSync.tick(this) } catch (e: Throwable) { }
         val s = Store.get(this)
         val now = Clock.now()
         if (!s.protection) {

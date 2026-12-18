@@ -62,6 +62,41 @@ fun suiteColors() {
     check("colours: old accent choices map", SuiteColors.accentFromOld(0) == 0 && SuiteColors.accentFromOld(6) == 1 && SuiteColors.accentFromOld(8) == 0)
 }
 
+fun suiteSync() {
+    val now = ms(2026, 12, 18, 12, 0)
+    val d = SuiteSync.Device("pixel-1234", "Pixel 9", "android", "Focus Filter Suite for Android 0.70.0", now - 60_000L, true, now + 3600_000L, "Lock everywhere", false, "ok", null)
+    val back = SuiteSync.parseDevice(SuiteSync.deviceJson(d))
+    check("sync: device file round-trips", back == d.copy(), "$back")
+    check("sync: device file name", SuiteSync.deviceFile("pixel-1234") == "device-pixel-1234.json" && SuiteSync.isDeviceFile("device-pixel-1234.json") && !SuiteSync.isDeviceFile("rules.txt"))
+    check("sync: a device with a bad id is dropped", SuiteSync.parseDevice(SuiteSync.deviceJson(d).replace("pixel-1234", "../x")) == null)
+    check("sync: state and last seen", back!!.state(now) == "locked" && SuiteSync.lastSeen(back, now) == "Seen 1 min ago" && SuiteSync.lastSeen(back, now + 20 * 60_000L).startsWith("Not seen for"))
+    check("sync: devices list keeps only device files", SuiteSync.devices(mapOf("device-pixel-1234.json" to SuiteSync.deviceJson(d), "rules.txt" to "block x", "device-bad.json" to "{")).size == 1)
+    val lock = SuiteSync.Lock("abc", "mac-1", now + 2 * 3600_000L, "Exam")
+    check("sync: lock round-trips", SuiteSync.parseLock(SuiteSync.lockJson(lock)) == lock)
+    check("sync: a future lock starts", SuiteSync.lockDurationToStart(lock, now, 0L) == 2 * 3600_000L)
+    check("sync: a past lock does nothing", SuiteSync.lockDurationToStart(lock, now + 3 * 3600_000L, 0L) == null)
+    check("sync: an applied lock isn't started twice", SuiteSync.lockDurationToStart(lock, now + 60_000L, now + 2 * 3600_000L) == null)
+    val long = lock.copy(until = now + 30 * 3600_000L)
+    check("sync: a long lock goes 24 h at a time", SuiteSync.lockDurationToStart(long, now, 0L) == 24 * 3600_000L && SuiteSync.lockDurationToStart(long, now + 24 * 3600_000L, now + 24 * 3600_000L) == 6 * 3600_000L)
+    check("sync: a lock's start is a valid one-off downtime", SleepSchedule.makeOneOff(now, SuiteSync.lockDurationToStart(long, now, 0L)!!) != null)
+    val st = """{"format":"ffs-settings","version":1,"updatedAt":"2026-12-18T12:00:00Z","delays":{"schedules":30,"curfew":60,"rules":10,"websites":99,"protection":-5},"settings":{}}"""
+    val dl = SuiteSync.parseDelays(st)!!
+    check("sync: delays map to this phone's groups, stricter of shared ones", dl[Groups.SLEEP] == 3600L && dl[Groups.RULES] == 600L && !dl.containsKey("websites") && !dl.containsKey(Groups.GUARD), "$dl")
+    check("sync: not a settings file", SuiteSync.parseDelays("""{"format":"x"}""") == null)
+    val base = Defaults.settings().copy(delays = Defaults.settings().delays + (Groups.RULES to 1200L) + (Groups.SLEEP to 60L))
+    val cs = SuiteSync.delayChanges(base, dl)
+    check("sync: delay changes requested", cs.toSet() == setOf(Change.delay(Groups.SLEEP, 3600L), Change.delay(Groups.RULES, 600L)), "$cs")
+    var cur = base
+    for (c in cs) cur = Engine.request(cur, c, now, LON).settings
+    check("sync: a longer delay applies at once", cur.delaySeconds(Groups.SLEEP) == 3600L)
+    check("sync: a shorter delay waits like any loosening", cur.delaySeconds(Groups.RULES) == 1200L && cur.pending.any { it.change == Change.delay(Groups.RULES, 600L) })
+    check("sync: a waiting change isn't asked again", SuiteSync.delayChanges(cur, dl).isEmpty())
+    val lockEntry = SleepSchedule.makeOneOff(now, 2 * 3600_000L)!!
+    val locked = Engine.request(base.copy(delays = base.delays + (Groups.NOW to 3600L)), Change.addSchedule(lockEntry), now, LON)
+    check("sync: a lock (downtime now) starts at once, whatever the delays", locked is Outcome.Applied && SleepSchedule.status(locked.settings.schedules, now + 60_000L).active)
+    check("sync: removing it waits for the delay like any downtime", Engine.request(locked.settings, Change.removeSchedule(lockEntry), now + 60_000L, LON) !is Outcome.Applied)
+}
+
 fun helpText() {
     for (l in listOf("block com.example.app", "allow com.example.app when downtime", "limit com.example.app 30m", "intent com.example.app", "pause com.example.app 15s", "mute com.example.app", "block com.example.app when 22:00-06:00"))
         check("builder line parses: $l", RuleText.parseLine(l) !is RuleText.Parsed.Error)
@@ -74,6 +109,7 @@ fun helpText() {
 fun main() {
     helpText()
     suiteColors()
+    suiteSync()
     json()
     schedule()
     engine()

@@ -113,6 +113,12 @@ internal fun MainActivity.pageSettings(s: Settings) {
         l.add(iconRow(R.drawable.ic_r_lock, "Block screen", "Style and your own note") { open("blocklook") })
         l.add(iconRow(R.drawable.ic_nav_rules, "Arrange", "Sections on every page, and the tabs") { showArrangeList() })
     }
+    section("sync") {
+        header("Sync")
+        val on = GistSync.configured(this)
+        card().add(iconRow(R.drawable.ic_r_share, "Sync through your gist", if (on) GistSync.status(this).ifEmpty { "Set up" } else "With the extension, your Mac and other phones",
+            if (on) "On" else "Off", if (on) cGreen else cSecondary) { open("sync") })
+    }
     section("ai") {
         header("AI")
         val a = card()
@@ -135,6 +141,58 @@ internal fun MainActivity.pageSettings(s: Settings) {
 }
 
 // ---------------------------------------------------------------- detail screens
+
+/** Settings > Sync: the GitHub token and gist id shared with the extension (SUITE-SPEC §5). */
+internal fun MainActivity.screenSync(s: Settings) {
+    val on = GistSync.configured(this)
+    header("Gist")
+    val g = card()
+    g.add(valueRow("Token and gist id", if (on) "Saved on this phone · tap to change" else "Not set", cBlue) { askGist() })
+    if (on) {
+        g.add(valueRow("Last sync", GistSync.status(this).ifEmpty { "Not yet" } + (GistSync.lastOk(this).takeIf { it > 0 }?.let { " · " + SleepSchedule.formatClock(it, System.currentTimeMillis()) } ?: "")))
+        g.add(actionRow("Sync now") { toast("Syncing…"); GistSync.syncNow(this) { m -> toast(m); render() } })
+        g.add(actionRow("Stop syncing on this phone", cRed) {
+            confirm("Stop syncing?", "The token and gist id are removed from this phone. What was already applied stays.", "Stop") { GistSync.forget(this); render() }
+        })
+    }
+    footer("Use the same GitHub token (gist permission only) and gist id as the browser extension. " +
+        "This phone reads focus-rules.json, settings.json and lock.json from the gist and writes its own device file every 5 minutes. " +
+        "Anything that loosens still waits for its delay here, and a lock can't be ended early through the gist. " +
+        "The token is encrypted with a key kept in Android's Keystore and is only ever sent to GitHub.")
+    header("This device")
+    card().add(valueRow("Name", GistSync.deviceName(this), cBlue) {
+        val et = EditText(this).apply { setText(GistSync.deviceName(this@screenSync)); setSingleLine(true); setPadding(dp(24), dp(14), dp(24), dp(14)) }
+        AlertDialog.Builder(this, dialogTheme).setTitle("Device name").setView(et)
+            .setPositiveButton("Save") { _, _ -> if (et.text.isNotBlank()) { GistSync.setDeviceName(this, et.text.toString()); render() } }
+            .setNegativeButton("Cancel", null).display()
+    })
+}
+
+internal fun MainActivity.askGist() {
+    val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
+    val token = EditText(this).apply {
+        hint = "GitHub token (ghp_… or github_pat_…)"; setSingleLine(true)
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+    }
+    val id = EditText(this).apply { hint = "Gist id or link"; setSingleLine(true) }
+    col.addView(token); col.addView(id)
+    AlertDialog.Builder(this, dialogTheme).setTitle("Sync through your gist").setView(col)
+        .setMessage("The same token and gist id as the extension's Settings > Sync.")
+        .setPositiveButton("Save") { _, _ ->
+            val t = token.text.toString().trim(); val g = GistSync.gistIdOf(id.text.toString())
+            when {
+                !GistSync.validToken(t) -> toast("That doesn't look like a GitHub token.")
+                !GistSync.validGistId(g) -> toast("That doesn't look like a gist id.")
+                else -> {
+                    GistSync.save(this, t, g)
+                    toast("Saved. Syncing…")
+                    GistSync.syncNow(this) { m -> toast(m); render() }
+                    render()
+                }
+            }
+        }
+        .setNegativeButton("Cancel", null).display()
+}
 
 internal fun MainActivity.screenAppearance(s: Settings) {
     fun put(change: android.content.SharedPreferences.Editor.() -> Unit) {

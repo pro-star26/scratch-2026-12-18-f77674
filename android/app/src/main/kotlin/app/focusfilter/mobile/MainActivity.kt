@@ -192,6 +192,7 @@ class MainActivity : Activity() {
         OwnerMode.sync(this, force = true)
         LockService.ensure(this)
         handler.postDelayed(refresher, 3000)
+        try { GistSync.tick(this) } catch (e: Throwable) { }
         maybeFirstRun()
         maybeTour()
     }
@@ -595,7 +596,7 @@ class MainActivity : Activity() {
 
     internal val screenTitles = linkedMapOf(
         "appearance" to Pair("settings", "Appearance"), "blocklook" to Pair("settings", "Block screen"), "ai" to Pair("settings", "AI model and key"),
-        "backup" to Pair("settings", "Backup and sharing"), "a11y" to Pair("settings", "How Accessibility is used"), "advanced" to Pair("settings", "Advanced"),
+        "backup" to Pair("settings", "Backup and sharing"), "sync" to Pair("settings", "Sync"), "a11y" to Pair("settings", "How Accessibility is used"), "advanced" to Pair("settings", "Advanced"),
         "delays" to Pair("protection", "Delays"), "health" to Pair("protection", "Health checks"), "friend" to Pair("protection", "Friend code"),
         "ext" to Pair("protection", "Browser extension"), "permissions" to Pair("protection", "Permissions"), "owner" to Pair("protection", "Device owner"),
         "schedule" to Pair("rules", "Schedules"), "allow_sched" to Pair("rules", "Allowed on schedule"),
@@ -701,6 +702,7 @@ class MainActivity : Activity() {
             "blocklook" -> screenBlockLook(s)
             "ai" -> screenAi(s)
             "backup" -> screenBackup(s)
+            "sync" -> screenSync(s)
             "a11y" -> accessibilityCards()
             "advanced" -> screenAdvanced(s)
             "delays" -> screenDelays(s)
@@ -732,7 +734,7 @@ class MainActivity : Activity() {
         "apps" to ("Rules: Apps" to listOf("review" to "App review", "blocked" to "Blocked", "approved" to "Approved", "setup" to "Set up")),
         "protection" to ("Protection" to listOf("state" to "Checks", "phone" to "This device", "browser" to "Browsers", "partner" to "Partner", "harder" to "Making loosening harder")),
         "history" to ("History" to listOf("numbers" to "Today's numbers", "week" to "Last 7 days", "recent" to "Recent blocks", "checked" to "Who checked", "more" to "More")),
-        "settings" to ("Settings" to listOf("look" to "Look", "ai" to "AI", "data" to "Data", "help" to "Help")),
+        "settings" to ("Settings" to listOf("look" to "Look", "sync" to "Sync", "ai" to "AI", "data" to "Data", "help" to "Help")),
         "tabs" to ("Tabs along the bottom" to pages)
     )
     internal val drawn = ArrayList<Pair<String, List<View>>>()
