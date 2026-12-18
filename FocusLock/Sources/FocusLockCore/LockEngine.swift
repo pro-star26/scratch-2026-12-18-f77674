@@ -200,6 +200,10 @@ public final class LockEngine {
 
     private static let persistInterval: TimeInterval = 15
     private static let tamperThreshold: TimeInterval = 120
+    /// A network reading further ahead of trusted time than this needs `NetworkTimeProvider.confirmTime`.
+    static let unconfirmedJumpLimit: TimeInterval = 120
+    /// How close the confirming reading must be (HTTP dates have one-second resolution, plus request time).
+    static let confirmTolerance: TimeInterval = 30
     private static let maxEvents = 50
     /// Kinds of event the weekly report keeps for longer than the short audit log does.
     static let reportKinds: Set<String> = ["requested", "loosened", "cancelled", "reason", "aiBlocked", "ruleCheckBlocked",
@@ -215,6 +219,8 @@ public final class LockEngine {
     private var lastMono: TimeInterval
     private var lastPersistMono: TimeInterval = -.infinity
     private var tamperSuspected = false
+    /// When a refused jump was last logged, so a blocked resync every 30 s doesn't flood the event log.
+    private var lastRefusedJumpEvent: Date?
     /// Why the AI filter can't judge apps right now (not saved; the daemon refreshes it).
     var aiProblem: String?
     var ruleAIDown = false
@@ -352,6 +358,26 @@ public final class LockEngine {
     public func resyncClock() {
         let reading = network.fetchTime()
         guard let networkNow = reading else { return }
+
+        // A jump forward ends delays and locks early, so a big one must be confirmed by a second, harder-to-fake
+        // source (HTTPS for the real provider). Moving back, or by a little, is believed as before.
+        let forward = withLock { networkNow.timeIntervalSince(clock.now()) }
+        if forward > Self.unconfirmedJumpLimit {
+            let confirmed = network.confirmTime()
+            guard let confirmed = confirmed, abs(confirmed.timeIntervalSince(networkNow)) <= Self.confirmTolerance else {
+                withLock {
+                    let now = clock.now()
+                    if lastRefusedJumpEvent.map({ now.timeIntervalSince($0) >= 3600 || now < $0 }) ?? true {
+                        lastRefusedJumpEvent = now
+                        let why = confirmed == nil ? "could not be confirmed over HTTPS" : "disagrees with HTTPS time"
+                        addEventLocked("clockResyncRefused", "Network time is \(Int(forward))s ahead of trusted time and \(why); ignored")
+                        persistLocked(force: true)
+                    }
+                }
+                return
+            }
+        }
+
         withLock {
             advanceLocked()
             let nowMono = source.monotonicNow()
