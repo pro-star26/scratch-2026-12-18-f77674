@@ -222,6 +222,38 @@
     partner: { kind: "tighten", weakens: partnerWeakens }
   };
 
+  // ---------- guard: a loosening must have waited ----------
+  // Settings live in browser storage, which the settings page (and its developer tools) can write directly. The
+  // background compares every change to the written rules and their delay with the one before. A loosening is
+  // accepted only when it needs no wait (tightening, delay 0, a finished trial) or when a waiting change for exactly
+  // that was due (isDue: time is up and, with a partner lock, the partner said yes). Anything else is undone.
+  // Returns null when the change is fine, else { lines, delaySeconds, undone: [text] } to write back.
+  function guardRules(T, oldSites, newSites, oldPending, nowMs, isDue) {
+    var oR = (oldSites && oldSites.rules) || null, nR = (newSites && newSites.rules) || null;
+    if (!oR || !nR) return null;
+    if (oR.cleanSlate !== 1) return null; // the one-time 2.31.2 reset is not a user edit
+    var oL = Array.isArray(oR.lines) ? oR.lines : [], nL = Array.isArray(nR.lines) ? nR.lines : [];
+    var oD = Number(oR.delaySeconds) || 0, nD = Number(nR.delaySeconds) || 0;
+    var due = (oldPending || []).filter(function (p) { return p && isDue(p); });
+    var undone = [], lines = nL.slice(), delay = nD;
+    var diff = T.diffLines(oL, nL, oD);
+    var check = function (x, add) {
+      if (x.instant || !(x.delaySeconds > 0)) return;
+      if (!add && T.isExpired(x.line, nowMs)) return;
+      var ok = due.some(function (p) { return p.list === "rulesLine" && p.action === (add ? "add" : "remove") && String(p.value).trim() === x.line; });
+      if (ok) return;
+      if (add) { var i = lines.map(function (l) { return String(l).trim(); }).indexOf(x.line); if (i !== -1) lines.splice(i, 1); }
+      else lines.push(x.line);
+      undone.push((add ? "added " : "removed ") + x.line);
+    };
+    diff.adds.forEach(function (x) { check(x, true); });
+    diff.removes.forEach(function (x) { check(x, false); });
+    if (nD < oD && !due.some(function (p) { return p.site === "rules" && p.list === "delay" && Number(p.value) === nD; })) {
+      delay = oD; undone.push("delay lowered to " + nD + " s");
+    }
+    return undone.length ? { lines: lines, delaySeconds: delay, undone: undone } : null;
+  }
+
   // Lock state for the page this runs in, kept current from storage.local (FFSRulesText.lockActive reads it, so a
   // lock from "Lock everywhere" also stops loosening from being started, like a `lock` rule does).
   var cachedLock = null;
@@ -240,7 +272,7 @@
     parseSettingsFile: parseSettingsFile, settingsFile: settingsFile, mergeDelays: mergeDelays, mergeSettings: mergeSettings,
     parseLock: parseLock, lockFile: lockFile, applyLock: applyLock, lockedUntil: lockedUntil, newLock: newLock, uuid: uuid,
     deviceFileName: deviceFileName, deviceFile: deviceFile, parseDevice: parseDevice, deviceRow: deviceRow, ago: ago,
-    notifyWeakens: notifyWeakens, partnerWeakens: partnerWeakens,
+    notifyWeakens: notifyWeakens, partnerWeakens: partnerWeakens, guardRules: guardRules,
     lockedNow: function (nowMs) { return lockedUntil(cachedLock, typeof nowMs === "number" ? nowMs : Date.now()); },
     _setCachedLock: function (s) { cachedLock = s; }
   };

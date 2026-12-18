@@ -452,6 +452,9 @@ function reductionWaitSeconds(oldDelaySeconds, site) {
 }
 
 async function queuePending(item, delaySeconds) {
+  // "Lock everywhere" is running: no loosening can be started until it ends (like a `lock` rule).
+  const lockedTo = typeof FFSSuite !== "undefined" ? FFSSuite.lockedNow() : 0;
+  if (lockedTo) { flashStatus("Locked everywhere until " + new Date(lockedTo).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ". Loosening can't be started until then.", 6000, true); return false; }
   if (typeof FFSRulesText !== "undefined" && FFSRulesText.delaysOff()) { delaySeconds = 0; item = Object.assign({}, item, { bypassQuiet: true }); }
   if (!item.bypassQuiet && !FFSQuiet.exemptsItem(currentSettings && currentSettings.quietHours, item)) {
     const q = quietLockedNow();

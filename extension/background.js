@@ -740,6 +740,33 @@ try {
   }
 } catch (e) { /* best effort */ }
 
+// ---------- Guard: loosening written straight into storage is undone ----------
+// See FFSSuite.guardRules. Covers edits through the settings page's developer tools, a stale page writing old
+// settings back, and anything else that skips the waiting-change queue.
+try {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "sync" || !changes.sites || !self.FFSSuite) return;
+    guardChain = guardChain.then(async () => {
+      try {
+        const now = Date.now();
+        const oldPending = changes.pending ? (changes.pending.oldValue || []) : ((await chrome.storage.sync.get("pending")).pending || []);
+        const partner = await FFSPartner.load();
+        const g = FFSSuite.guardRules(FFSRulesText, changes.sites.oldValue, changes.sites.newValue, oldPending, now,
+          (p) => FFSPartner.itemDue(Object.assign({}, p, { applyAt: (p.applyAt || 0) - 60000 }), now, partner, false)); // a minute's slack for another device's clock
+        if (!g) return;
+        const cur = (await chrome.storage.sync.get("sites")).sites;
+        if (!cur || !cur.rules || JSON.stringify(cur.rules.lines) !== JSON.stringify(changes.sites.newValue.rules.lines)) return; // changed again since: the next event handles it
+        cur.rules.lines = g.lines;
+        cur.rules.delaySeconds = g.delaySeconds;
+        await chrome.storage.sync.set({ sites: cur });
+        console.warn("FFS: undid a loosening that skipped its delay:", g.undone);
+        try { FFSNotify.notify("settings", "Loosening undone", "A change skipped its delay and was undone: " + g.undone.join("; ").slice(0, 300)); } catch (e) { /* courtesy */ }
+      } catch (e) { /* never break storage handling */ }
+    });
+  });
+} catch (e) { /* ignore */ }
+let guardChain = Promise.resolve();
+
 // ---------- Messaging ----------
 // Registered FIRST and unconditionally, before anything alarms-related.
 // If chrome.alarms throws or misbehaves on some platform/version (which

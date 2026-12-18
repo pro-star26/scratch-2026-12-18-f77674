@@ -106,6 +106,16 @@
     await chrome.storage.local.set({ [WAIT_KEY]: w.filter(function (x) { return x.applyAt > now; }) });
   }
 
+  // A running lock can't be ended by deleting or shortening its record in storage (developer tools): put it back.
+  try {
+    chrome.storage.onChanged.addListener(function (ch, area) {
+      if (area !== "local" || !ch[S.LOCK_KEY]) return;
+      var o = ch[S.LOCK_KEY].oldValue, n = ch[S.LOCK_KEY].newValue, now = Date.now();
+      var was = S.lockedUntil(o, now), is = S.lockedUntil(n, now);
+      if (was && is < was) chrome.storage.local.set({ [S.LOCK_KEY]: Object.assign({}, o, { applied: ((n && n.applied) || []).concat(o.applied || []).slice(-50) }) });
+    });
+  } catch (e) { /* ignore */ }
+
   // When did this device last change a shared setting? (last writer wins needs it)
   try {
     chrome.storage.onChanged.addListener(function (ch, area) {

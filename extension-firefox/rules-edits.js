@@ -191,7 +191,9 @@
   }
 
 
-  function setDelaysOff(v) { DELAYS_OFF = !!v; }
+  // Was a testing switch that made every change instant; anyone could flip it from the settings page's developer
+  // console. It does nothing now: delays always apply.
+  function setDelaysOff(v) { DELAYS_OFF = false; }
   function delaysOff() { return DELAYS_OFF; }
 
   Object.assign(T, {

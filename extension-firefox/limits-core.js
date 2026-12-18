@@ -67,6 +67,8 @@ var FFSLimits = (typeof FFSLimits !== "undefined" && FFSLimits) || (function () 
     } else if (/\.translate\.goog$/.test(host)) {
       var lab = host.slice(0, -".translate.goog".length).replace(/--/g, "\u0001").replace(/-/g, ".").replace(/\u0001/g, "-");
       inner = { host: lab, path: pq.split(/[?#]/)[0] || "/" };
+    } else if (host === "webcache.googleusercontent.com") {
+      m = pq.match(/[?&]q=cache:(?:[^:&]*:)?([^&+ ]+)/i); if (m) inner = parseInner(m[1]);
     } else if (host === "cc.bingj.com") {
       m = pq.match(/[?&]url=([^&]+)/); if (m) inner = parseInner(m[1]);
     } else if (host === "cdn.ampproject.org" || /\.cdn\.ampproject\.org$/.test(host)) {
