@@ -1955,6 +1955,8 @@ function syncThemeButtons() {
 document.querySelectorAll("[data-theme-choice]").forEach((b) => {
   b.addEventListener("click", () => {
     if (window.ffsSetTheme) window.ffsSetTheme(b.dataset.themeChoice);
+    // also kept with the other appearance settings, so it syncs to your other devices (Settings > Sync)
+    if (window.ffsSetPref) window.ffsSetPref("theme", b.dataset.themeChoice === "auto" ? "system" : b.dataset.themeChoice);
     syncThemeButtons();
   });
 });

@@ -24,7 +24,7 @@ VERSION="$("$PY" -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["ver
 
 # Files that belong to one build only.
 EDGE_ONLY=(--exclude "/firefox/" --exclude "/_locales/" --exclude "/service-worker.js")
-COMMON=(--exclude ".DS_Store" --exclude "*.zip" --exclude "README.md")
+COMMON=(--exclude ".DS_Store" --exclude "*.zip" --exclude "README.md" --exclude "/tests/")
 
 # ---- extension-firefox/: the source, minus Edge-only files, plus the overlay
 STAGE="$(mktemp -d)"

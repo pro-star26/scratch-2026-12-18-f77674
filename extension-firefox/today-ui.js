@@ -12,6 +12,9 @@
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 115 0c0 2-2.5 2-2.5 4M12 17h.01"/>',
     list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
     chart: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
+    laptop: '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>',
+    phone: '<rect x="7" y="2" width="10" height="20" rx="3"/><path d="M11 18h2"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>'
   };
   const icon = (name) => {
@@ -77,7 +80,7 @@
   function waitingList() { try { return (currentSettings.pending || []).slice(); } catch (e) { return []; } }
   async function store() {
     let l = {};
-    try { l = await chrome.storage.local.get(["ffs_history_v1", "ffs_intent", "ffs_ai_cfg", "ffs_ai_usage_v1", "ffs_pixel_token", "ffs_pixel_state", "ffs_quick_v1", "ffs_welcome_v1"]); } catch (e) { /* ignore */ }
+    try { l = await chrome.storage.local.get(["ffs_history_v1", "ffs_intent", "ffs_ai_cfg", "ffs_ai_usage_v1", "ffs_pixel_token", "ffs_pixel_state", "ffs_quick_v1", "ffs_welcome_v1", "ffs_devices_v1", "ffs_lock_v1", "ffs_gist_cfg", "ffs_suite_status_v1"]); } catch (e) { /* ignore */ }
     return l;
   }
 
@@ -316,6 +319,68 @@
     into.appendChild(c);
   }
 
+  // ---------- all devices (SUITE-SPEC.md §6): one row per device from the gist's device-*.json files
+  const KIND_ICON = { mac: "laptop", android: "phone", firefox: "globe", edge: "globe", chrome: "globe", other: "globe" };
+  const KIND_NAME = { mac: "Mac", android: "Android", firefox: "Firefox", edge: "Edge", chrome: "Chrome", other: "Device" };
+  function devices(into, ctx) {
+    const S = window.FFSSuite; if (!S) return;
+    const now = ctx.now, st = ctx.st;
+    const data = st.ffs_devices_v1 || { list: [] };
+    const syncOn = !!(st.ffs_gist_cfg && st.ffs_gist_cfg.token && st.ffs_gist_cfg.id);
+    const until = S.lockedUntil(st.ffs_lock_v1, now);
+    into.appendChild(head("All devices", until ? null : "Lock everywhere", () => lockDialog(into, syncOn)));
+    const c = card();
+    let list = (data.list || []).slice();
+    if (!list.length) list = [{ id: "self", name: "This browser", kind: (window.FFS_BROWSER && FFS_BROWSER.words.kind) || "chrome", at: now, locked: !!until, lockUntil: until || null, downtime: false, protection: "ok" }];
+    list.forEach((d) => {
+      // this browser's own row always shows its live lock, not the last copy written to the gist
+      if (d.id === data.self || d.id === "self") { d = Object.assign({}, d, { at: now, locked: !!until, lockUntil: until || null }); }
+      const v = S.deviceRow(d, now, data.self);
+      const r = row(); r.classList.add("ffs-td-dev", "is-" + v.state);
+      const mark = el("span", "ffs-td-dev-mark"); mark.appendChild(icon(KIND_ICON[v.kind] || "globe")); r.appendChild(mark);
+      const mid = el("span", "ffs-td-mid");
+      mid.appendChild(el("div", "ffs-td-title2", v.name));
+      mid.appendChild(el("div", "ffs-td-sub", (KIND_NAME[v.kind] || "Device") + " · " + v.seen));
+      r.appendChild(mid);
+      r.appendChild(el("span", "ffs-td-dev-state", v.stale ? "Not seen" : v.status));
+      c.appendChild(r);
+    });
+    into.appendChild(c);
+    const ss = st.ffs_suite_status_v1;
+    const foot = !syncOn ? "Set up Sync (Settings > Sync) to see your other devices and lock them too." : ss && ss.ok === false ? ss.msg : until ? "Locked everywhere until " + when(until, now) + ". A lock can't be ended early." : "";
+    if (foot) into.appendChild(el("div", "ffs-td-foot" + (until ? " red" : ""), foot));
+  }
+  // Lock everywhere: how long, and why. A lock can't be ended early, so the dialog says so before it starts.
+  function lockDialog(into, syncOn) {
+    if (into.querySelector(".ffs-lock-ask")) return;
+    const box = el("div", "ffs-td-card ffs-lock-ask");
+    const r1 = row(); r1.appendChild(el("span", "ffs-td-grow", (syncOn ? "Block every site on this browser and on all your devices" : "Block every site on this browser") + " until the time is up. It can't be ended early."));
+    box.appendChild(r1);
+    const r2 = row();
+    const pick = el("select"); pick.setAttribute("aria-label", "How long");
+    [[30, "30 minutes"], [60, "1 hour"], [120, "2 hours"], [240, "4 hours"], [480, "8 hours"], [1440, "24 hours"]].forEach(([m, t]) => { const o = el("option", "", t); o.value = String(m); pick.appendChild(o); });
+    pick.value = "60";
+    const why = el("input"); why.type = "text"; why.maxLength = 200; why.placeholder = "Reason (optional)"; why.setAttribute("aria-label", "Reason"); why.className = "ffs-td-grow";
+    r2.appendChild(pick); r2.appendChild(why); box.appendChild(r2);
+    const r3 = row();
+    const go = el("button", "ffs-primary", "Lock now"); go.type = "button";
+    const no = el("button", "secondary", "Cancel"); no.type = "button";
+    const msg = el("span", "ffs-td-sub ffs-td-grow");
+    r3.appendChild(go); r3.appendChild(no); r3.appendChild(msg); box.appendChild(r3);
+    no.addEventListener("click", () => box.remove());
+    go.addEventListener("click", () => {
+      go.disabled = true; msg.textContent = "Locking…";
+      try {
+        chrome.runtime.sendMessage({ type: "ffs-lock-everywhere", minutes: Number(pick.value), reason: why.value.trim() }, (r) => {
+          void chrome.runtime.lastError;
+          msg.textContent = (r && r.msg) || "Couldn't reach the background. Try again.";
+          if (r && r.ok) setTimeout(() => { box.remove(); render(); }, 2500); else go.disabled = false;
+        });
+      } catch (e) { msg.textContent = "Couldn't reach the background. Try again."; go.disabled = false; }
+    });
+    into.appendChild(box);
+  }
+
   // ---------- drawing
   async function render() {
     if (!slots) return;
@@ -328,8 +393,11 @@
       let rules = [];
       try { rules = T().parsedRules(ls.filter((l) => !/^\s*#/.test(l))); } catch (e) { rules = []; }
       const ctx = { now, rules, ls, st, hist: st.ffs_history_v1 || {}, priv: await privateAllowed() };
-      const parts = { status, stats, waiting, time, quick, weekly };
+      const parts = { devices, status, stats, waiting, time, quick, weekly };
       Object.keys(parts).forEach((id) => {
+        if (!slots[id]) return;
+        // don't redraw a section while its dialog is open (the user is typing a reason)
+        if (slots[id].querySelector(".ffs-lock-ask")) return;
         const box = el("div");
         try { parts[id](box, ctx); } catch (e) { /* one section failing never blanks the page */ }
         slots[id].replaceChildren(...box.childNodes);

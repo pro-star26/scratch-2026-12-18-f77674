@@ -797,6 +797,8 @@ var FFSRulesText = (function () {
   }
 
   function lockActive(rules, ctx) {
+    // "Lock everywhere" (suite-core.js) counts as a lock too: while it runs, no loosening can be started.
+    try { if (typeof FFSSuite !== "undefined" && FFSSuite.lockedNow(ctx && typeof ctx.now === "number" ? ctx.now : Date.now())) return true; } catch (e) { /* no suite here */ }
     var down = !!ctx.sleepActive || downtimeActive(rules, ctx);
     var cx = Object.assign({}, ctx, { sleepActive: down });
     return rules.some(function (r) { return r.action === "lock" && FFSRules.matches(r.when, cx); });

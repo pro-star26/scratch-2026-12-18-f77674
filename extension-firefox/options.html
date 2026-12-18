@@ -1341,6 +1341,15 @@ use exams priority 2                  # groups don't take a priority</pre>
       <label class="ffs-toggle-label" style="margin-top:6px"><input type="checkbox" id="gist-auto" checked><span>Sync automatically</span></label>
       <div class="hint" id="gist-status" style="margin-top:6px"></div>
       <div id="gist-url-row" hidden style="margin-top:6px"><span class="hint">Gist id for your other devices:</span> <input type="text" id="gist-url" readonly style="width:100%"></div>
+      <div id="suite-box" style="margin-top:10px">
+        <label for="device-name">This device's name</label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+          <input type="text" id="device-name" maxlength="60" autocomplete="off" style="flex:1;min-width:200px">
+          <button type="button" id="device-name-save" class="secondary">Save name</button>
+        </div>
+        <div class="hint" id="suite-status" style="margin-top:6px"></div>
+        <div class="hint">Also synced: your delay (longer wins at once, shorter waits), theme, accent, quick actions, messages to your partner (switching them off waits) and the partner lock (on only). Your GitHub token, the gist id, your AI key and AI setup stay on this device.</div>
+      </div>
     </div>
 
   <div class="ffs-shared ffs-quiet" hidden>
@@ -1465,6 +1474,7 @@ use exams priority 2                  # groups don't take a priority</pre>
   <script src="partner-core.js"></script>
   <script src="limits-core.js"></script>
   <script src="rules-core.js"></script>
+  <script src="suite-core.js"></script>
   <script src="rules-text.js"></script>
   <script src="rules-explain.js"></script>
   <script src="rules-edits.js"></script>
@@ -1491,5 +1501,6 @@ use exams priority 2                  # groups don't take a priority</pre>
   <script src="search-ui.js"></script>
   <script src="tools-ui.js"></script>
   <script src="guide-ui.js"></script>
+  <script src="suite-ui.js"></script>
 </body>
 </html>

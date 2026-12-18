@@ -364,3 +364,15 @@ html[data-theme] body.ffs-ui .ffs-td-row > svg { width: 20px; height: 20px; colo
 html[data-theme] body.ffs-ui .ffs-td-val.on { color: var(--green); }
 html[data-theme] body.ffs-ui .ffs-td-step { flex: none; width: 26px; height: 26px; margin-right: 12px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
 html[data-theme] body.ffs-ui .ffs-td-step.done { color: #fff; background: var(--green); }
+/* Today > All devices (SUITE-SPEC.md §6): locked red, downtime orange, fine green, not seen for 15 min grey */
+html[data-theme] body.ffs-ui .ffs-td-dev { --tone: var(--green); }
+html[data-theme] body.ffs-ui .ffs-td-dev.is-locked { --tone: var(--red); }
+html[data-theme] body.ffs-ui .ffs-td-dev.is-downtime { --tone: var(--orange); }
+html[data-theme] body.ffs-ui .ffs-td-dev.is-stale { --tone: var(--muted); }
+html[data-theme] body.ffs-ui .ffs-td-dev-mark { flex: none; display: grid; place-items: center; width: 28px; height: 28px; color: var(--tone); }
+html[data-theme] body.ffs-ui .ffs-td-dev-mark svg { width: 24px; height: 24px; }
+html[data-theme] body.ffs-ui .ffs-td-dev-state { font-size: 14px; font-weight: 600; color: var(--tone); white-space: nowrap; }
+html[data-theme] body.ffs-ui .ffs-td-dev.is-stale .ffs-td-title2, html[data-theme] body.ffs-ui .ffs-td-dev.is-stale .ffs-td-sub { color: var(--muted); }
+html[data-theme] body.ffs-ui .ffs-td-foot.red { color: var(--red); }
+html[data-theme] body.ffs-ui .ffs-lock-ask { margin-top: 8px; }
+html[data-theme] body.ffs-ui .ffs-lock-ask select { min-height: 36px; }

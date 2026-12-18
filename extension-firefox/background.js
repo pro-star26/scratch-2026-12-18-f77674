@@ -277,11 +277,12 @@ async function updateBadge() {
     const partner = await FFSPartner.load();
     const now = Date.now();
     const held = FFSPartner.active(partner) ? pending.filter((p) => FFSPartner.holdingReason(p, now, partner)).length : 0;
-    let text = "", color = "#c77700", title = "Focus Filter Suite: all is well";
-    if (problems.length) { text = "!"; color = "#c0392b"; title = "Focus Filter Suite: " + problems.join("; ") + "."; }
+    let text = "", color = "#9a5200", title = "Focus Filter Suite: all is well";
+    if (problems.length) { text = "!"; color = "#c4231a"; title = "Focus Filter Suite: " + problems.join("; ") + "."; }
     else if (pending.length) {
       text = String(pending.length); title = "Focus Filter Suite: " + pending.length + " change(s) waiting" + (held ? " (" + held + " need your partner's code)" : "") + ".";
     }
+    try { await chrome.storage.local.set({ ffs_protection_v1: { state: problems.length ? "warn" : "ok", problems, at: Date.now() } }); } catch (e) { /* ignore */ }
     await chrome.action.setBadgeText({ text });
     if (chrome.action.setBadgeBackgroundColor) await chrome.action.setBadgeBackgroundColor({ color });
     if (chrome.action.setTitle) await chrome.action.setTitle({ title });
@@ -888,7 +889,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === "ffs-sync-now") {
-    syncRules(true).then(sendResponse, (e) => sendResponse({ ok: false, msg: String(e && e.message || e) }));
+    syncRules(true).then((r) => { try { if (self.FFSSuiteSync) self.FFSSuiteSync.sync(true); } catch (e) { /* settings and devices sync on their own too */ } return r; }).then(sendResponse, (e) => sendResponse({ ok: false, msg: String(e && e.message || e) }));
     return true;
   }
 

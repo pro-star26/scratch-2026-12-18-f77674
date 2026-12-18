@@ -33,7 +33,27 @@
 
   async function load() {
     try { prefs = Object.assign({}, DEFAULTS, (await chrome.storage.local.get(KEY))[KEY] || {}); } catch (e) { /* defaults */ }
+    applyTheme();
   }
+  // The theme lives in localStorage too (theme.js reads it before the page paints); a theme synced from another
+  // device arrives in storage.local, so bring the two in line.
+  function applyTheme() {
+    try {
+      if (!prefs.theme || !window.ffsSetTheme) return;
+      const want = prefs.theme === "system" ? "auto" : prefs.theme;
+      if ((document.documentElement.getAttribute("data-theme-pref") || "auto") !== want) window.ffsSetTheme(want);
+      if (typeof syncThemeButtons === "function") syncThemeButtons();
+    } catch (e) { /* cosmetic */ }
+  }
+  window.ffsSetPref = function (k, v) { prefs[k] = v; save(); };
+  try {
+    chrome.storage.onChanged.addListener((ch, area) => {
+      if (area !== "local" || !ch[KEY] || !ch[KEY].newValue) return;
+      const n = ch[KEY].newValue;
+      if (JSON.stringify(n) === JSON.stringify(prefs)) return;
+      prefs = Object.assign({}, DEFAULTS, n); applyTheme(); if (built) look();
+    });
+  } catch (e) { /* ignore */ }
   async function save() { try { await chrome.storage.local.set({ [KEY]: prefs }); } catch (e) { /* ignore */ } }
   function look() {
     const c = document.body.classList;
@@ -122,7 +142,7 @@
     // ---- Today: the same sections, in the same order, as the Pixel app's Today (drawn by today-ui.js)
     const todayView = makeView("today", "Today", SUBTITLES.today);
     const todayBlocks = {};
-    ["status", "stats", "waiting", "time", "quick", "weekly"].forEach((id) => { todayBlocks[id] = block(todayView, id); });
+    ["devices", "status", "stats", "waiting", "time", "quick", "weekly"].forEach((id) => { todayBlocks[id] = block(todayView, id); });
 
     // ---- Rules
     const rules = makeView("rules", "Rules", SUBTITLES.rules);

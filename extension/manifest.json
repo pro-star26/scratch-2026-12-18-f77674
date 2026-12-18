@@ -148,6 +148,7 @@
       "js": [
         "clock.js",
         "sleep-core.js",
+        "suite-core.js",
         "content-sleep.js"
       ],
       "run_at": "document_start"

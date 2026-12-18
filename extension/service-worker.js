@@ -13,7 +13,9 @@ importScripts(
   "notify-core.js",
   "rules-share.js",
   "rules-apply.js",
+  "suite-core.js",
   "background.js",
   "mac-beat.js",
-  "pixel-core.js"
+  "pixel-core.js",
+  "suite-sync.js"
 );
