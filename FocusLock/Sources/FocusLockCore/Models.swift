@@ -178,6 +178,8 @@ public enum PendingAction: Codable, Equatable {
     case addRuleLine(String)       // a rule that loosens (allow / unblock / uncheck) or widens a named condition
     case removeRuleLine(String)    // removing a rule that restricts; it stays listed as a paused (ghost) rule
     case endDowntime               // end the downtime (schedule lock) that is running now
+    case endSession(String)        // end a (non-strict) focus session before its time is up
+    case disableSync               // stop syncing through the gist (it could deliver a "lock everywhere")
     case disableLocalAI            // stop using the local model for AI checks
     case enableLocalAI(host: String, model: String, first: Bool?)   // move AI checks from Claude to a model on this Mac
     case clearPartnerPassword      // the "I forgot it" route: waits a week
@@ -209,8 +211,10 @@ public enum PendingAction: Codable, Equatable {
         case .approveApp, .setAICriteria, .disableAI, .clearAIKey, .disableLocalAI, .enableLocalAI: return .ai
         case .disableHeartbeatGuard: return .extensions
         case .endDowntime: return .schedules
+        case .endSession: return .rules
         case .removeDownloadRule, .disableDownloadGuard, .setDownloadWindows: return .downloads
         case .addRuleLine, .removeRuleLine: return .rules
+        case .disableSync: return nil
         case .uninstall, .disableProtection, .setReductionPercent, .setReductionDelay, .clearPartnerPassword: return nil
         }
     }
@@ -536,6 +540,15 @@ public struct PersistedState: Codable, Equatable {
     public var heartbeatGuardOn: Bool?
     /// Written by the signed state store: counts saves so an older copy swapped back in can be noticed.
     public var revision: Int?
+    /// Focus sessions running now (`session` lines started by hand).
+    public var focusRuns: [FocusSessionRun]?
+    /// Finished focus sessions, for the weekly report and History (newest last, capped).
+    public var focusLog: [FocusSessionRun]?
+    /// Streaks: the local days ("2026-12-18") on which a loosening went through, and the first day counted.
+    public var loosenedDays: [String]?
+    public var streakSince: String?
+    /// Gist sync (SUITE-SPEC.md §5). The token and gist id are kept in the Keychain, not here.
+    public var sync: SyncState?
     /// Delay reductions: lowering a delay waits this percent (100...1000, nil = 100) of that delay, and
     /// lowering the percentage (or this delay) waits `reductionDelay` seconds (nil = 3600) stretched by it.
     public var reductionPercent: Int?

@@ -83,6 +83,12 @@ public struct EngineStatus: Codable, Equatable {
     public var ruleBlocked: [String]
     /// Barriers the app draws over parts of other apps right now (nil from an older service).
     public var covers: [CoverView]?
+    /// Focus sessions written as `session` lines, and whether each is running (nil from an older daemon).
+    public var focusSessions: [FocusSessionView]?
+    /// Days in a row without loosening (nil from an older daemon).
+    public var streak: StreakView?
+    /// The daemon's trusted time when this status was made (nil from an older daemon).
+    public var now: Date?
     /// Shortening a delay waits this percent (100...1000) of that delay.
     public var reductionPercent: Int
     /// Lowering the percentage (or this delay) waits this many seconds, stretched by the percentage.
@@ -100,8 +106,12 @@ public struct EngineStatus: Codable, Equatable {
         ai: AISettings = AISettings(), aiHasKey: Bool = false, aiTotal: Int = 0, aiJudged: Int = 0,
         aiBlockedCount: Int = 0, aiProblem: String? = nil, protectionOn: Bool = true, heartbeatGuardOn: Bool = true, downloadGuard: DownloadGuardSettings = DownloadGuardSettings(),
         reductionPercent: Int = 100, reductionDelay: Int = 3600,
-        rules: RulesSettings = RulesSettings(), usageToday: [AppUsage] = [], ruleBlocked: [String] = [], covers: [CoverView]? = nil
+        rules: RulesSettings = RulesSettings(), usageToday: [AppUsage] = [], ruleBlocked: [String] = [], covers: [CoverView]? = nil,
+        focusSessions: [FocusSessionView]? = nil, streak: StreakView? = nil, now: Date? = nil
     ) {
+        self.focusSessions = focusSessions
+        self.streak = streak
+        self.now = now
         self.isLocked = isLocked
         self.mode = mode
         self.reason = reason
@@ -720,6 +730,7 @@ public final class LockEngine {
         lastMono = nowMono
         if elapsed > 0 { applyElapsed(elapsed) }
         reconcileTimeZoneLocked()
+        expireSessionsLocked()
     }
 
     private func applyElapsed(_ elapsed: TimeInterval) {
@@ -881,6 +892,19 @@ public final class LockEngine {
             // downtime (or the next window) starts as usual. A running timer lock is not touched.
             let ruleLock = ruleLockLocked()
             state.bypassRemaining = max(state.bypassRemaining, scheduleEndsInLocked() ?? 0, ruleLock.active ? ruleLock.remaining : 0)
+        case .disableSync:
+            var sync = state.sync ?? SyncState()
+            sync.enabled = false
+            state.sync = sync
+        case .endSession(let name):
+            let now = clock.now()
+            var log = state.focusLog ?? []
+            for var run in (state.focusRuns ?? []) where run.name == name {
+                run.endsAt = min(run.endsAt, now)
+                log.append(run)
+            }
+            state.focusLog = Array(log.suffix(Self.focusLogCap))
+            state.focusRuns = (state.focusRuns ?? []).filter { $0.name != name }
         case .uninstall:
             if computeStatus().isLocked {
                 addEventLocked("uninstallDeferred", "Uninstall was ready but a lock is running, so it was dropped")
@@ -901,7 +925,8 @@ public final class LockEngine {
     /// Curfew hours are on AND the curfew is set to refuse looser changes.
     func curfewBlocksLooseningLocked() -> Bool {
         let quiet = quietHoursLocked()
-        return quiet.active && quiet.blocksLoosening
+        // A strict focus session is a lock for as long as it runs: nothing that loosens can be started.
+        return (quiet.active && quiet.blocksLoosening) || strictSessionEndsLocked() != nil
     }
 
     func curfewActiveLocked() -> Bool {
@@ -1022,11 +1047,15 @@ public final class LockEngine {
             rules: state.rules ?? RulesSettings(),
             usageToday: usageViewsLocked(),
             ruleBlocked: ruleBlockedNamesLocked(scheduleRunning: scheduleEnds != nil),
-            covers: coversLocked(running: scheduleEnds != nil)
+            covers: coversLocked(running: scheduleEnds != nil),
+            focusSessions: focusSessionViewsLocked(),
+            streak: streakLocked(),
+            now: now
         )
     }
 
     func addEventLocked(_ kind: String, _ detail: String) {
+        if kind == "loosened" { noteLooseningLocked() }
         state.events.append(TamperEvent(at: clock.now(), kind: kind, detail: detail))
         if Self.reportKinds.contains(kind) {
             var log = state.history ?? []

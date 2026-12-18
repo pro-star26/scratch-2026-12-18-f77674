@@ -8,6 +8,8 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockXPC {
     private let engine: LockEngine
     /// Set by main.swift: what the browser guard knows, for the health panel.
     var healthProvider: (() -> ProtectionHealth)?
+    /// Set by main.swift: gist sync with the user's other devices.
+    var sync: SyncWorker?
     private let kit: GuardKit
     private var listener: NSXPCListener?
 
@@ -286,6 +288,28 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockXPC {
                 reply(encode(engine.localAISettings()), nil)
             case "aiAnswers":
                 reply(encode(engine.aiAnswers()), nil)
+            case "syncInfo":
+                guard let sync = sync else { throw EngineError.badRule("Sync isn't available.") }
+                reply(encode(sync.info()), nil)
+            case "setSync":
+                guard let sync = sync else { throw EngineError.badRule("Sync isn't available.") }
+                if let problem = sync.configure(token: text("token"), gist: text("gist")) { throw EngineError.badRule(problem) }
+                reply(encode(sync.info()), nil)
+            case "disableSync":
+                try engine.requestDisableSync()
+                reply(done, nil)
+            case "syncNow":
+                guard let sync = sync else { throw EngineError.badRule("Sync isn't available.") }
+                if let problem = sync.syncNow() { throw EngineError.badRule(problem) }
+                reply(encode(sync.info()), nil)
+            case "lockEverywhere":
+                guard let sync = sync, let minutes = Int(text("minutes")) else { throw EngineError.invalidDuration }
+                if let problem = sync.lockEverywhere(minutes: minutes, reason: text("reason")) { throw EngineError.badRule(problem) }
+                reply(done, nil)
+            case "startSession":
+                reply(encode(try engine.startFocusSession(text("name"))), nil)
+            case "endSession":
+                reply(encode(try engine.endFocusSession(text("name"))), nil)
             case "setLocalAI":
                 try engine.configureLocalAI(enabled: text("enabled") == "true", host: text("host"), model: text("model"), first: text("first") == "true")
                 reply(done, nil)

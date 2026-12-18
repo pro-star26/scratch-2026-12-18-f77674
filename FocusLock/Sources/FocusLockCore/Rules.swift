@@ -61,6 +61,8 @@ public indirect enum RuleCondition: Equatable {
     case near(lat: Double, lon: Double, meters: Double)
     /// This app or site was stopped `count` times or more in the last `withinMinutes` (written `strikes 3 in 1h`).
     case strikes(count: Int, withinMinutes: Int)
+    /// A focus session is running: the one with this name, or any when nil (written `focus` or `focus deep`).
+    case focus(String?)
 
     /// The apps whose use the condition counts (`usage app:Steam over 1h`).
     public var usageApps: [String] {
@@ -173,6 +175,9 @@ public struct ParsedRule: Equatable {
     public var isIntent = false
     /// `protect app:Firefox`: the app can't be deleted or moved while the line exists.
     public var isProtect = false
+    /// `session deep 50m strict block app:Steam, reddit.com`: a focus session you start by hand. While it runs it blocks
+    /// what it names (the line is stored as `block … when focus deep`). Same words as the Pixel app.
+    public var session: SessionSpec?
 
     public init(text: String, action: RuleAction, targets: [RuleTarget]? = nil, when: RuleCondition? = nil,
                 delayMinutes: Int? = nil) {
@@ -182,6 +187,15 @@ public struct ParsedRule: Equatable {
         self.when = when
         self.delayMinutes = delayMinutes
     }
+}
+
+/// A `session` line: its name, how long it runs once started, and whether it can be ended early.
+public struct SessionSpec: Hashable, Codable {
+    public var name: String
+    public var minutes: Int
+    /// `strict`: can't be ended early, and while it runs nothing that loosens can be started (like a `lock` line).
+    public var strict: Bool
+    public init(name: String, minutes: Int, strict: Bool) { self.name = name; self.minutes = minutes; self.strict = strict }
 }
 
 public enum RuleLine: Equatable {
@@ -197,11 +211,11 @@ public typealias RuleDefs = [String: [RuleCondition]]
 // MARK: - Parser
 
 public enum RuleParser {
-    public static let actionWords = ["allow", "block", "unallow", "unblock", "limit", "check", "uncheck", "downtime", "cover", "lock", "quiet", "group", "goal", "intent", "protect", "define"]
+    public static let actionWords = ["allow", "block", "unallow", "unblock", "limit", "check", "uncheck", "downtime", "cover", "lock", "quiet", "group", "goal", "intent", "protect", "session", "define"]
     static let reserved: Set<String> = Set([
         "when", "and", "or", "not", "over", "delay", "on", "everything", "otherwise", "weekdays", "weekends", "daily",
         "downtime", "sleep", "locked", "lock", "until", "usage", "host", "site", "url", "app", "sun", "mon", "tue", "wed", "thu", "fri", "sat",
-        "wifi", "near", "under", "priority", "trial", "strikes", "intent", "protect", "in",
+        "wifi", "near", "under", "priority", "trial", "strikes", "intent", "protect", "in", "focus", "session", "strict", "only",
     ] + actionWords)
     static let dayWords: [String: Int] = ["sun": 0, "mon": 1, "tue": 2, "wed": 3, "thu": 4, "fri": 5, "sat": 6]
 
@@ -462,6 +476,15 @@ public enum RuleParser {
                 return .time(from: nil, to: nil, days: dayList.compactMap { RuleParser.dayWords[$0] })
             }
             if p == "downtime" || p == "sleep" { pos += 1; return .downtime }
+            if p == "focus" {
+                pos += 1
+                // `focus` alone = any session; `focus deep` = that one (a name that isn't a word of the language).
+                if let next = peek(), RuleParser.isSessionName(next), !RuleParser.reserved.contains(next), defs[next] == nil {
+                    pos += 1
+                    return .focus(next)
+                }
+                return .focus(nil)
+            }
             if p == "locked" || p == "lock" { pos += 1; return .locked }
             if p == "until" {
                 pos += 1
@@ -616,7 +639,7 @@ public enum RuleParser {
         case .always, .time, .until: return true
         case .all(let parts), .any(let parts): return parts.allSatisfy(isTimeOnly)
         case .not(let inner): return isTimeOnly(inner)
-        case .downtime, .locked, .usage, .usageTotal, .wifi, .near, .strikes: return false
+        case .downtime, .locked, .usage, .usageTotal, .wifi, .near, .strikes, .focus: return false
         }
     }
 
@@ -625,7 +648,7 @@ public enum RuleParser {
         case .always, .time, .until, .downtime: return true
         case .all(let parts), .any(let parts): return parts.allSatisfy(isClockOrDowntime)
         case .not(let inner): return isClockOrDowntime(inner)
-        case .locked, .usage, .usageTotal, .wifi, .near, .strikes: return false
+        case .locked, .usage, .usageTotal, .wifi, .near, .strikes, .focus: return false
         }
     }
 
@@ -829,6 +852,10 @@ public enum RuleParser {
             throw RuleError("`\(word)` goes at the very end of the line, e.g. block reddit.com \(word) \(word == "delay" ? "2h" : word == "priority" ? "5" : "7d").")
         }
 
+        if word == "session" {
+            return .rule(try parseSession(tokens, text: trimmed, delayMinutes: delayMinutes))
+        }
+
         let whenIndex = tokens.indices.dropFirst().first { tokens[$0].lowercased() == "when" }
         let head = Array(tokens[1..<(whenIndex ?? tokens.count)])
         var when: RuleCondition?
@@ -977,6 +1004,41 @@ public enum RuleParser {
         return .rule(rule)
     }
 
+    static func isSessionName(_ name: String) -> Bool {
+        guard let first = name.first, first.isLetter, first.isASCII else { return false }
+        return name.allSatisfy { $0.isASCII && ($0.isLowercase || $0.isNumber || $0 == "_" || $0 == "-") }
+    }
+
+    /// `session NAME DURATION [strict] [block TARGETS]`, the Pixel app's focus sessions. Started by hand (Today, or
+    /// `focuslockctl session start NAME`); while it runs it blocks its targets, and `when focus NAME` on any other line
+    /// is true. Ending a session early is a loosening (it waits the Rules delay); a strict one can't be ended early.
+    static func parseSession(_ tokens: [String], text: String, delayMinutes: Int?) throws -> ParsedRule {
+        let usage = "Write it as: session deep 50m   (a name, then how long; then optionally strict, and block app:Steam, reddit.com)"
+        guard tokens.count >= 3 else { throw RuleError(usage) }
+        let name = tokens[1].lowercased()
+        guard isSessionName(name), !reserved.contains(name) else { throw RuleError(usage) }
+        guard let minutes = parseDuration(tokens[2], max: 12 * 60), minutes >= 5 else {
+            throw RuleError("\"\(tokens[2])\" isn't a session length between 5m and 12h.")
+        }
+        var strict = false
+        var rest = Array(tokens[3...])
+        if rest.first?.lowercased() == "strict" { strict = true; rest.removeFirst() }
+        if let word = rest.first?.lowercased(), ["only", "start", "break", "when"].contains(word) {
+            switch word {
+            case "when": throw RuleError("A `session` is started by hand, so it takes no `when`. Use `when focus \(name)` on other lines to make them depend on it.")
+            default: throw RuleError("`\(word)` in a session works on the Pixel app only. On the Mac a session can block apps and websites: session \(name) \(tokens[2]) block app:Steam, reddit.com")
+            }
+        }
+        var targets: [RuleTarget] = []
+        if !rest.isEmpty {
+            guard rest.first?.lowercased() == "block", rest.count > 1 else { throw RuleError(usage) }
+            targets = try parseTargets(Array(rest.dropFirst()), what: "session … block")
+        }
+        var rule = ParsedRule(text: text, action: .block, targets: targets, when: .focus(name), delayMinutes: delayMinutes)
+        rule.session = SessionSpec(name: name, minutes: minutes, strict: strict)
+        return rule
+    }
+
     /// Named conditions from `define` lines, in order. A name defined twice means "either".
     public static func buildDefs(_ lines: [String]) -> RuleDefs {
         var defs: RuleDefs = [:]
@@ -1025,6 +1087,8 @@ public struct RuleContext {
     public var intentOpen = false
     /// How many times this target was stopped in the last N minutes (for `strikes`).
     public var strikeCount: (Int) -> Int = { _ in 0 }
+    /// Focus sessions running now: name to the time it ends.
+    public var focusSessions: [String: Date] = [:]
 
     public init(target: RuleTarget, now: Date, calendar: Calendar = .current, downtimeActive: Bool = false,
                 usageMinutes: @escaping (String) -> Double = { _ in 0 }) {
@@ -1077,6 +1141,8 @@ public enum RuleEngine {
             return RuleParser.distanceMeters(lat, lon, here.lat, here.lon) <= meters
         case .strikes(let count, let window):
             return ctx.strikeCount(window) >= count
+        case .focus(let name):
+            return ctx.focusSessions.contains { $0.value > ctx.now && (name == nil || $0.key == name) }
         }
     }
 
@@ -1232,6 +1298,7 @@ public enum RuleText {
         case .wifi(let name): return "connected to the Wi-Fi \"\(name)\""
         case .near(_, _, let meters): return "within \(Int(meters)) m of a saved place"
         case .strikes(let count, let window): return "it has been stopped \(count) or more times in the last \(RuleParser.formatDuration(window))"
+        case .focus(let name): return name.map { "focus session \"\($0)\" is running" } ?? "a focus session is running"
         case .time(let from, let to, let days):
             var parts: [String] = []
             if let days = days, !days.isEmpty {
@@ -1257,6 +1324,11 @@ public enum RuleText {
 
     static func describeCore(_ rule: ParsedRule) -> String {
         let names = (rule.targets ?? []).map { $0.label }.joined(separator: ", ")
+        if let session = rule.session {
+            let blocks = names.isEmpty ? "blocks nothing by itself (use `when focus \(session.name)` on other lines)" : "blocks \(names)"
+            return "Focus session \"\(session.name)\": \(RuleParser.formatDuration(session.minutes)) once you start it, \(blocks)"
+                + (session.strict ? "; strict, so it can't be ended early" : "")
+        }
         if rule.isProtect { return "Protect \(names) from being deleted or moved, and from updating itself, while this line exists" }
         if rule.isIntent {
             return "Ask what you are here for, and for how long, before opening \(names)" + (rule.when.map { " when " + describeCondition($0) } ?? "")

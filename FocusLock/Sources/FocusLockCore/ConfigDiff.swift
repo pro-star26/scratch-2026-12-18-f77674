@@ -131,7 +131,7 @@ public enum ConfigDiff {
             return now == wanted
         case .addItemWindow:
             return false        // not in the saved settings yet; the Cancel button is how to drop it
-        case .unlock, .setDelay, .setCurfew, .approveApp, .setAICriteria, .disableAI, .clearAIKey, .disableLocalAI, .enableLocalAI, .clearPartnerPassword, .disableProtection, .disableHeartbeatGuard, .endDowntime, .removeDownloadRule, .disableDownloadGuard, .setDownloadWindows, .addRuleLine, .removeRuleLine, .uninstall,
+        case .unlock, .setDelay, .setCurfew, .approveApp, .setAICriteria, .disableAI, .clearAIKey, .disableLocalAI, .enableLocalAI, .clearPartnerPassword, .disableProtection, .disableHeartbeatGuard, .endDowntime, .endSession, .disableSync, .removeDownloadRule, .disableDownloadGuard, .setDownloadWindows, .addRuleLine, .removeRuleLine, .uninstall,
              .setReductionPercent, .setReductionDelay:
             return false
         }
@@ -188,6 +188,10 @@ public enum ConfigDiff {
             return "Remove the partner password (you said you forgot it)"
         case .endDowntime:
             return "End the current downtime early"
+        case .disableSync:
+            return "Turn off sync with your other devices"
+        case .endSession(let name):
+            return "End focus session \"\(name)\" early"
         case .removeDownloadRule(let text):
             return "Deactivate the download category \"\(text)\""
         case .disableDownloadGuard:

@@ -40,12 +40,15 @@ AnthropicService.onCost = { [engine] usd in engine.noteAICost(usd) }
 let aiWorker = AIWorker(engine: engine)
 let downloadWorker = DownloadGuardWorker(engine: engine)
 let rulesWorker = RulesWorker(engine: engine)
+let syncWorker = SyncWorker(engine: engine, health: { enforcer.health() })
+service.sync = syncWorker
 
 service.start()
 enforcer.start()
 aiWorker.start()
 downloadWorker.start()
 rulesWorker.start()
+syncWorker.start()
 print("focuslockd: running (state in \(supportDir))")
 dispatchMain()
 #endif
