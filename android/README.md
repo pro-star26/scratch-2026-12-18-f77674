@@ -1,4 +1,4 @@
-# Focus Filter Suite — Android (v0.1.0)
+# Focus Filter Suite for Android
 
 Blocks sections of Instagram and Snapchat (Reels, Explore, Stories, Spotlight, or the whole app) and
 enforces downtime for all apps, using an Accessibility Service. Same rule as the browser extension:
@@ -33,11 +33,47 @@ then **Share last dump** and send it. Check the dump for personal text first.
 - Request unlock opens a 10-minute window, after the Protection delay.
 - Device admin blocks uninstall; a 15-minute alarm notifies if the accessibility service gets turned off.
 
-## Limits
-- Not a true lock: safe mode, ADB, the accessibility quick-settings shortcut and a factory reset bypass it.
-- A moved phone clock is ignored while "Set time automatically" is off (see 0.41.0), but a change made across a restart can't be told from a long sleep.
-- Instagram/Snapchat updates can break rules.
-- Not yet compiled against the Android SDK or run on a device; only `core/` is tested (`tests/CoreTests.kt`).
+## Tests
+The rule engine and everything else in `core/` is plain Kotlin, tested by `tests/CoreTests.kt` (a `main` that prints
+PASS/FAIL and exits non-zero on a failure). Compile `app/src/main/kotlin/app/focusfilter/core` and `tests` together for
+the JVM and run `CoreTestsKt`, for example with a small Gradle project using `kotlin("jvm")` and `application`.
+
+## Sync with the other apps (SUITE-SPEC §5-6)
+Settings > Sync takes the same GitHub token (gist permission only) and gist id as the browser extension. They are
+encrypted with an AES key that lives in the Android Keystore; only the ciphertext is stored. Nothing syncs until both are set.
+- Reads `focus-rules.json` (through the existing shared-rules path), `settings.json` (delays only, stricter wins: a
+  longer delay applies at once, a shorter one waits out the current delay) and `lock.json`.
+- Writes `device-<id>.json` every 5 minutes (from the service loops and the watchdog) and a few seconds after any change.
+- Today shows every device and a **Lock everywhere** button that writes `lock.json`. On this phone a lock is a downtime
+  until its end (renewed 24 hours at a time) plus a strict lock, so nothing can be loosened before it ends. Deleting
+  `lock.json` changes nothing.
+- This phone doesn't write `rules.txt` or `settings.json` (its rule language and settings differ); the `settings` part
+  of `settings.json` isn't read, as none of its keys exist here yet. Suite groups with nothing like them here
+  (websites, extensions, downloads) are ignored.
+- Not tested against GitHub from a phone here (no device or emulator was available).
+
+## Limits (bypass audit, 2026-12)
+Fixed in this pass: see the commit "close bypasses found in the audit". What is still possible without waiting:
+- **Safe mode** from the hardware keys at boot, **factory reset** from recovery, and **ADB** with debugging already on.
+  Device owner mode stops safe mode, factory reset and debugging; without it the app can only warn.
+- **Force stop** by ADB or an OEM "cleaner" that doesn't go through Settings. Android then also clears the watchdog's
+  alarms, so nothing restarts until the app is opened. Device owner mode refuses Force stop for this app.
+- **Another language**: the guard recognises Settings pages by English words. With the phone in another language the
+  protected pages (app info, Developer options, Date & time, Users) aren't recognised.
+- **Clock**: on Android 12 and older (no network time API) a clock set by hand is believed while automatic time is on,
+  and a jump across a restart can't be told from a long power-off. A changed **time zone** moves every downtime window;
+  the Date & time pages are guarded, and device owner mode keeps the zone automatic.
+- **Users and profiles**: the Users page is guarded, but the user switcher inside the quick-settings shade isn't, and
+  users or profiles that already exist aren't removed. Device owner mode refuses new users, switching users and work,
+  clone or private profiles.
+- **Quick-settings tiles** (wireless debugging and other developer tiles) live in the shade, which is never blocked.
+- **The browser extension link**: the pairing token is shown in the app, so anyone holding the phone can fake the
+  extension's heartbeat from a terminal app and get round `require extension`. Another app that takes the server's port
+  first would receive the token; anything sent to `/rules` still only loosens after the delay.
+- **Shared rules and the gist**: anyone with the gist token can publish looser rules or shorter delays. They still wait
+  for this phone's delays (and need the friend code when one is set).
+- **Place conditions**: a Wi-Fi name isn't authenticated and a mock-location app can fake the position.
+- Instagram/Snapchat updates can break section rules.
 
 ## Written rules (0.23.0)
 
