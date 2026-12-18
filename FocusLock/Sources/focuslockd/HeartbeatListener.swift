@@ -110,7 +110,7 @@ final class HeartbeatListener {
             guard let self = self else { connection.cancel(); return }
             var buffer = collected
             if let data = data { buffer.append(data) }
-            if buffer.count > LocalAPI.maxRequest {
+            if buffer.count > LocalAPI.maxRequest || LocalAPI.declaresTooLarge(buffer) {
                 self.reply(connection, status: "413 Payload Too Large")
                 return
             }

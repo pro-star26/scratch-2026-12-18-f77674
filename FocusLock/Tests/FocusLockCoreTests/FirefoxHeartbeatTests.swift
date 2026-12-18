@@ -78,6 +78,19 @@ final class FirefoxHeartbeatTests: XCTestCase {
         XCTAssertTrue(s.heartbeatGuardOn)
     }
 
+    /// A huge Content-Length used to overflow when added to the header size and crash the root daemon.
+    func testUnusableContentLengthIsRefusedNotCrashed() {
+        for bad in ["9223372036854775807", "99999999999999999999", "-5", "12abc", "", "\(LocalAPI.maxRequest + 1)"] {
+            let head = Data("PUT /state HTTP/1.1\r\nContent-Length: \(bad)\r\n\r\n".utf8)
+            XCTAssertNil(LocalAPI.expectedLength(head), bad)
+            XCTAssertTrue(LocalAPI.declaresTooLarge(head), bad)
+        }
+        let fine = Data("PUT /state HTTP/1.1\r\nContent-Length: \(LocalAPI.maxRequest)\r\n\r\n".utf8)
+        XCTAssertFalse(LocalAPI.declaresTooLarge(fine))
+        XCTAssertFalse(LocalAPI.declaresTooLarge(Data("GET /beat HTTP/1.1\r\n\r\n".utf8)))
+        XCTAssertFalse(LocalAPI.declaresTooLarge(Data("PUT /state HTTP/1.1\r\nContent-Len".utf8)))   // header not complete yet
+    }
+
     func testARequestInPiecesIsReadOnceItsBodyHasArrived() throws {
         let body = "{\"a\":1}"
         let head = "PUT /state HTTP/1.1\r\nHost: 127.0.0.1\r\nX-FocusLock-Secret: abc\r\nContent-Length: \(body.utf8.count)\r\n\r\n"

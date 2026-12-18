@@ -22,15 +22,33 @@ public enum LocalAPI {
 
     static let separator = Data("\r\n\r\n".utf8)
 
-    /// The number of bytes the whole request will have, once the header has arrived (nil before that).
-    public static func expectedLength(_ data: Data) -> Int? {
-        guard let end = data.range(of: separator) else { return nil }
+    /// The body length the header declares: 0 when there is none, nil when it is unusable (not a plain non-negative
+    /// number, or more than `maxRequest`), which the listener answers with 413. Before, the value was added to the
+    /// header size unchecked, so `Content-Length: 9223372036854775807` overflowed and crashed the root daemon.
+    public static func declaredBodyLength(_ data: Data) -> Int? {
+        guard let end = data.range(of: separator) else { return 0 }
         let head = String(decoding: data[data.startIndex..<end.lowerBound], as: UTF8.self)
         var length = 0
         for line in head.components(separatedBy: "\r\n").dropFirst() where line.lowercased().hasPrefix("content-length:") {
-            length = Int(line.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)) ?? 0
+            let value = line.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)
+            guard !value.isEmpty, value.count <= 10, value.allSatisfy({ $0.isASCII && $0.isNumber }),
+                  let parsed = Int(value), parsed <= maxRequest else { return nil }
+            length = parsed
         }
-        return data.distance(from: data.startIndex, to: end.upperBound) + max(0, length)
+        return length
+    }
+
+    /// True once the header has arrived and declares a body that is too big (or unreadable): refuse it at once
+    /// instead of waiting for the bytes.
+    public static func declaresTooLarge(_ data: Data) -> Bool {
+        data.range(of: separator) != nil && declaredBodyLength(data) == nil
+    }
+
+    /// The number of bytes the whole request will have, once the header has arrived (nil before that, or when the
+    /// declared length is unusable; see `declaresTooLarge`).
+    public static func expectedLength(_ data: Data) -> Int? {
+        guard let end = data.range(of: separator), let body = declaredBodyLength(data) else { return nil }
+        return data.distance(from: data.startIndex, to: end.upperBound) + body
     }
 
     public static func parse(_ data: Data) -> LocalRequest? {
