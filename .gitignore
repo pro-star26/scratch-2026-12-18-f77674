@@ -17,3 +17,4 @@ fixed/
 
 # macOS
 .DS_Store
+android/.kotlin/
