@@ -150,6 +150,7 @@ struct LimitsTab: View {
             HStack {
                 Image(systemName: over ? "hourglass.bottomhalf.filled" : "hourglass")
                     .foregroundColor(over ? Theme.red : Theme.muted)
+                    .accessibilityLabel(over ? "Limit reached" : "Limit")
                 Text(row.app).font(Theme.headline)
                 Text(SuiteFormat.minutes(row.minutes) + " a day").foregroundColor(Theme.muted)
                 if let condition = row.condition {

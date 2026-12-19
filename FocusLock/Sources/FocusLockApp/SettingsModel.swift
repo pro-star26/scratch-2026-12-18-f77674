@@ -878,6 +878,33 @@ final class SettingsModel: ObservableObject {
     // MARK: - Banner
 
     /// Shows a message in the bottom bar. `cancel` adds a Cancel button (for a change that just started waiting).
+    /// The session started last from this Mac (menu, Today, or a focusfiltersuite:// link), for "Start last session".
+    static let lastSessionKey = "lastSession"
+    var lastSessionName: String? {
+        let names = status?.focusSessions?.map(\.name) ?? []
+        if let last = UserDefaults.standard.string(forKey: Self.lastSessionKey), names.contains(last) { return last }
+        return status?.focusSessions?.first(where: { $0.fromCalendar != true })?.name
+    }
+
+    /// Starts a written session. Starting is tightening, so the daemon does it at once.
+    func startSession(_ name: String, done: ((Bool) -> Void)? = nil) {
+        client.request("startSession", body: ["name": name], as: EngineStatus.self) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                switch result {
+                case .success(let status):
+                    self.status = status
+                    UserDefaults.standard.set(name, forKey: Self.lastSessionKey)
+                    self.flash("Focus session \"\(name)\" started.", error: false)
+                    done?(true)
+                case .failure(let error):
+                    self.flash(String(describing: error), error: true)
+                    done?(false)
+                }
+            }
+        }
+    }
+
     func flash(_ text: String, error: Bool, cancel: (() -> Void)? = nil) {
         let shown = Banner(text: text, isError: error, actionTitle: cancel == nil ? nil : "Cancel", action: cancel)
         banner = shown

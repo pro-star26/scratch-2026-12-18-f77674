@@ -202,6 +202,7 @@ struct PendingStrip: View {
                         Image(systemName: change.awaitingPartner == true ? "person.badge.key" : "clock")
                             .fixedSize()
                             .foregroundColor(Theme.orange)
+                            .accessibilityLabel(change.awaitingPartner == true ? "Waiting for your partner" : "Waiting")
                         Text(change.summary).lineLimit(1)
                         Spacer()
                         if change.awaitingPartner == true {
@@ -318,6 +319,7 @@ struct HealthRowView: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: row.level == .good ? "checkmark.circle.fill" : (row.level == .warning ? "exclamationmark.triangle.fill" : "xmark.octagon.fill"))
                 .foregroundColor(color)
+                .accessibilityLabel(row.level == .good ? "Fine" : (row.level == .warning ? "Needs a look" : "Problem"))
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.title).fontWeight(.medium)
                 Text(row.detail).font(Theme.caption).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)

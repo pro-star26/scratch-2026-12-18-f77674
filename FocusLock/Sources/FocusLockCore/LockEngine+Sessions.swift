@@ -37,7 +37,8 @@ public struct FocusSessionView: Codable, Equatable, Identifiable {
     public var breakUntil: Date?
     /// The next break starts then.
     public var nextBreak: Date?
-    /// Started by a calendar event (`when calendar`).
+    /// Running because of a calendar event (`when calendar`); when not running, true if it only runs with one
+    /// (no length of its own, so it can't be started by hand).
     public var fromCalendar: Bool?
     /// Ending it early is waiting out the delay.
     public var endingEarly: Bool
@@ -275,7 +276,7 @@ extension LockEngine {
                                     endsAt: running[spec.name],
                                     breakUntil: run.flatMap { spec.breakEnds(started: $0.startedAt, now: now) },
                                     nextBreak: run.flatMap { r in spec.nextBreak(started: r.startedAt, now: now).flatMap { $0 < r.endsAt ? $0 : nil } },
-                                    fromCalendar: run.map { $0.calendarEvent != nil }, endingEarly: ending.contains(spec.name))
+                                    fromCalendar: run.map { $0.calendarEvent != nil } ?? (spec.lengthGiven == false ? true : nil), endingEarly: ending.contains(spec.name))
         }.sorted { $0.name < $1.name }
     }
 

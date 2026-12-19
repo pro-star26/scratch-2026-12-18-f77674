@@ -340,4 +340,37 @@ final class SuitePart3Tests: XCTestCase {
         XCTAssertTrue(weeks.allSatisfy { $0.count == 7 })
         XCTAssertEqual(CleanDayCalendar.title(year: 2026, month: 12), "December 2026")
     }
+
+    // MARK: - focusfiltersuite:// links
+
+    func testLinksOnlyStartSessionsOrOpenTabs() {
+        func parse(_ text: String) -> SuiteURL? { URL(string: text).flatMap(SuiteURL.parse) }
+        XCTAssertEqual(parse("focusfiltersuite://session?name=deep"), .startSession("deep"))
+        XCTAssertEqual(parse("FocusFilterSuite://session?name=Deep"), .startSession("deep"))
+        XCTAssertEqual(parse("focusfiltersuite:session?name=deep-work"), .startSession("deep-work"))
+        XCTAssertEqual(parse("focusfiltersuite://today"), .open("today"))
+        // Nothing that could loosen: no end, stop, unlock, pause, approve, rules; nothing extra riding along.
+        for bad in ["focusfiltersuite://session/end?name=deep", "focusfiltersuite://end?name=deep",
+                    "focusfiltersuite://unlock", "focusfiltersuite://stop?name=deep", "focusfiltersuite://pause",
+                    "focusfiltersuite://approve?id=x&code=123456", "focusfiltersuite://rules?add=allow%20everything",
+                    "focusfiltersuite://session?name=deep&minutes=0", "focusfiltersuite://session?name=deep&name=x",
+                    "focusfiltersuite://session?name=", "focusfiltersuite://session", "focusfiltersuite://session?name=a%20b",
+                    "focusfiltersuite://session?name=" + String(repeating: "a", count: 41),
+                    "focusfiltersuite://today?x=1", "https://session?name=deep", "focuslock://session?name=deep"] {
+            XCTAssertNil(parse(bad), bad)
+        }
+    }
+
+    func testStartingFromALinkIsTighteningOnly() throws {
+        let r = try ready()
+        let engine = r.engine
+        _ = try engine.updateRules(RulesUpdate(add: ["session deep 50m block reddit.com"]))
+        guard case .startSession(let name)? = URL(string: "focusfiltersuite://session?name=deep").flatMap(SuiteURL.parse) else {
+            return XCTFail("did not parse")
+        }
+        let status = try engine.startFocusSession(name)
+        XCTAssertNotNil(status.focusSessions?.first?.endsAt)
+        XCTAssertEqual(status.focusSessions?.first?.fromCalendar, false)
+        XCTAssertThrowsError(try engine.startFocusSession("missing"))
+    }
 }

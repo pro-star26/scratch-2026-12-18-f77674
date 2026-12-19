@@ -426,6 +426,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         appItem.submenu = appMenu
         appMenu.addItem(withTitle: "About Focus Filter Suite", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
+        let settingsItem = NSMenuItem(title: "Settings...", action: #selector(goToSection(_:)), keyEquivalent: ",")
+        settingsItem.target = self
+        settingsItem.representedObject = AppSection.settings.rawValue
+        appMenu.addItem(settingsItem)
+        appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Hide Focus Filter Suite", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Quit Focus Filter Suite", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -441,6 +446,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+
+        // Go: the five tabs, Cmd-1 to Cmd-5, in the suite's order (SUITE-SPEC.md §2, §10).
+        let goItem = NSMenuItem()
+        main.addItem(goItem)
+        let goMenu = NSMenu(title: "Go")
+        goItem.submenu = goMenu
+        for (index, section) in AppSection.allCases.enumerated() {
+            let item = NSMenuItem(title: section.title, action: #selector(goToSection(_:)), keyEquivalent: "\(index + 1)")
+            item.target = self
+            item.representedObject = section.rawValue
+            goMenu.addItem(item)
+        }
+
+        // Focus: start the last session, write a rule, cover part of an app.
+        let focusItem = NSMenuItem()
+        main.addItem(focusItem)
+        let focusMenu = NSMenu(title: "Focus")
+        focusItem.submenu = focusMenu
+        let startLast = NSMenuItem(title: "Start Last Session", action: #selector(startLastSession), keyEquivalent: "s")
+        startLast.keyEquivalentModifierMask = [.command, .shift]
+        startLast.target = self
+        focusMenu.addItem(startLast)
+        let newRule = NSMenuItem(title: "New Rule...", action: #selector(newRuleFromMenu), keyEquivalent: "n")
+        newRule.target = self
+        focusMenu.addItem(newRule)
+        let lockHour = NSMenuItem(title: "Lock for an Hour...", action: #selector(lockHourFromMenu), keyEquivalent: "l")
+        lockHour.keyEquivalentModifierMask = [.command, .shift]
+        lockHour.target = self
+        focusMenu.addItem(lockHour)
 
         let windowItem = NSMenuItem()
         main.addItem(windowItem)
@@ -659,6 +693,60 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 menu.addItem(more)
             }
         }
+    }
+
+    @objc private func goToSection(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let section = AppSection(rawValue: raw) else { return }
+        model.section = section
+        openSettings()
+    }
+
+    @objc private func startLastSession() {
+        guard let name = model.lastSessionName else {
+            model.section = .today
+            openSettings()
+            model.flash("Write a session under Rules first (for example: session deep 50m block reddit.com).", error: true)
+            return
+        }
+        startSessionAsked(name, from: "menu")
+    }
+
+    @objc private func newRuleFromMenu() {
+        model.section = .rules
+        openSettings()
+        model.showNewRule = true
+    }
+
+    @objc private func lockHourFromMenu() {
+        guard confirm(title: "Lock everything for an hour?", message: "A lock can't be ended early.", yes: "Lock", no: "Cancel") else { return }
+        start(minutes: 60, full: true)
+    }
+
+    // MARK: - focusfiltersuite:// links (SUITE-SPEC.md §10)
+
+    /// Any app or page can open these, so they only start a session you wrote or open a tab (SuiteURL).
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            switch SuiteURL.parse(url) {
+            case .startSession(let name)?: startSessionAsked(name, from: "link")
+            case .open(let raw)?:
+                if let section = AppSection(rawValue: raw) { model.section = section; openSettings() }
+            case nil: NSLog("Ignored link %@", url.absoluteString)
+            }
+        }
+    }
+
+    /// Starts a written session. A strict one can't be ended early, so when a link asks for it, ask first:
+    /// a page could otherwise lock you into hours of strict focus with one click.
+    private func startSessionAsked(_ name: String, from source: String) {
+        let session = model.status?.focusSessions?.first { $0.name == name }
+        if source == "link", session?.strict ?? true {
+            let length = session.map { SuiteFormat.minutes($0.minutes) } ?? "its full length"
+            guard confirm(title: "Start strict session \"\(name)\"?",
+                          message: "A link asked to start it. It runs for \(length) and can't be ended early.",
+                          yes: "Start", no: "Cancel") else { return }
+        }
+        model.startSession(name)
     }
 
     @objc private func openProtectionFromMenu() { model.section = .protection; model.protectionPage = .checks; openSettings() }

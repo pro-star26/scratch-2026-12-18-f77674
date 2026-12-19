@@ -85,15 +85,8 @@ struct TodayHero: View {
 
     /// Starts the first focus session written under Rules, or opens the editor to write one.
     private func startFocus() {
-        guard let session = model.status?.focusSessions?.first(where: { $0.endsAt == nil }) else { newSession = true; return }
-        model.daemon.request("startSession", body: ["name": session.name], as: EngineStatus.self) { result in
-            onMainThread {
-                switch result {
-                case .success(let status): model.status = status
-                case .failure(let error): model.flash(String(describing: error), error: true)
-                }
-            }
-        }
+        guard let session = model.status?.focusSessions?.first(where: { $0.endsAt == nil && $0.fromCalendar != true }) else { newSession = true; return }
+        model.startSession(session.name)
     }
 }
 
@@ -364,11 +357,20 @@ struct FocusSessionsCard: View {
                 FlowRow(spacing: 8) {
                     Image(systemName: session.endsAt != nil ? "timer" : "play.circle")
                         .foregroundColor(session.endsAt != nil ? Theme.accent : Theme.muted)
+                        .accessibilityHidden(true)
                     Text(session.name).fontWeight(.medium)
                     Text(SuiteFormat.minutes(session.minutes) + (session.strict ? ", strict" : "")).foregroundColor(Theme.muted)
                     if !session.blocks.isEmpty { Text("blocks " + session.blocks).font(Theme.caption).foregroundColor(Theme.muted).lineLimit(1) }
                     if let ends = session.endsAt {
                         Text("until " + clock(ends)).foregroundColor(Theme.accent)
+                        if let pause = session.breakUntil, pause > now {
+                            Text("on a break until " + clock(pause)).foregroundColor(Theme.orange)
+                        } else if let next = session.nextBreak, next < ends {
+                            Text("break at " + clock(next)).font(Theme.caption).foregroundColor(Theme.muted)
+                        }
+                        if session.fromCalendar == true {
+                            Text("with its calendar event").font(Theme.caption).foregroundColor(Theme.muted)
+                        }
                         if session.strict {
                             Text("can't be ended early").font(Theme.caption).foregroundColor(Theme.muted)
                         } else if session.endingEarly {
@@ -377,8 +379,11 @@ struct FocusSessionsCard: View {
                             Button("End early...") { end(session) }.controlSize(.small)
                         }
                         Button("Restart") { start(session) }.controlSize(.small)
+                    } else if session.fromCalendar == true {
+                        Text("starts with its calendar event").font(Theme.caption).foregroundColor(Theme.muted)
                     } else {
                         Button("Start") { start(session) }.controlSize(.small)
+                            .accessibilityLabel("Start focus session \(session.name)")
                     }
                 }
             }
@@ -387,14 +392,7 @@ struct FocusSessionsCard: View {
     }
 
     private func start(_ session: FocusSessionView) {
-        model.daemon.request("startSession", body: ["name": session.name], as: EngineStatus.self) { result in
-            onMainThread {
-                switch result {
-                case .success(let status): model.status = status; model.flash("Focus session \"\(session.name)\" started.", error: false)
-                case .failure(let error): model.flash(String(describing: error), error: true)
-                }
-            }
-        }
+        model.startSession(session.name)
     }
 
     private func end(_ session: FocusSessionView) {

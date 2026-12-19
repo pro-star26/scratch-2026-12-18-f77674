@@ -130,6 +130,7 @@ struct StatsView: View {
                             HStack {
                                 Image(systemName: goal.met ? "checkmark.circle.fill" : "xmark.circle.fill")
                                     .foregroundColor(goal.met ? Theme.green : Theme.red)
+                                    .accessibilityLabel(goal.met ? "Met" : "Missed")
                                 Text("\(goal.label): \(Int(goal.usedMinutes.rounded())) of \(goal.limitMinutes) min")
                                 Spacer()
                             }

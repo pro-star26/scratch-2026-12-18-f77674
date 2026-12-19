@@ -55,8 +55,10 @@ struct ArrangeButton: View {
                             Spacer(minLength: 24)
                             Button { order.move(id, by: -1) } label: { Image(systemName: "arrow.up") }
                                 .disabled(id == order.ids.first)
+                                .accessibilityLabel("Move \(order.title(id)) up")
                             Button { order.move(id, by: 1) } label: { Image(systemName: "arrow.down") }
                                 .disabled(id == order.ids.last)
+                                .accessibilityLabel("Move \(order.title(id)) down")
                         }
                     }
                     Button("Usual order") { order.reset() }

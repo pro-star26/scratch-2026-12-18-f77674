@@ -101,7 +101,7 @@ struct PendingTag: View {
     var body: some View {
         if let change = change {
             HStack(spacing: 6) {
-                Image(systemName: "clock")
+                Image(systemName: "clock").accessibilityHidden(true)
                 Text(SuiteFormat.appliesIn(change.remaining))
                     .monospacedDigit()
                 Button("Cancel") { model.cancelChange(change.id) }
@@ -133,7 +133,7 @@ struct WaitingBox: View {
                     .foregroundColor(Theme.muted)
                 ForEach(changes) { change in
                     HStack {
-                        Image(systemName: "clock")
+                        Image(systemName: "clock").accessibilityHidden(true)
                         Text(change.summary)
                         Spacer()
                         Text(SuiteFormat.appliesIn(change.remaining))
@@ -304,7 +304,7 @@ struct DownloadGuardEditor: View {
             }
             ForEach(saved.rules, id: \.self) { rule in
                 HStack(spacing: 8) {
-                    Image(systemName: "checkmark.circle.fill").foregroundColor(Theme.green)
+                    Image(systemName: "checkmark.circle.fill").foregroundColor(Theme.green).accessibilityLabel("Active")
                     Text(rule)
                     Spacer()
                     if let waiting = waitingDeactivation(rule) {
@@ -324,7 +324,7 @@ struct DownloadGuardEditor: View {
             }
             ForEach(saved.ghosts, id: \.self) { ghost in
                 HStack(spacing: 8) {
-                    Image(systemName: "circle.dashed").foregroundColor(Theme.muted)
+                    Image(systemName: "circle.dashed").foregroundColor(Theme.muted).accessibilityHidden(true)
                     Text(ghost).foregroundColor(Theme.muted)
                     Text("not checked").font(Theme.caption).foregroundColor(Theme.muted)
                     Spacer()
@@ -336,7 +336,7 @@ struct DownloadGuardEditor: View {
                     Button {
                         model.updateDownloadGuard(DownloadGuardUpdate(deleteGhosts: [ghost]))
                     } label: {
-                        Image(systemName: "trash")
+                        Image(systemName: "trash").accessibilityLabel("Delete")
                     }
                     .controlSize(.small)
                     .disabled(!reachable)
@@ -368,7 +368,7 @@ struct DownloadGuardEditor: View {
                     Button {
                         windows.remove(at: index)
                     } label: {
-                        Image(systemName: "trash")
+                        Image(systemName: "trash").accessibilityLabel("Delete")
                     }
                     .controlSize(.small)
                 }
@@ -652,7 +652,7 @@ struct ScheduleRow: View {
             Button {
                 model.removeSchedule(schedule.id)
             } label: {
-                Image(systemName: "trash")
+                Image(systemName: "trash").accessibilityLabel("Delete")
             }
             .help("Delete schedule")
         }
@@ -806,7 +806,7 @@ struct ItemWindowsSection: View {
                         Button {
                             model.removeItemWindow(window.id)
                         } label: {
-                            Image(systemName: "trash")
+                            Image(systemName: "trash").accessibilityLabel("Delete")
                         }
                         .controlSize(.small)
                         .help("Delete this schedule")
@@ -905,7 +905,7 @@ struct AppsTab: View {
                             Button {
                                 model.removeApp(app)
                             } label: {
-                                Image(systemName: "trash")
+                                Image(systemName: "trash").accessibilityLabel("Delete")
                             }
                             .help("Remove from block list")
                         }
@@ -1030,6 +1030,7 @@ struct ExtensionsTab: View {
                         HStack {
                             Image(systemName: "puzzlepiece.extension")
                                 .foregroundColor(Theme.muted)
+                                .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.name)
                                 Text(item.id)
@@ -1044,7 +1045,7 @@ struct ExtensionsTab: View {
                             Button {
                                 model.removeExtension(item.id)
                             } label: {
-                                Image(systemName: "trash")
+                                Image(systemName: "trash").accessibilityLabel("Delete")
                             }
                             .help("Stop protecting this extension")
                         }
