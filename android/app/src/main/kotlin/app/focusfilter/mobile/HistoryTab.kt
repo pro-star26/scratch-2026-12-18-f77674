@@ -54,7 +54,7 @@ internal fun MainActivity.pageHistory(s: Settings) {
         val week = try { BlockLog.summary(this, 7) } catch (e: Throwable) { null }
         val wc = card()
         if (week != null && week.perDay.any { it.second > 0 }) wc.add(BarsView(week.perDay, cBlue, cSecondary))
-        else wc.add(emptyRow("🛡", "Nothing blocked yet", "Each block will be counted here."))
+        else wc.add(emptyRow("Nothing blocked yet.", "Add rule") { goTab("rules", 0) })
     }
 
     section("recent") {
@@ -104,7 +104,7 @@ internal fun MainActivity.screenMonth(s: Settings) {
     if (month != null && month.perDay.any { it.second > 0 }) {
         c.add(HeatView(month.perDay, cBlue, cFill))
         footer("One square per day. Darker means more blocks.")
-    } else c.add(emptyRow("🛡", "Nothing blocked yet", "Each block will be counted here."))
+    } else c.add(emptyRow("Nothing blocked yet.", "Add rule") { goTab("rules", 0) })
     try { bits_streak(card()) } catch (e: Throwable) { }
 }
 

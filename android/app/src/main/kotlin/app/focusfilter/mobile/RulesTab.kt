@@ -55,7 +55,7 @@ internal fun MainActivity.pageCommands(s: Settings) {
         run {
             header("Focus sessions", "＋ New", cBlue) { newSession(s) }
             val rc = card()
-            if (sessions.isEmpty()) rc.add(emptyRow("⏱", "No focus sessions yet", "Tap ＋ New, pick the apps you still need, and start it."))
+            if (sessions.isEmpty()) rc.add(emptyRow("No focus sessions yet.", "New session") { newSession(s) })
             for (sr in sessions) {
                 val run = s.sessions[sr.name]
                 if (run != null && run.endAt > now)
@@ -84,7 +84,7 @@ internal fun MainActivity.pageCommands(s: Settings) {
     section("rules") {
         header("On · ${active.size}", "Edit as text", cBlue) { editRules(s) }
         val ruleCard = card()
-        if (active.isEmpty()) ruleCard.add(emptyRow("📝", "No rules on", "Tap ＋ New rule below, or add a ready-made set under Tools."))
+        if (active.isEmpty()) ruleCard.add(emptyRow("No rules yet.", "Add rule") { showRuleBuilder() })
         for (li in active) ruleCard.add(ruleRow(li.line, li.line, false))
     }
     section("paused") {
@@ -141,7 +141,7 @@ internal fun MainActivity.pageDowntime(s: Settings) {
     section("schedule") {
         val weekly = s.schedules.mapNotNull { e -> if (SleepSchedule.isOneOff(e)) null else SleepSchedule.parseEntry(e)?.let { e to it } }
         header("Schedule", "Edit", cBlue) { open("schedule") }
-        if (weekly.isEmpty()) card().add(emptyRow("🌙", "No downtime yet", "Tap Edit to pick days and times."))
+        if (weekly.isEmpty()) card().add(emptyRow("No downtime yet.", "Add downtime") { open("schedule") })
         for ((raw, _) in weekly) {
             val f = raw.split("|")
             val times = f.filter { it.contains(":") }.mapNotNull { SleepSchedule.parseHM(it) }
@@ -228,7 +228,7 @@ internal fun MainActivity.screenSchedule(s: Settings) {
     val now = Clock.now()
     header("Schedules")
     val sched = card()
-    if (s.schedules.isEmpty()) sched.add(emptyRow("🌙", "No downtime yet", "Pick days and times in the form below, then Add."))
+    if (s.schedules.isEmpty()) sched.add(emptyRow("No downtime yet. Pick days and times below."))
     for (e in s.schedules) {
         val wait = pendingFor(s, Change.SCHED_REMOVE, e)
         sched.add(itemRow(SleepSchedule.describe(e, now), wait?.let { "Removing · ${dueText(s, it)}" },
@@ -707,12 +707,6 @@ internal fun MainActivity.editRules(s: Settings) {
     toolRow.removeAllViews()
     toolRow.setPadding(dp(8), 0, dp(8), dp(2))
     toolRow.addView(tool("＋ App") { searchApps("Insert an app") { pkg -> et.text.insert(et.selectionStart.coerceAtLeast(0), pkg); et.requestFocus() } })
-    toolRow.addView(tool("Examples") {
-        val ex = RuleManual.examples
-        AlertDialog.Builder(this, dialogTheme).setTitle("Insert an example")
-            .setItems(ex.toTypedArray()) { _, i -> insertText(ex[i], true) }
-            .setNegativeButton("Cancel", null).display()
-    })
     toolRow.addView(tool("Find") {
         val show = findRow.visibility != View.VISIBLE
         findRow.visibility = if (show) View.VISIBLE else View.GONE
@@ -835,13 +829,12 @@ internal fun MainActivity.ruleRow(rawLine: String, command: String, paused: Bool
 }
 
 internal fun MainActivity.showTools(s: Settings) {
-    val names = arrayOf("Find an app", "Starter templates", "Manual", "Test an app or category", "Check my rules")
+    val names = arrayOf("Find an app", "Manual", "Test an app or category", "Check my rules")
     AlertDialog.Builder(this, dialogTheme).setTitle("Rule tools").setItems(names) { _, i ->
         when (i) {
             0 -> searchApps("Apps on this phone") { pkg -> appDetails(pkg) }
-            1 -> showTemplates()
-            2 -> showManual()
-            3 -> testRules(s)
+            1 -> showManual()
+            2 -> testRules(s)
             else -> showRuleChecks(s)
         }
     }.setNegativeButton("Close", null).display()
@@ -1040,55 +1033,3 @@ internal fun MainActivity.showRuleBuilder() {
     }.setNegativeButton("Cancel", null).display()
 }
 
-internal fun MainActivity.showTemplates(firstRun: Boolean = false) {
-    val ts = Templates.all
-    val picked = BooleanArray(ts.size)
-    val gallery = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(8), dp(8), dp(8)) }
-    val tiles = ArrayList<LinearLayout>()
-    fun paintTile(i: Int) {
-        tiles[i].background = fill(if (picked[i]) mix(cCard, cBlue, 0.28f) else cFill, 16)
-        (tiles[i].getChildAt(0) as TextView).text = (if (picked[i]) "✓  " else "") + ts[i].title
-    }
-    ts.chunked(2).forEachIndexed { r, pair ->
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        pair.forEachIndexed { c, tpl ->
-            val i = r * 2 + c
-            val tile = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), dp(12), dp(12), dp(12))
-                isClickable = true
-                addView(label(tpl.title, 15f, cLabel, true))
-                addView(label(tpl.blurb, 12f, cSecondary).apply { setPadding(0, dp(4), 0, dp(6)) })
-                addView(label(tpl.lines.first().take(56), 11f, cSecondary).apply { typeface = Typeface.MONOSPACE })
-                setOnClickListener { picked[i] = !picked[i]; paintTile(i) }
-            }
-            tiles.add(tile)
-            row.addView(tile, LinearLayout.LayoutParams(0, match, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
-        }
-        if (pair.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        gallery.addView(row)
-    }
-    for (i in tiles.indices) paintTile(i)
-    val done = { getSharedPreferences("ui", Context.MODE_PRIVATE).edit().putBoolean("onboarded", true).apply() }
-    AlertDialog.Builder(this, dialogTheme)
-        .setTitle(if (firstRun) "Welcome: pick a starting point" else "Starter templates")
-        .setView(android.widget.ScrollView(this).apply { addView(gallery) })
-        .setPositiveButton("Add selected") { _, _ ->
-            var added = 0; var skipped = 0
-            for ((i, t) in ts.withIndex()) if (picked[i]) for (l in t.lines) {
-                when (Store.request(this, Change.addRule(l))) { is Outcome.Applied -> added++; else -> skipped++ }
-            }
-            done()
-            toast(if (added == 0 && skipped == 0) "Nothing picked" else "Added $added line" + (if (added == 1) "" else "s") + (if (skipped > 0) " ($skipped already there or refused)" else "") + ". Edit them any time in Rules.")
-            if (firstRun && !Watchdog.isServiceEnabled(this)) AlertDialog.Builder(this, dialogTheme)
-                .setTitle("One more switch")
-                .setMessage("Nothing is blocked until Focus Filter Suite is turned on under Accessibility: that is how the app sees which app and screen is in front. Android shows its own warning there; that is normal for any app that does this. If the switch is greyed out on Android 13 or newer, open this app's App info, tap the three dots, then Allow restricted settings.")
-                .setPositiveButton("Open Accessibility") { _, _ -> try { startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (e: Exception) { } }
-                .setNegativeButton("Later", null)
-                .display()
-            render()
-        }
-        .setNegativeButton(if (firstRun) "Skip" else "Cancel") { _, _ -> if (firstRun) done() }
-        .setOnCancelListener { if (firstRun) done() }
-        .display()
-}

@@ -41,7 +41,8 @@ import app.focusfilter.core.*
 // ---------------------------------------------------------------- small building blocks
 internal fun MainActivity.dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-internal fun MainActivity.toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+/** A status message in the one status bar (SUITE-SPEC §8), with no action. No toasts. */
+internal fun MainActivity.toast(s: String) = showNotice(s, null, null)
 
 internal fun MainActivity.label(s: String, size: Float, color: Int = cLabel, medium: Boolean = false): TextView =
     TextView(this).apply {
@@ -113,12 +114,18 @@ internal fun MainActivity.usageRow(pkg: String, ms: Long, max: Long): View = row
 }
 
 /** A small bar above the tabs: what just happened and one action (for a queued change, Cancel). */
-internal fun MainActivity.showNotice(text: String, action: String, onAction: () -> Unit) {
+/**
+ * The one status bar (SUITE-SPEC §8), where a Snackbar sits: a message and at most one action (Undo or Cancel). A new
+ * message replaces the one showing. It goes after a few seconds, or longer when it has an action to take.
+ */
+internal fun MainActivity.showNotice(text: String, action: String?, onAction: (() -> Unit)?) {
+    if (text.isBlank()) return
     noticeBar.removeAllViews()
-    noticeBar.background = fill(mix(cCard, cBlue, 0.18f), 16)
+    noticeBar.background = fill(if (dark) pal.line else pal.text, Look.CONTROL_RADIUS)
     noticeBar.setPadding(dp(16), dp(6), dp(8), dp(6))
-    noticeBar.addView(label(text, 14f, cLabel).apply { setPadding(0, dp(6), dp(8), dp(6)) }, LinearLayout.LayoutParams(0, wrap, 1f))
-    noticeBar.addView(label(action, 14f, cBlue, true).apply {
+    val fg = if (dark) pal.text else pal.surface
+    noticeBar.addView(label(text, 14f, fg).apply { setPadding(0, dp(8), dp(8), dp(8)) }, LinearLayout.LayoutParams(0, wrap, 1f))
+    if (action != null && onAction != null) noticeBar.addView(label(action, 14f, Look.accentColor(accentI, !dark), true).apply {
         setPadding(dp(14), dp(10), dp(14), dp(10)); isClickable = true
         setOnClickListener { noticeBar.visibility = View.GONE; onAction() }
     })
@@ -126,7 +133,7 @@ internal fun MainActivity.showNotice(text: String, action: String, onAction: () 
     noticeHide?.let { handler.removeCallbacks(it) }
     val r = Runnable { noticeBar.visibility = View.GONE }
     noticeHide = r
-    handler.postDelayed(r, 9000L)
+    handler.postDelayed(r, if (action != null) 8000L else 4000L)
 }
 
 /** Distinct feedback: a firm tick when something applied now, a light one when it was queued, a reject buzz when refused. */
@@ -151,14 +158,16 @@ internal fun MainActivity.appIconFor(pkg: String?, sizeDp: Int): android.graphic
     } catch (e: Throwable) { null }
 }
 
-/** A centred "nothing here yet" row with a hint, instead of a blank card. */
-internal fun MainActivity.emptyRow(icon: String, title: String, hint: String): View = rowShell().apply {
+/** An empty state (SUITE-SPEC §8): one sentence, and one button that opens the matching editor. No templates. */
+internal fun MainActivity.emptyRow(sentence: String, button: String? = null, onClick: (() -> Unit)? = null): View = rowShell().apply {
     orientation = LinearLayout.VERTICAL
     gravity = Gravity.CENTER_HORIZONTAL
-    setPadding(dp(16), dp(18), dp(16), dp(18))
-    addView(label(icon, 26f, cSecondary).apply { gravity = Gravity.CENTER })
-    addView(label(title, 16f, cLabel, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(2)) })
-    addView(label(hint, 13f, cSecondary).apply { gravity = Gravity.CENTER })
+    setPadding(dp(16), dp(18), dp(16), dp(14))
+    addView(label(sentence, Look.BODY, cSecondary).apply { gravity = Gravity.CENTER })
+    if (button != null && onClick != null) addView(label(button, Look.BODY, cBlue, true).apply {
+        gravity = Gravity.CENTER; minHeight = dp(44); setPadding(dp(16), dp(10), dp(16), 0)
+        isClickable = true; setOnClickListener { onClick() }
+    })
 }
 
 /** Drag a row sideways: right does [onRight], left does [onLeft], once it passes a threshold. A plain tap still opens the row. */
@@ -295,8 +304,7 @@ internal fun MainActivity.appChips(pkgs: List<String>, addText: String, onTap: (
     val chips = items.map { (name, pkg) -> val n = note(pkg); Triple(if (n != null) "$name · $n" else "$name  ✕", if (n != null) cOrange else cLabel, { onTap(pkg, name) }) }
     if (items.isEmpty()) {
         val c = card()
-        c.add(emptyRow("🗂", "Nothing here yet", "Tap below to add one."))
-        c.add(actionRow("+ $addText") { onAdd() })
+        c.add(emptyRow("Nothing here yet.", addText) { onAdd() })
         return
     }
     val icons: List<String?> = items.map { it.second } + listOf<String?>(null)

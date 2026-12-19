@@ -167,9 +167,9 @@ internal fun MainActivity.showTour(i: Int = 0) {
     val sessBit = if (sessNames.isEmpty()) "No focus sessions yet: make one with ＋ New under Rules, then Written." else "Your sessions: " + sessNames.joinToString(", ") + ". Start one from Quick actions or the widget."
     val steps = listOf(
         "Five pages" to "The bar at the bottom switches between Today (what is happening now), Rules (written rules, downtime and apps), Protection (what stops you undoing them), History and Settings.",
-        "Rules" to "Rules has three parts: Written, Downtime and Apps. Tap ＋ New rule to build one with taps, or open Tools for templates and the manual. Swipe a rule right to pause it or bring it back, left to remove it. Tightening is instant; loosening waits for your delay.$ruleBit",
+        "Rules" to "Rules has three parts: Written, Downtime and Apps. Tap ＋ New rule to build one with taps, or open Tools for the manual. Swipe a rule right to pause it or bring it back, left to remove it. Tightening is instant; loosening waits for your delay.$ruleBit",
         "Downtime and sessions" to "$downBit\n\n$sessBit",
-        "Find things" to "Search finds any setting, rule or app. It is in Quick actions on Today and under Help in Settings, where you can also move the sections on any page.",
+        "Find things" to "Search finds any setting, rule or app. It is in Quick actions on Today and under Help in Settings.",
         "When something is blocked" to "The block screen says which rule did it. Anything waiting for its delay shows on Today with a countdown, and you can cancel it there."
     )
     val (title, body) = steps[i]
@@ -364,7 +364,7 @@ internal fun MainActivity.pageToday(s: Settings) {
             header("Screen time today", if (all.isEmpty()) null else fmtMs(all.sumOf { it.value }))
             val stc = card()
             if (!granted) stc.add(valueRow("Turn on usage access", "to see screen time", cBlue) { try { startActivity(Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (e: Throwable) { } })
-            else if (all.isEmpty()) stc.add(emptyRow("⏱", "No screen time yet today", "The apps you use will appear here."))
+            else if (all.isEmpty()) stc.add(emptyRow("No screen time yet today."))
             else for ((pkg, ms) in all.take(4)) stc.add(usageRow(pkg, ms, all.first().value))
         }
         "quick" -> quickTiles()
@@ -477,14 +477,9 @@ internal fun MainActivity.startSessionDialog(name: String, minutes: Int, strict:
     confirm("Start \"$name\"?", "$minutes minutes." + (if (strict) " It is strict: once started it can't be ended early." else " Ending it early waits for the delay."), "Start") { go(Change.sessionStart(name)) }
 }
 
-/** The first time the app opens with nothing set up: offer starter templates. Anyone who already has commands is left alone. */
+/** No starter templates any more (SUITE-SPEC §8): an empty Rules page says "No rules yet." with one button. */
 internal fun MainActivity.maybeFirstRun() {
-    val ui = getSharedPreferences("ui", Context.MODE_PRIVATE)
-    if (firstRunShown || ui.getBoolean("onboarded", false)) return
-    val s = Store.get(this)
-    if (s.rules.isNotEmpty() || s.schedules.isNotEmpty() || s.limits.isNotEmpty() || s.blockSchedules.isNotEmpty() || Features.blocks.any { s.isOn(it) }) { ui.edit().putBoolean("onboarded", true).apply(); return }
     firstRunShown = true
-    showTemplates(firstRun = true)
 }
 
 internal fun MainActivity.bits_streak(c: LinearLayout) {
