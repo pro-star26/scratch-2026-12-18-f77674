@@ -11,6 +11,15 @@ fun sessionTests() {
     check("calendar session: not with start too", p("session study 45m start 09:00 when calendar \"Study\"") is RuleText.Parsed.Error)
     check("calendar session: a plain session still needs a length", p("session study") is RuleText.Parsed.Error && p("session study strict") is RuleText.Parsed.Error)
 
+    run {
+        val brk = "session deep 60m break 50 every 10"
+        val running = Defaults.settings().copy(sessions = mapOf("deep" to Session(now + 3_600_000L, true)))
+        check("bypass: a break line for a running session waits", Engine.isLoosening(running, Change.addRule(brk)))
+        val locked = Defaults.settings().copy(sessions = mapOf(Change.LOCK_SESSION to Session(now + 3_600_000L, true)))
+        check("bypass: a break line can't touch the lock everywhere", Engine.isLoosening(locked, Change.addRule("session lock-everywhere 60m break 50 every 10")))
+        check("bypass: a new session with breaks is still instant", !Engine.isLoosening(Defaults.settings(), Change.addRule(brk)))
+    }
+
     val rule = "session study strict block instagram when calendar \"Study\""
     val s0 = Defaults.settings().copy(rules = listOf(rule))
     try {

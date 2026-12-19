@@ -211,7 +211,8 @@ object Engine {
     private fun addsSecondSession(s: Settings, line: String): Boolean {
         fun sessionName(t: String) = t.trim().split(Regex("\\s+")).takeIf { it.size > 1 && it[0].equals("session", true) }?.get(1)?.lowercase()
         val n = sessionName(line) ?: return false
-        return s.rules.any { it != line && sessionName(it) == n }
+        // A line naming a session that is running now (the lock everywhere included) could give it breaks: that waits too.
+        return n == Change.LOCK_SESSION || s.sessions.keys.any { it.lowercase() == n } || s.rules.any { it != line && sessionName(it) == n }
     }
 
     fun isLoosening(s: Settings, c: Change): Boolean = when (c.kind) {
@@ -533,7 +534,7 @@ object Engine {
     fun autoBreaks(s0: Settings, now: Long): Settings {
         var s = s0
         for (r in RuleEffects.rulesOf(s.rules)) {
-            if (r.action != "session" || r.breakEvery <= 0 || r.breakMin <= 0) continue
+            if (r.action != "session" || r.breakEvery <= 0 || r.breakMin <= 0 || r.name == Change.LOCK_SESSION) continue
             val run = s.sessions[r.name] ?: continue
             if (run.endAt <= now || run.breakUntil > now) continue
             val started = if (r.calendar) s.autoDays[calendarKey(r.name)] ?: now else run.endAt - r.minutes * 60_000L
