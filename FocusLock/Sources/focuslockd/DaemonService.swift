@@ -277,7 +277,17 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockXPC {
                 reply(done, nil)
             case "approvePending":
                 guard let id = UUID(uuidString: text("id")) else { throw EngineError.badRule("Unknown change.") }
-                try engine.approvePending(id: id, password: text("password"))
+                if !text("code").isEmpty { try engine.approvePending(id: id, code: text("code")) }
+                else { try engine.approvePending(id: id, password: text("password")) }
+                reply(done, nil)
+            case "setPartnerCode":
+                reply(encode(try engine.setPartnerCodeKey(text("key"), password: text("password"))), nil)
+            case "removePartnerCode":
+                try engine.removePartnerCodeKey(password: text("password"))
+                reply(done, nil)
+            case "approveRemote":
+                try engine.approveRemoteRequest(text("id"), code: text("code"))
+                _ = sync?.syncNow()          // send the approval at once
                 reply(done, nil)
             case "importShared":
                 reply(encode(try engine.importSharedRules(Data(text("json").utf8))), nil)

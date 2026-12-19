@@ -199,4 +199,106 @@ final class SuitePart3Tests: XCTestCase {
         // A lock on a timer.
         XCTAssertEqual(RuleWarnings.upcomingStarts(lines: [], schedules: [], now: at(12, 0), lockEndsAt: at(12, 1), calendar: utc).map { $0.title }, ["Unlocks in 1 m"])
     }
+
+    // MARK: Partner approval from any device
+
+    func testPartnerCodesMatchRFC6238AndThePixelsProof() throws {
+        let secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"                  // "12345678901234567890"
+        XCTAssertEqual(PartnerTOTP.decode(secret).map { String(decoding: $0, as: UTF8.self) }, "12345678901234567890")
+        XCTAssertEqual(PartnerTOTP.base32(Array("12345678901234567890".utf8)), secret)
+        XCTAssertEqual(PartnerTOTP.code(key: PartnerTOTP.decode(secret)!, counter: 1, digits: 8), "94287082")     // RFC 6238, T = 59 s
+        // Worked out separately (Python hmac), in the Pixel's format.
+        XCTAssertEqual(PartnerTOTP.code(key: PartnerTOTP.decode(secret)!, counter: 59_000_000), "561009")
+        XCTAssertEqual(PartnerApprovals.proof(secret: secret, id: "android-1a2b3c4d:p12", step: 59_000_000),
+                       "83b69f8b68e20864ddbc92dd8662d5bdb025eaab14297e78b6765a74baabc187")
+        // A code is accepted once: the same step again is refused.
+        let now = Date(timeIntervalSince1970: 1_766_000_000)
+        let code = try XCTUnwrap(PartnerTOTP.code(secret: secret, at: now))
+        let step = try XCTUnwrap(PartnerTOTP.acceptStep(secret: secret, entered: code, now: now, lastStep: 0))
+        XCTAssertNil(PartnerTOTP.acceptStep(secret: secret, entered: code, now: now, lastStep: step))
+        XCTAssertNil(PartnerTOTP.acceptStep(secret: secret, entered: code, now: now.addingTimeInterval(600), lastStep: 0))
+    }
+
+    private func partnerRig(key: String) throws -> Rig {
+        let r = try Rig(delay: 600)
+        r.engine.resyncClock()
+        r.engine.enableSync()
+        try r.engine.setPartnerPassword("hunter22", email: nil, current: "")
+        _ = try r.engine.setPartnerCodeKey(key, password: "hunter22")
+        return r
+    }
+
+    func testAnApprovalTypedOnAnotherDeviceLetsTheChangeThroughOnceAndCantBeForged() throws {
+        let key = PartnerTOTP.newSecret()
+        let asker = try partnerRig(key: key), helper = try partnerRig(key: key)
+        _ = try asker.engine.updateRules(RulesUpdate(add: ["block reddit.com"]))
+        _ = try asker.engine.updateRules(RulesUpdate(remove: ["block reddit.com"]))       // loosening: waits, then the partner
+        asker.time.advance(601); _ = asker.engine.status()
+        let waiting = try XCTUnwrap(asker.engine.partnerInfo().waitingForPartner.first)
+        XCTAssertTrue(asker.engine.status().rules.lines.contains("block reddit.com"))
+
+        // The Mac that asked writes requests.json; the code is never in it.
+        var gist = asker.engine.applyGist([:], deviceName: "Asker", protection: "ok", force: true)
+        let requests = try XCTUnwrap(gist[PartnerApprovals.requestsFile])
+        XCTAssertEqual(PartnerApprovals.parseRequests(requests).count, 1)
+
+        // The other device sees it; a code typed there approves it.
+        _ = helper.engine.applyGist([PartnerApprovals.requestsFile: requests], deviceName: "Helper", protection: "ok")
+        let request = try XCTUnwrap(helper.engine.partnerInfo().otherRequests?.first)
+        let helperNow = try XCTUnwrap(helper.engine.status().now)
+        XCTAssertThrowsError(try helper.engine.approveRemoteRequest(request.id, code: "000000"))
+        try helper.engine.approveRemoteRequest(request.id, code: try XCTUnwrap(PartnerTOTP.code(secret: key, at: helperNow)))
+        let written = helper.engine.applyGist([PartnerApprovals.requestsFile: requests], deviceName: "Helper", protection: "ok")
+        let approvals = try XCTUnwrap(written[PartnerApprovals.approvalsFile])
+        XCTAssertFalse(approvals.contains(try XCTUnwrap(PartnerTOTP.code(secret: key, at: helperNow))), "a code was written in clear")
+
+        // A forged approval (right id and a fresh step, made-up proof) is refused.
+        var forged = try XCTUnwrap(PartnerApprovals.parseApprovals(approvals).first)
+        forged.proof = String(repeating: "a", count: 64)
+        forged.step += 1
+        gist = [PartnerApprovals.requestsFile: requests, PartnerApprovals.approvalsFile: PartnerApprovals.encode([forged])]
+        _ = asker.engine.applyGist(gist, deviceName: "Asker", protection: "ok")
+        XCTAssertTrue(asker.engine.status().rules.lines.contains("block reddit.com"))
+        // An approval made with a different key is refused too.
+        var otherKey = forged
+        otherKey.proof = try XCTUnwrap(PartnerApprovals.proof(secret: PartnerTOTP.newSecret(), id: request.id, step: forged.step))
+        _ = asker.engine.applyGist([PartnerApprovals.approvalsFile: PartnerApprovals.encode([otherKey])], deviceName: "Asker", protection: "ok")
+        XCTAssertTrue(asker.engine.status().rules.lines.contains("block reddit.com"))
+
+        // The real one lets it through.
+        _ = asker.engine.applyGist([PartnerApprovals.requestsFile: requests, PartnerApprovals.approvalsFile: approvals], deviceName: "Asker", protection: "ok")
+        XCTAssertFalse(asker.engine.status().rules.lines.contains("block reddit.com"))
+        XCTAssertTrue(asker.engine.partnerInfo().waitingForPartner.isEmpty)
+
+        // Replayed for a new waiting change (same approval file again): refused, the step is used up and the id differs.
+        _ = try asker.engine.updateRules(RulesUpdate(add: ["block x.com"]))
+        _ = try asker.engine.updateRules(RulesUpdate(remove: ["block x.com"]))
+        asker.time.advance(601); _ = asker.engine.status()
+        XCTAssertNotEqual(asker.engine.partnerInfo().waitingForPartner.first?.id, waiting.id)
+        _ = asker.engine.applyGist([PartnerApprovals.approvalsFile: approvals], deviceName: "Asker", protection: "ok")
+        XCTAssertTrue(asker.engine.status().rules.lines.contains("block x.com"))
+        // Even re-labelled with the new request's id, the proof no longer matches.
+        var relabelled = try XCTUnwrap(PartnerApprovals.parseApprovals(approvals).first)
+        relabelled.id = PartnerApprovals.requestID(device: String(relabelled.id.split(separator: ":")[0]), pending: try XCTUnwrap(asker.engine.partnerInfo().waitingForPartner.first?.id))
+        relabelled.step += 1
+        _ = asker.engine.applyGist([PartnerApprovals.approvalsFile: PartnerApprovals.encode([relabelled])], deviceName: "Asker", protection: "ok")
+        XCTAssertTrue(asker.engine.status().rules.lines.contains("block x.com"))
+    }
+
+    func testACodeTypedHereApprovesALocalChangeOnce() throws {
+        let key = PartnerTOTP.newSecret()
+        let r = try partnerRig(key: key)
+        _ = try r.engine.updateRules(RulesUpdate(add: ["block reddit.com", "block x.com"]))
+        _ = try r.engine.updateRules(RulesUpdate(remove: ["block reddit.com", "block x.com"]))
+        r.time.advance(601); _ = r.engine.status()
+        let waiting = r.engine.partnerInfo().waitingForPartner
+        XCTAssertEqual(waiting.count, 2)
+        let code = try XCTUnwrap(PartnerTOTP.code(secret: key, at: try XCTUnwrap(r.engine.status().now)))
+        try r.engine.approvePending(id: waiting[0].id, code: code)
+        XCTAssertThrowsError(try r.engine.approvePending(id: waiting[1].id, code: code))       // the same code twice
+        XCTAssertEqual(r.engine.partnerInfo().waitingForPartner.count, 1)
+        // The key never comes back to the app.
+        let info = String(decoding: try JSONEncoder().encode(r.engine.partnerInfo()), as: UTF8.self)
+        XCTAssertFalse(info.contains(key))
+    }
 }

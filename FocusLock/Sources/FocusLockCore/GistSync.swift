@@ -188,6 +188,12 @@ public struct SyncState: Codable, Equatable {
     /// The device file last written, without its time, and when.
     public var lastDevice: DeviceRecord?
     public var lastDeviceWrite: Date?
+    /// Other devices' partner requests from the last read of requests.json (SUITE-SPEC.md §10).
+    public var remoteRequests: [PartnerRequest]?
+    /// This Mac's request ids as last written to requests.json.
+    public var writtenRequests: [String]?
+    /// Approvals made here (a code typed for another device's request), kept until approvals.json has them.
+    public var outgoingApprovals: [PartnerApproval]?
     public init() {}
 }
 

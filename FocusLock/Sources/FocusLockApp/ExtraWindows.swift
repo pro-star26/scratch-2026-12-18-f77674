@@ -202,6 +202,8 @@ struct PartnerView: View {
     @State private var email = ""
     @State private var current = ""
     @State private var message = ""
+    @State private var codeKey = ""
+    @State private var setup: PartnerCodeSetup?
 
     var body: some View {
         ScrollView {
@@ -224,9 +226,27 @@ struct PartnerView: View {
                                 Text(change.summary)
                                 Spacer()
                                 Button("Approve...") { approve(change) }
+                                    .accessibilityLabel("Approve: \(change.summary)")
                             }
                         }
                     }
+                    if let others = info.otherRequests, !others.isEmpty {
+                        Text("Waiting on your other devices").font(Theme.headline)
+                        ForEach(others) { request in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(request.change)
+                                    Text(request.from).font(Theme.caption).foregroundColor(Theme.muted)
+                                }
+                                Spacer()
+                                Button("Approve with code...") { approveRemote(request) }
+                                    .disabled(info.hasCode != true)
+                                    .accessibilityLabel("Approve on \(request.from): \(request.change)")
+                            }
+                        }
+                    }
+                    Divider()
+                    partnerCodeSection
                     Divider()
                     if let address = info.email {
                         Button("Email my weekly report to \(address)") { emailReport(address) }
@@ -282,8 +302,50 @@ struct PartnerView: View {
     }
 
     private func approve(_ change: PendingChange) {
-        guard let typed = Dialogs.prompt(title: "Partner approval", message: change.summary, secure: true) else { return }
-        client.command("approvePending", body: ["id": change.id.uuidString, "password": typed]) { finish($0, ok: "Approved.") }
+        let ask = info.hasCode == true ? "Your partner types their password, or reads out the 6-digit code from their authenticator." : change.summary
+        guard let typed = Dialogs.prompt(title: "Partner approval", message: change.summary + "\n\n" + ask, secure: true) else { return }
+        let isCode = info.hasCode == true && typed.filter({ $0.isNumber }).count == 6 && typed.allSatisfy { $0.isNumber || $0 == " " }
+        client.command("approvePending", body: ["id": change.id.uuidString, isCode ? "code" : "password": typed]) { finish($0, ok: "Approved.") }
+    }
+
+    private func approveRemote(_ request: PartnerRequest) {
+        guard let typed = Dialogs.prompt(title: "Approve on another device", message: request.change + "\n\nYour partner reads out the 6-digit code from their authenticator.", secure: true) else { return }
+        client.command("approveRemote", body: ["id": request.id, "code": typed]) { finish($0, ok: "Approved. The other device lets it through at its next sync.") }
+    }
+
+    /// SUITE-SPEC.md §10: one key in the partner's authenticator, the same on every device, so a code approves anywhere.
+    @ViewBuilder private var partnerCodeSection: some View {
+        Text("Partner code").font(Theme.headline)
+        HelpText("With a partner code, your partner can approve from any of your devices with a code from their authenticator app. Use the same key on every device: make it on one, then paste it on the others. The key is shown once and never synced.")
+        if let setup = setup {
+            Text("Send this to your partner to add to their authenticator, and paste the key on your other devices. It isn't shown again.")
+                .font(Theme.caption).foregroundColor(Theme.muted)
+            Text(setup.key).font(Theme.mono).textSelection(.enabled).accessibilityLabel("Partner key")
+            Text(setup.link).font(Theme.mono).textSelection(.enabled).accessibilityLabel("Authenticator link")
+            Button("Done") { self.setup = nil }
+        } else if info.hasCode == true {
+            Text("A partner code is set on this Mac.").foregroundColor(Theme.green)
+            HStack {
+                SecureField("Partner password", text: $current)
+                Button("Remove the code") {
+                    client.command("removePartnerCode", body: ["password": current]) { finish($0, ok: "The partner code was removed.") }
+                }.disabled(current.isEmpty)
+            }
+        } else {
+            SecureField("Partner password", text: $current)
+            TextField("Key from your other device (leave empty to make a new one)", text: $codeKey)
+            Button(codeKey.isEmpty ? "Make a partner code" : "Use this key") {
+                client.request("setPartnerCode", body: ["key": codeKey, "password": current], as: PartnerCodeSetup.self) { result in
+                    onMain {
+                        switch result {
+                        case .success(let value): setup = value; codeKey = ""; current = ""; message = ""
+                        case .failure(let error): message = String(describing: error)
+                        }
+                        load()
+                    }
+                }
+            }.disabled(current.isEmpty)
+        }
     }
 
     private func emailReport(_ address: String) {

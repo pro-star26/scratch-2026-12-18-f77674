@@ -38,6 +38,11 @@ public struct PartnerSettings: Codable, Equatable {
     public var hash: String
     /// Who to send the weekly report to (the app opens a draft; nothing is sent by itself).
     public var email: String?
+    /// The partner code key (RFC 6238, base32), the same on every device of the user's, so a code typed on any of them
+    /// approves (SUITE-SPEC.md §10). Never leaves the daemon after it is set up.
+    public var codeKey: String?
+    /// The last code time step accepted here (typed here, or from an approval), so no code or approval is used twice.
+    public var lastStep: Int64?
     public init(salt: String, hash: String, email: String?) {
         self.salt = salt
         self.hash = hash
@@ -50,6 +55,10 @@ public struct PartnerInfo: Codable, Equatable {
     public var isSet: Bool
     public var email: String?
     public var waitingForPartner: [PendingChange]
+    /// A partner code key is set (codes from the partner's authenticator approve, here and from other devices).
+    public var hasCode: Bool?
+    /// Other devices' requests from the gist, which a code typed here can approve.
+    public var otherRequests: [PartnerRequest]?
     public init(isSet: Bool, email: String?, waitingForPartner: [PendingChange]) {
         self.isSet = isSet
         self.email = email
@@ -190,13 +199,13 @@ extension LockEngine {
 
     // MARK: Partner password
 
-    private func partnerAttemptAllowedLocked() throws {
+    func partnerAttemptAllowedLocked() throws {
         if let until = partnerLockedUntil, clock.now() < until {
             throw EngineError.badRule("Too many wrong passwords. Try again in a few minutes.")
         }
     }
 
-    private func verifyPartnerLocked(_ password: String) throws {
+    func verifyPartnerLocked(_ password: String) throws {
         guard let partner = state.partner else { return }
         try partnerAttemptAllowedLocked()
         if PartnerHash.hash(password, salt: partner.salt) == partner.hash {
@@ -214,8 +223,14 @@ extension LockEngine {
 
     public func partnerInfo() -> PartnerInfo {
         withLock {
-            PartnerInfo(isSet: state.partner != nil, email: state.partner?.email,
-                        waitingForPartner: (state.queued ?? []).filter { $0.awaitingPartner == true })
+            advanceLocked()
+            var info = PartnerInfo(isSet: state.partner != nil, email: state.partner?.email,
+                                   waitingForPartner: (state.queued ?? []).filter { $0.awaitingPartner == true })
+            info.hasCode = state.partner?.codeKey != nil
+            let mine = deviceIDLocked() + ":"
+            let answered = Set((state.sync?.outgoingApprovals ?? []).map { $0.id })
+            info.otherRequests = (state.sync?.remoteRequests ?? []).filter { !$0.id.hasPrefix(mine) && !answered.contains($0.id) }
+            return info
         }
     }
 
@@ -227,8 +242,11 @@ extension LockEngine {
             try verifyPartnerLocked(current)
             let salt = PartnerHash.newSalt()
             let cleanEmail = email?.trimmingCharacters(in: .whitespacesAndNewlines)
-            state.partner = PartnerSettings(salt: salt, hash: PartnerHash.hash(password, salt: salt),
-                                            email: (cleanEmail?.isEmpty ?? true) ? nil : cleanEmail)
+            var next = PartnerSettings(salt: salt, hash: PartnerHash.hash(password, salt: salt),
+                                       email: (cleanEmail?.isEmpty ?? true) ? nil : cleanEmail)
+            next.codeKey = state.partner?.codeKey          // changing the password keeps the code key and its used steps
+            next.lastStep = state.partner?.lastStep
+            state.partner = next
             state.queued = (state.queued ?? []).filter { $0.action != .clearPartnerPassword }
             addEventLocked("partner", "A partner password was set")
             persistLocked(force: true)

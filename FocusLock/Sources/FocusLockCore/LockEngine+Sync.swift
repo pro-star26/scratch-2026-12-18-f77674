@@ -210,9 +210,10 @@ extension LockEngine {
 
         return withLock {
             advanceLocked()
+            // Partner requests and approvals first: they change state.sync, which is copied just below.
+            var out: [String: String] = partnerGistLocked(files)
             var sync = state.sync ?? SyncState()
             let now = clock.now()
-            var out: [String: String] = [:]
 
             // This Mac's delays, when they changed since last written (a raise here, or a shorter one that has gone through).
             let local = Dictionary(uniqueKeysWithValues: LockArea.tabs.map { ($0.rawValue, Int((state.delays?[$0.rawValue] ?? 0) / 60)) })
