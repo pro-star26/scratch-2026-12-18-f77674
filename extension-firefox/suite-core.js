@@ -267,7 +267,7 @@
     try { rules = T.parsedRules(lines || []); } catch (e) { rules = []; }
     var ctx = function (t) { return { now: t, host: "", path: "/", sleepActive: false, usageSeconds: function () { return 0; }, aiOut: false }; };
     var down = function (t) { try { return T.downtimeActive(rules, ctx(t)); } catch (e) { return false; } };
-    var locks = rules.filter(function (r) { return r.action === "lock"; });
+    var locks = rules.filter(function (r) { return r.action === "lock" && !r.noLock; });
     var ruleLock = function (t) {
       if (!locks.length) return false;
       var c = ctx(t); c.sleepActive = down(t);
@@ -277,7 +277,7 @@
     var waits = (pending || []).filter(Boolean), dueTimes = waits.filter(function (p) { return !(held && held(p)); }).map(function (p) { return p.applyAt || 0; }).filter(function (t) { return t > nowMs; });
     return glance({
       lockUntil: lockedUntil(lock, nowMs),
-      ruleLockUntil: rules.some(function (r) { return r.action === "lock"; }) ? firstOff(ruleLock, nowMs, 86400000, 60000) : 0,
+      ruleLockUntil: rules.some(function (r) { return r.action === "lock" && !r.noLock; }) ? firstOff(ruleLock, nowMs, 86400000, 60000) : 0,
       downtimeUntil: rules.some(function (r) { return r.action === "downtime"; }) ? firstOff(down, nowMs, 86400000, 60000) : 0,
       sessionUntil: sEnd > nowMs ? sEnd : 0,
       waitingUntil: dueTimes.length ? Math.min.apply(null, dueTimes) : 0,

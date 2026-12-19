@@ -33,6 +33,11 @@ eq("lock until a time: the whole day here", T.parseLine("lock until 2026-12-20T1
 eq("a package is an app, not a website", [kind("block com.reddit.frontpage"), kind("block app.slack.com"), kind("block de.wikipedia.org")], ["foreign", "rule", "rule"]);
 var mixed = T.parseLine("block x.com, app:com.foo.bar", {});
 eq("a site with an app: the site is blocked here, the app noted", [mixed.kind, mixed.rule.targets.length, !!mixed.note], ["rule", 1, true]);
+var ctx0 = { host: "", path: "/", now: new Date(2026, 11, 19, 23, 30).getTime(), sleepActive: false, usageSeconds: function () { return 0; } };
+eq("quiet hours lock loosening, nolock only pauses", [T.lockActive(T.parsedRules(["quiet 23:00-07:00 daily"]), ctx0), T.lockActive(T.parsedRules(["quiet 23:00-07:00 daily nolock"]), ctx0), !!T.parsedRules(["quiet 23:00-07:00 daily nolock"])[0].pauseWindow], [true, false, true]);
+eq("taking quiet hours out waits", T.diffLines(["quiet 23:00-07:00 daily nolock"], [], 600).removes[0].instant, false);
+eq("strikes 3 in 1h counts the rule's own site", T.parseLine("block reddit.com when strikes 3 in 1h", {}).rule.when.strikes, { site: "reddit.com", n: 3, period: "hour" });
+eq("strikes over another window is kept", kind("block reddit.com when strikes 3 in 30m"), "foreign");
 eq("categories, Pixel actions and conditions are kept", ["block \"games\"", "session deep 50m", "mute instagram", "block reddit.com when charging", "hide public-stories", "block instagram/home"].map(kind), ["foreign", "foreign", "foreign", "foreign", "foreign", "foreign"]);
 eq("the note says why", T.parseLine("block reddit.com when wifi \"Home\"", {}).note, "Not on this device: Wi-Fi conditions.");
 eq("a define with a Pixel condition marks the lines that use it", (function () {

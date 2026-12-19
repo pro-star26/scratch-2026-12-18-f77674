@@ -88,6 +88,22 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
   var FOREIGN_T = null;
   function foreign(note, fromTarget) { if (FOREIGN && FOREIGN.indexOf(note) === -1) { FOREIGN.push(note); if (fromTarget && FOREIGN_T) FOREIGN_T.push(note); } }
   var FOREIGN_SITE = "app.not-on-this-device.invalid";
+  // `strikes 3 in 1h` (the Mac's form) names no site: it is the rule's own, put in by parseLine
+  var SELF_SITE = "@self";
+  function hasSelf(c) {
+    if (!c || typeof c !== "object") return false;
+    if (c.strikes && c.strikes.site === SELF_SITE) return true;
+    return (c.all || c.any || []).some(hasSelf) || hasSelf(c.not);
+  }
+  function withSite(c, site) {
+    if (!c || typeof c !== "object") return c;
+    var o = Object.assign({}, c);
+    if (c.strikes && c.strikes.site === SELF_SITE) o.strikes = Object.assign({}, c.strikes, { site: site });
+    if (c.all) o.all = c.all.map(function (x) { return withSite(x, site); });
+    if (c.any) o.any = c.any.map(function (x) { return withSite(x, site); });
+    if (c.not) o.not = withSite(c.not, site);
+    return o;
+  }
   // a target word -> the website text to read (the Pixel's words mapped), or FOREIGN_SITE with a note
   function toWeb(piece) {
     var t = String(piece), low = t.toLowerCase();
@@ -246,6 +262,21 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
         pos++;
         var sTok = tokens[pos++];
         if (!sTok) fail("`strikes` needs a website and a count, e.g. strikes reddit.com 3.");
+        if (/^\d+$/.test(sTok)) {
+          // the Mac's form: `strikes 3 [in 1h]` counts the rule's own site (filled in by parseLine). Here a count
+          // inside one hour holds for the rest of the day, so it only ever blocks longer than the Mac's rolling hour.
+          var mN = Number(sTok);
+          if (mN < 1 || mN > 50) fail("`strikes` needs a number of attempts from 1 to 50, e.g. strikes 3 in 1h.");
+          var mWin = 60;
+          if ((tokens[pos] || "").toLowerCase() === "in") {
+            pos++;
+            var mw = parseDuration(tokens[pos++]);
+            if (!mw || mw > 1440) fail("`strikes " + mN + " in` needs a time up to 24h, e.g. strikes " + mN + " in 1h.");
+            mWin = mw;
+          }
+          if (mWin !== 60) { foreign("counting tries over " + (typeof FFSFormat !== "undefined" ? FFSFormat.mins(mWin) : mWin + " m")); return { foreign: "strikes" }; }
+          return { strikes: { site: SELF_SITE, n: mN, period: "hour" } };
+        }
         var sSite;
         if (/^(any|everything)$/i.test(sTok)) sSite = "*";
         else {
@@ -354,6 +385,12 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
     FOREIGN = []; FOREIGN_T = [];
     try {
       var r = parseOne(text, defs);
+      if (r.kind === "rule" && hasSelf(r.rule.when)) {
+        var tg = Array.isArray(r.rule.targets) ? r.rule.targets : [];
+        if (tg.length === 1 && tg[0].domain && !tg[0].path) r.rule.when = withSite(r.rule.when, tg[0].domain);
+        else foreign("counting tries for anything but one whole website");
+      }
+      if (r.kind === "rule" && r.rule.quietNote && !FOREIGN.length) r.note = r.rule.quietNote;
       if (!FOREIGN.length || r.kind === "error") return r;
       var note = "Not on this device: " + FOREIGN.join(", ") + ".";
       if (r.kind === "define") { r.note = note; return r; }
@@ -383,13 +420,28 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
         if (tokens.length === 0) fail("Put a rule after [" + group + "], e.g. [" + group + "] block reddit.com");
       }
       var action = tokens[0].toLowerCase();
+      // The Mac's `quiet 23:00-07:00 daily [nolock] [nopause]`: a `lock` here (loosening can't be started) that also
+      // pauses waiting changes; `nolock` keeps only the pause, `nopause` only the lock. Both only ever hold things back.
+      var quiet = null;
+      if (action === "quiet") {
+        quiet = { lock: true, pause: true };
+        tokens = tokens.filter(function (t, i) {
+          var lw = t.toLowerCase();
+          if (i > 0 && lw === "nolock") { quiet.lock = false; return false; }
+          if (i > 0 && lw === "nopause") { quiet.pause = false; return false; }
+          return !(i === 1 && lw === "when");
+        });
+        if (tokens.length < 2) fail("`quiet` needs times, e.g. quiet 23:00-07:00 daily");
+        if (!quiet.lock && !quiet.pause) fail("`nolock nopause` together would do nothing. Leave one of them out.");
+        tokens[0] = "lock"; action = "lock";
+      }
       if (group && (action === "define" || action === "use")) fail("`" + action + "` lines can't be put in a group.");
       if (ACTIONS.indexOf(action) === -1 && !PX_ONLY_ACTIONS[action]) fail('Unknown action "' + tokens[0] + '". Start a rule with ' + ACTIONS.slice(0, -1).join(", ") + " or define.");
       // `intent` is the name all three apps use for the "what are you here for?" prompt; `ask` still works.
       if (action === "intent") action = "ask";
       // `lock 22:00-07:00` and `lock until 2026-12-20` are short for `lock when …`
       if (action === "lock" && tokens.length > 1 && tokens[1].toLowerCase() !== "when") tokens = [tokens[0], "when"].concat(tokens.slice(1));
-      var lockPause = false;
+      var lockPause = !!(quiet && quiet.pause);
 
       if (action === "define") {
         var name = (tokens[1] || "").toLowerCase();
@@ -700,8 +752,15 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
         if (lockPause) {
           var parts = rule.when && rule.when.all ? rule.when.all.filter(function (c) { return !c.always; }) : [rule.when];
           var tw = parts.length === 1 && parts[0] && parts[0].time;
-          if (!tw || !tw.from || tw.days) fail("`pause` only goes on a plain daily window, e.g. lock 22:00-07:00 pause");
-          rule.pauseWindow = { start: tw.from, end: tw.to };
+          if (!tw || !tw.from || tw.days) {
+            if (!quiet) fail("`pause` only goes on a plain daily window, e.g. lock 22:00-07:00 pause");
+            rule.quietNote = "Not on this device: pausing waiting changes outside a plain daily window.";
+          } else rule.pauseWindow = { start: tw.from, end: tw.to };
+        }
+        if (quiet) { rule.quiet = { lock: quiet.lock, pause: quiet.pause }; if (!quiet.lock) rule.noLock = true; }
+        if (rule.noLock && !rule.pauseWindow) {
+          // only the pause was asked for, and it can't be done here: nothing is left to enforce
+          foreign("pausing waiting changes outside a plain daily window");
         }
       } else if (action === "downtime") {
         // `downtime 23:00-07:00 daily`  (a leading `when` is allowed)
@@ -966,7 +1025,7 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
     try { if (typeof FFSSuite !== "undefined" && FFSSuite.lockedNow(ctx && typeof ctx.now === "number" ? ctx.now : Date.now())) return true; } catch (e) { /* no suite here */ }
     var down = !!ctx.sleepActive || downtimeActive(rules, ctx);
     var cx = Object.assign({}, ctx, { sleepActive: down });
-    return rules.some(function (r) { return r.action === "lock" && FFSRules.matches(r.when, cx); });
+    return rules.some(function (r) { return r.action === "lock" && !r.noLock && FFSRules.matches(r.when, cx); });
   }
 
   // `lock 22:00-07:00 pause`: a waiting change doesn't count down inside that window. applyAt is worked out again

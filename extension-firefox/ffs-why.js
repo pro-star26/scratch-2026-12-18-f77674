@@ -35,7 +35,7 @@ function ffsLockEnds(lines, now) {
   try {
     if (typeof FFSRulesText === "undefined" || !FFSRulesText._i || !Array.isArray(lines)) return null;
     const I = FFSRulesText._i;
-    const locks = I.parsedRules(lines).filter((r) => r.action === "lock" && r.when);
+    const locks = I.parsedRules(lines).filter((r) => r.action === "lock" && !r.noLock && r.when);
     if (!locks.length) return null;
     if (/"(usage|strikes|aiOut|category)"\s*:/.test(JSON.stringify(locks.map((r) => r.when)))) return null;
     const all = I.parsedRules(lines);

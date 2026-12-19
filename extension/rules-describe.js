@@ -65,7 +65,7 @@
     else if (a === "scroll") t = "Stops " + s + " after " + r.scroll.screens + " screens of scrolling " + (r.scroll.per === "visit" ? "in one visit" : "in a day") + ".";
     else if (a === "goal") t = r.goal && r.goal.kind === "clean" ? "A target: " + r.goal.days + " days a week with no block screen. Only measures, never blocks." : "A target: under " + mins(r.goal.minutes) + " on " + s + " per " + r.goal.per + ". Only measures, never blocks.";
     else if (a === "downtime") t = "Defines the hours your downtime rules use.";
-    else if (a === "lock") t = "Locks the rules so nothing loosens during this time." + (r.pauseWindow ? " Waiting changes stop counting down." : "");
+    else if (a === "lock") t = r.noLock ? "Quiet hours: waiting changes stop counting down during this time." : "Locks the rules so nothing loosens during this time." + (r.pauseWindow ? " Waiting changes stop counting down." : "");
     else t = "Understood.";
     return { kind: "ok", text: t + (a === "goal" ? "" : when) };
   }

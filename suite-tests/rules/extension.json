@@ -398,5 +398,25 @@
   "line": "block x.com, app:com.foo.bar",
   "ok": true,
   "means": "x.com blocked; the app only on the Pixel"
+ },
+ {
+  "line": "quiet 23:00-07:00 daily",
+  "ok": true,
+  "means": "quiet hours: nothing loosens and waiting changes pause"
+ },
+ {
+  "line": "quiet 09:00-17:00 weekdays nopause",
+  "ok": true,
+  "means": "quiet hours that only stop loosening"
+ },
+ {
+  "line": "block reddit.com when strikes 3 in 30m",
+  "ok": true,
+  "means": "kept: a 30 minute count is Mac only"
+ },
+ {
+  "line": "quiet 23:00-07:00 nolock nopause",
+  "ok": false,
+  "means": "does nothing, refused on every device"
  }
 ]

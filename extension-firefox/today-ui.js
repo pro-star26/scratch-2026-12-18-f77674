@@ -167,7 +167,7 @@
       c.appendChild(h);
     }
     try {
-      if (rules.some((r) => r.action === "lock") && T().lockActive(rules, { host: "", path: "/", now: now, sleepActive: false, usageSeconds: () => 0, aiOut: false })) {
+      if (rules.some((r) => r.action === "lock" && !r.noLock) && T().lockActive(rules, { host: "", path: "/", now: now, sleepActive: false, usageSeconds: () => 0, aiOut: false })) {
         const r = row(); r.classList.add("ffs-td-issue", "orange"); r.appendChild(el("span", "ffs-td-grow", "Loosening is locked right now")); c.appendChild(r);
       }
     } catch (e) { /* ignore */ }

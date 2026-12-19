@@ -929,7 +929,7 @@ async function renderToday() {
     stateChips.push(todayChip(down ? "Downtime on" : "Downtime off", down ? "bad" : "off"));
     if (down) summary.push(todayChip("Downtime", "bad"));
   }
-  if (rules.some((r) => r.action === "lock")) {
+  if (rules.some((r) => r.action === "lock" && !r.noLock)) {
     const lk = FFSRulesText.lockActive(rules, ctx);
     stateChips.push(todayChip(lk ? "Lock on: loosening edits can't be started" : "Lock off", lk ? "warn" : "off"));
     if (lk) summary.push(todayChip("Locked", "warn"));
