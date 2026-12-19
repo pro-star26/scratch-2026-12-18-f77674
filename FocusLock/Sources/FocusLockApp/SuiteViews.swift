@@ -484,6 +484,10 @@ struct StreakCard: View {
                     stat(RuleParserFormat.minutes(Double(streak.sessionMinutesThisWeek)), "in focus sessions")
                 }
                 HelpText("A day counts when nothing was loosened on it. Starting a loosening doesn't break it; the day it goes through does, and cancelling it in time keeps your streak.")
+                if let today = streak.today {
+                    CleanDayMonth(today: today, since: streak.since ?? today, loosened: Set(streak.loosenedDays ?? []))
+                        .padding(.top, 6)
+                }
             }
         }
     }
@@ -492,6 +496,73 @@ struct StreakCard: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(value).font(Theme.title).monospacedDigit()
             Text(label).font(Theme.caption).foregroundColor(Theme.muted)
+        }
+    }
+}
+
+/// SUITE-SPEC.md §10: the clean-day calendar, a month grid: clean days in green, the others muted, today outlined.
+struct CleanDayMonth: View {
+    let today: String
+    let since: String
+    let loosened: Set<String>
+    @State private var offset = 0          // months back from this one
+
+    private var shown: (year: Int, month: Int) {
+        let parts = today.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return (2026, 1) }
+        let total = parts[0] * 12 + (parts[1] - 1) - offset
+        return (total / 12, total % 12 + 1)
+    }
+
+    var body: some View {
+        let (year, month) = shown
+        let weeks = CleanDayCalendar.month(year: year, month: month, loosened: loosened, since: since, today: today)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Button { offset += 1 } label: { Image(systemName: "chevron.left") }
+                    .buttonStyle(.borderless).accessibilityLabel("Previous month")
+                Text(CleanDayCalendar.title(year: year, month: month)).font(Theme.headline)
+                Button { offset -= 1 } label: { Image(systemName: "chevron.right") }
+                    .buttonStyle(.borderless).disabled(offset == 0).accessibilityLabel("Next month")
+            }
+            Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+                GridRow {
+                    ForEach(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], id: \.self) { name in
+                        Text(name).font(Theme.caption).foregroundColor(Theme.muted).frame(width: 30)
+                    }
+                }
+                ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
+                    GridRow {
+                        ForEach(0..<7, id: \.self) { index in
+                            if let day = week[index] { cell(day) } else { Color.clear.frame(width: 30, height: 30) }
+                        }
+                    }
+                }
+            }
+            HStack(spacing: 14) {
+                legend(Theme.green, "Clean")
+                legend(Theme.muted.opacity(0.35), "Loosened or not counted")
+            }
+            .font(Theme.caption)
+        }
+    }
+
+    private func cell(_ day: CleanDayCalendar.Day) -> some View {
+        let clean = day.kind == .clean
+        return Text("\(day.number)")
+            .font(Theme.caption.monospacedDigit())
+            .foregroundColor(clean ? Theme.surface : Theme.muted)        // surface on green reads in both themes
+            .frame(width: 30, height: 30)
+            .background(RoundedRectangle(cornerRadius: 8).fill(clean ? Theme.green : Theme.muted.opacity(0.12)))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(day.isToday ? Theme.accent : .clear, lineWidth: 2))
+            .accessibilityElement()
+            .accessibilityLabel("\(day.key): \(day.kind == .clean ? "clean" : day.kind == .loosened ? "loosened" : "not counted")\(day.isToday ? ", today" : "")")
+    }
+
+    private func legend(_ color: Color, _ text: String) -> some View {
+        HStack(spacing: 4) {
+            RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 10, height: 10).accessibilityHidden(true)
+            Text(text).foregroundColor(Theme.muted)
         }
     }
 }

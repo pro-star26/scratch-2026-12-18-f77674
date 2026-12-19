@@ -52,6 +52,47 @@ public struct StreakView: Codable, Equatable {
     /// Focus sessions finished in the last 7 days, and their minutes.
     public var sessionsThisWeek: Int
     public var sessionMinutesThisWeek: Int
+    /// Days (yyyy-MM-dd) on which a loosening went through, for the month grid in History.
+    public var loosenedDays: [String]?
+    /// The first day counted (yyyy-MM-dd), and today.
+    public var since: String?
+    public var today: String?
+}
+
+/// SUITE-SPEC.md §10: the clean-day calendar in History, a month grid with clean days in green, the rest muted and
+/// today outlined. Weeks start on Monday.
+public enum CleanDayCalendar {
+    public enum Kind: Equatable { case clean, loosened, notCounted }
+    public struct Day: Equatable {
+        public var key: String
+        public var number: Int
+        public var kind: Kind
+        public var isToday: Bool
+    }
+
+    /// The month's days in rows of seven (nil = a blank before the 1st or after the last day).
+    public static func month(year: Int, month: Int, loosened: Set<String>, since: String, today: String) -> [[Day?]] {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        guard let first = utc.date(from: DateComponents(year: year, month: month, day: 1)),
+              let range = utc.range(of: .day, in: .month, for: first) else { return [] }
+        let weekday = utc.component(.weekday, from: first)          // 1 = Sunday
+        let lead = (weekday + 5) % 7                                  // Monday first
+        var cells: [Day?] = Array(repeating: nil, count: lead)
+        for number in range {
+            let key = String(format: "%04d-%02d-%02d", year, month, number)
+            let kind: Kind = key < since || key > today ? .notCounted : loosened.contains(key) ? .loosened : .clean
+            cells.append(Day(key: key, number: number, kind: kind, isToday: key == today))
+        }
+        while cells.count % 7 != 0 { cells.append(nil) }
+        return stride(from: 0, to: cells.count, by: 7).map { Array(cells[$0..<$0 + 7]) }
+    }
+
+    /// "December 2026".
+    public static func title(year: Int, month: Int) -> String {
+        let names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+        return "\(names[max(0, min(11, month - 1))]) \(year)"
+    }
 }
 
 public enum Streaks {
@@ -289,7 +330,7 @@ extension LockEngine {
     }
 
     /// The first day counted: when streaks started, or the earliest day in the history for installs from before.
-    private func streakStartLocked() -> String {
+    func streakStartLocked() -> String {
         if let since = state.streakSince { return since }
         let earliest = (state.history ?? []).map { $0.at }.min() ?? clock.now()
         return usageDayKey(earliest)
@@ -305,7 +346,11 @@ extension LockEngine {
         let weekAgo = now.addingTimeInterval(-7 * 86_400)
         let recent = (state.focusLog ?? []).filter { $0.endsAt > weekAgo }
         let minutes = recent.reduce(0) { $0 + Int($1.endsAt.timeIntervalSince($1.startedAt) / 60) }
-        return StreakView(current: result.current, best: result.best, cleanDays: result.clean, totalDays: result.total,
-                          sessionsThisWeek: recent.count, sessionMinutesThisWeek: minutes)
+        var view = StreakView(current: result.current, best: result.best, cleanDays: result.clean, totalDays: result.total,
+                              sessionsThisWeek: recent.count, sessionMinutesThisWeek: minutes)
+        view.loosenedDays = Array((state.loosenedDays ?? []).suffix(400))
+        view.since = streakStartLocked()
+        view.today = todayKey
+        return view
     }
 }

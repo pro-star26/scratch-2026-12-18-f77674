@@ -321,4 +321,23 @@ final class SuitePart3Tests: XCTestCase {
         XCTAssertEqual(r.engine.chosenDeviceName, "Study Mac")
         XCTAssertEqual(r.engine.syncInfo(hasCredentials: true, gistID: "g").deviceName, "Study Mac")
     }
+
+    // MARK: Clean-day calendar
+
+    func testTheMonthGridStartsOnMondayAndMarksDays() {
+        // December 2026 starts on a Tuesday.
+        let weeks = CleanDayCalendar.month(year: 2026, month: 12, loosened: ["2026-12-03"], since: "2026-12-02", today: "2026-12-19")
+        XCTAssertNil(weeks[0][0])
+        XCTAssertEqual(weeks[0][1]?.number, 1)
+        XCTAssertEqual(weeks.flatMap { $0 }.compactMap { $0 }.count, 31)
+        func day(_ n: Int) -> CleanDayCalendar.Day? { weeks.flatMap { $0 }.compactMap { $0 }.first { $0.number == n } }
+        XCTAssertEqual(day(1)?.kind, .notCounted)            // before streaks started
+        XCTAssertEqual(day(2)?.kind, .clean)
+        XCTAssertEqual(day(3)?.kind, .loosened)
+        XCTAssertEqual(day(19)?.isToday, true)
+        XCTAssertEqual(day(19)?.kind, .clean)
+        XCTAssertEqual(day(20)?.kind, .notCounted)           // the future
+        XCTAssertTrue(weeks.allSatisfy { $0.count == 7 })
+        XCTAssertEqual(CleanDayCalendar.title(year: 2026, month: 12), "December 2026")
+    }
 }
