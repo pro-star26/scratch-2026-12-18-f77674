@@ -423,6 +423,42 @@ fun guard() {
     var s = legacyDefaults().copy(toggles = legacyDefaults().toggles + (Features.GUARD to true))
     val t = 1_000_000L
     val appInfo0 = N(kids = listOf(N(text = "Focus Filter Suite"), N(text = "Force stop"), N(text = "Uninstall")))
+    // SUITE-SPEC §10: a phone in another language. The words come from Settings' own resources in that language.
+    val de = GuardWords.ENGLISH + GuardWords.of(mapOf(
+        "clock" to listOf("Uhrzeit automatisch einstellen"), "debug" to listOf("USB-Debugging", "Kabelloses Debugging"),
+        "reset" to listOf("Alle Daten löschen (auf Werkseinstellungen zurücksetzen)"), "users" to listOf("Gast hinzufügen", "Nutzer hinzufügen"),
+        "removal" to listOf("Beenden erzwingen", "Deinstallieren"), "adminDeactivate" to listOf("App zur Geräteverwaltung deaktivieren"),
+        "uninstall" to listOf("Möchtest du diese App deinstallieren?", "Deinstallieren"), "safeMode" to listOf("Im abgesicherten Modus neu starten"),
+        "notificationAccess" to listOf("Zugriff auf Benachrichtigungen für %1${'$'}s zulassen?")))
+    val g = { root: N -> GuardPolicy.shouldBounce("com.android.settings", root, s, t, label, w = de) }
+    check("languages: German app info (Beenden erzwingen) is blocked", g(N(kids = listOf(N(text = label), N(text = "Beenden erzwingen"), N(text = "Deinstallieren")))))
+    check("languages: German Date & time is blocked", g(N(kids = listOf(N(text = "Datum & Uhrzeit"), N(text = "Uhrzeit automatisch einstellen")))))
+    check("languages: German Developer options is blocked", g(N(kids = listOf(N(text = "USB-Debugging")))))
+    check("languages: German factory reset is blocked", g(N(kids = listOf(N(text = "Alle Daten löschen (auf Werkseinstellungen zurücksetzen)")))))
+    check("languages: German Users page is blocked", g(N(kids = listOf(N(text = "Gast hinzufügen")))))
+    check("languages: German pages that aren't guarded stay open", !g(N(kids = listOf(N(text = "WLAN"), N(text = "Bluetooth")))) && !g(N(kids = listOf(N(text = "Bedienungshilfen"), N(text = label)))))
+    check("languages: German uninstall dialog is blocked", GuardPolicy.shouldBounce("com.google.android.packageinstaller", N(kids = listOf(N(text = label), N(text = "Möchtest du diese App deinstallieren?"))), s, t, label, w = de))
+    check("languages: German safe-mode dialog is blocked", GuardPolicy.shouldBounce("android", N(text = "Im abgesicherten Modus neu starten"), s, t, label, w = de))
+    check("languages: German protect uninstall dialog is blocked", GuardPolicy.shouldBounceProtected("com.google.android.packageinstaller", N(kids = listOf(N(text = "Keep app"), N(text = "Möchtest du diese App deinstallieren?"))), listOf("Keep app"), de) == "Keep app")
+    check("languages: a placeholder string gives its fixed part", GuardWords.fixedPart("Zugriff auf Benachrichtigungen für %1${'$'}s zulassen?") == "Zugriff auf Benachrichtigungen für" && GuardWords.fixedPart("Allow %s?") == "Allow")
+    check("languages: words too short to be safe are dropped", GuardWords.of(mapOf("removal" to listOf("OK", "Aus"))).removal == listOf("Aus") && (GuardWords.ENGLISH + GuardWords.of(mapOf("removal" to listOf("x")))).removal == GuardWords.ENGLISH.removal)
+    check("languages: English stays when the phone's words are added", de.clock.containsAll(GuardWords.ENGLISH.clock) && de.removal.containsAll(GuardWords.ENGLISH.removal))
+    check("languages: every group has resource names to read", listOf("clock", "debug", "reset", "users", "adminList", "adminDeactivate", "adminParent", "notificationAccess", "dialog", "batteryChoice", "batteryOther", "uninstall", "safeMode", "removal").all { GuardWords.RESOURCES[it].orEmpty().isNotEmpty() })
+    // By window class: the same in every language, even with no words at all.
+    val none = GuardWords(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+    val blank = N(kids = listOf(N(text = "Ελληνικά")))
+    val cls = { c: String, root: N -> GuardPolicy.shouldBounce("com.android.settings", root, s, t, label, adminActive = true, w = none, winClass = c) }
+    check("languages: Date & time by class", cls("com.android.settings.Settings${'$'}DateTimeSettingsActivity", blank))
+    check("languages: Developer options by class", cls("com.android.settings.Settings${'$'}DevelopmentSettingsDashboardActivity", blank))
+    check("languages: Users by class", cls("com.android.settings.Settings${'$'}UserSettingsActivity", blank))
+    check("languages: factory reset by class", cls("com.android.settings.Settings${'$'}FactoryResetActivity", blank))
+    check("languages: Device admin list by class (once active)", cls("com.android.settings.Settings${'$'}DeviceAdminSettingsActivity", blank) &&
+        !GuardPolicy.shouldBounce("com.android.settings", blank, s, t, label, adminActive = false, w = none, winClass = "com.android.settings.Settings${'$'}DeviceAdminSettingsActivity"))
+    check("languages: this app's App info by class", cls("com.android.settings.applications.InstalledAppDetailsTop", N(kids = listOf(N(text = label)))) && !cls("com.android.settings.applications.InstalledAppDetailsTop", N(kids = listOf(N(text = "Maps")))))
+    check("languages: the uninstall dialog by class", GuardPolicy.shouldBounce("com.google.android.packageinstaller", N(text = label), s, t, label, w = none, winClass = "com.android.packageinstaller.UninstallerActivity"))
+    check("languages: a page with an unknown class goes by words", !cls("com.android.settings.SubSettings", blank) && GuardPolicy.pageOf("com.android.settings", "com.android.settings.SubSettings") == null)
+    check("languages: classes only count in Settings and the installer", GuardPolicy.pageOf("com.example.x", "x.DateTimeSettingsActivity") == null)
+    check("languages: the unlock window still opens a class-matched page", !GuardPolicy.shouldBounce("com.android.settings", blank, s.copy(unlockUntil = t + 1), t, label, w = none, winClass = "com.android.settings.Settings${'$'}DateTimeSettingsActivity"))
     check("guard: Accessibility list / service page is NOT blocked (lockdown handles switching off)", !GuardPolicy.shouldBounce("com.android.settings", page, s, t, label))
     check("guard: app-info page (Uninstall / Force stop) is blocked", GuardPolicy.shouldBounce("com.android.settings", appInfo0, s, t, label))
     check("guard: leaves unrelated Settings pages alone", !GuardPolicy.shouldBounce("com.android.settings", other, s, t, label))

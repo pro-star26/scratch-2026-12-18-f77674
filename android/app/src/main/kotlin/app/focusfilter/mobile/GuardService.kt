@@ -352,7 +352,9 @@ class GuardService : AccessibilityService() {
         val missing = if (Lockdown.active(s, now)) LockState.missing(this) - Need.ACCESSIBILITY else emptySet()
 
         // 1. Self-protection: pages that uninstall or force-stop this app, change the clock, or open developer options.
-        if (GuardPolicy.shouldBounce(pkg, root, s, now, getString(R.string.app_name), AdminReceiver.isActive(this), MediaEnforcer.hasAccess(this), batteryUnrestricted())) {
+        val words = SystemWords.get(this)
+        val winClass = if (lastWinPkg == pkg) lastWinClass else null
+        if (GuardPolicy.shouldBounce(pkg, root, s, now, getString(R.string.app_name), AdminReceiver.isActive(this), MediaEnforcer.hasAccess(this), batteryUnrestricted(), words, winClass)) {
             val wait = Engine.formatSeconds(s.delaySeconds(Groups.GUARD))
             blockAndStay(
                 "Protected page",
@@ -365,7 +367,7 @@ class GuardService : AccessibilityService() {
         if (s.rules.isNotEmpty()) {
             val keep = RuleEffects.protectedPackages(s).filter { it != packageName }
             if (keep.isNotEmpty() && (pkg in GuardPolicy.protectedPackages || pkg in GuardPolicy.storePackages || pkg in GuardPolicy.dialogPackages)) {
-                val hit = GuardPolicy.shouldBounceProtected(pkg, root, keep.map { appName(it) })
+                val hit = GuardPolicy.shouldBounceProtected(pkg, root, keep.map { appName(it) }, words, winClass)
                 if (hit != null) {
                     val wait = Engine.formatSeconds(s.delaySeconds(Groups.GUARD))
                     BlockLog.add(this, pkg, "Protected: $hit", "A protect rule locks uninstalling $hit.")

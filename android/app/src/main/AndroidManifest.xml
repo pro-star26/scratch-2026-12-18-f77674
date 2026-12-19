@@ -35,6 +35,19 @@
         <intent>
             <action android:name="android.view.InputMethod" />
         </intent>
+        <!-- Settings, the package installer and the protected browsers: the guard reads Settings' and the installer's own
+             words in the phone's language, and checks which Firefox and Edge builds are installed. -->
+        <package android:name="com.android.settings" />
+        <package android:name="com.google.android.settings" />
+        <package android:name="com.google.android.packageinstaller" />
+        <package android:name="com.android.packageinstaller" />
+        <package android:name="org.mozilla.fenix" />
+        <package android:name="org.mozilla.firefox" />
+        <package android:name="org.mozilla.firefox_beta" />
+        <package android:name="com.microsoft.emmx" />
+        <package android:name="com.microsoft.emmx.beta" />
+        <package android:name="com.microsoft.emmx.dev" />
+        <package android:name="com.microsoft.emmx.canary" />
         <!-- Lets App review tell web browsers apart (an app that opens any http link is one). -->
         <intent>
             <action android:name="android.intent.action.VIEW" />
