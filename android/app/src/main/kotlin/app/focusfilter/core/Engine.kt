@@ -349,7 +349,43 @@ object Engine {
 
     const val NEEDS_CODE = "Needs the friend's code."
 
-    private fun requestChecked(s: Settings, c: Change, now: Long, zone: java.time.ZoneId): Outcome {
+    /**
+     * A loosening that waits for the partner instead of taking a code now (SUITE-SPEC §10): it waits its delay as usual and,
+     * on top, applies only once the partner approves it ([approve], from a code typed here or on another device). Every
+     * other check (strict session, the loosening lock) is the same as [request]. Without a partner set, it is [request].
+     */
+    fun requestForPartner(s0: Settings, c: Change, now: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Outcome {
+        val s = sweep(s0, now, zone)
+        if (s.friendKey.isEmpty()) return request(s, c, now, zone)
+        validate(s, c)?.let { return Outcome.Rejected(s, it) }
+        if (s.pending.any { it.change == c }) return Outcome.Unchanged(s, "That change is already waiting.")
+        if (c.kind != Change.UNLOCK && isNoop(s, c)) return Outcome.Unchanged(dropConflicting(s, c), "Already set.")
+        if (!isLoosening(s, c)) return Outcome.Applied(apply(dropConflicting(s, c), c, now), "Applied instantly.")
+        return requestChecked(s, c, now, zone, partner = true)
+    }
+
+    /** The partner approved waiting change [id] with a code of time step [step]: it now only waits its delay. */
+    fun approve(s: Settings, id: String, step: Long): Settings? {
+        val p = s.pending.firstOrNull { it.id == id && it.partner } ?: return null
+        if (step <= s.friendLastStep) return null
+        return s.copy(pending = s.pending.map { if (it.id == p.id) it.copy(partner = false) else it }, friendLastStep = step, friendFails = 0)
+    }
+
+    /** The partner's code typed on this phone for waiting change [id]; wrong codes count towards the 30-minute lockout. */
+    fun approveWithCode(s: Settings, id: String, code: String, now: Long): Outcome {
+        if (s.pending.none { it.id == id && it.partner }) return Outcome.Unchanged(s, "That change isn't waiting for the partner.")
+        if (s.friendLockUntil > now) return Outcome.Rejected(s, "Too many wrong codes. Try again in ${formatSeconds((s.friendLockUntil - now + 999) / 1000)}.")
+        val step = Totp.acceptStep(s.friendKey, code, now, s.friendLastStep)
+        if (step == null) {
+            val fails = s.friendFails + 1
+            val locked = if (fails >= 5) s.copy(friendFails = 0, friendLockUntil = now + 30 * 60_000L) else s.copy(friendFails = fails)
+            return Outcome.Rejected(locked, if (fails >= 5) "Wrong code. No more tries for 30 minutes." else "That code isn't right.")
+        }
+        val next = approve(s, id, step) ?: return Outcome.Rejected(s, "That code was already used.")
+        return Outcome.Applied(next, "Approved. It applies when its wait is over.")
+    }
+
+    private fun requestChecked(s: Settings, c: Change, now: Long, zone: java.time.ZoneId, partner: Boolean = false): Outcome {
         if (c.kind == Change.SESSION_BREAK) {
             val cur = s.sessions[c.value] ?: return Outcome.Rejected(s, "That session isn't running.")
             val r = RuleEffects.rulesOf(s.rules).firstOrNull { it.action == "session" && it.name == c.value }
@@ -378,14 +414,14 @@ object Engine {
         var delayMs = if (c.kind == Change.RULE_ADD || c.kind == Change.RULE_REMOVE || c.kind == Change.RULE_PAUSE)
             RuleText.changeDelaySeconds(s, c, true).coerceAtMost(MAX_DELAY_SECONDS) * 1000L
         else delaySecondsFor(s, c) * 1000L
-        if (delayMs == 0L) {
+        if (delayMs == 0L && !partner) {
             val next = apply(dropConflicting(s, c), c, now)
             return Outcome.Applied(next, "Applied (no delay is set for ${Groups.label(groupOf(c))}).")
         }
 
         val base = dropConflicting(s, c)
         if (base.pending.size >= MAX_PENDING) return Outcome.Rejected(s, "Too many pending changes; cancel some first.")
-        val p = Pending("p${base.nextId}", c, now, now + delayMs)
+        val p = Pending("p${base.nextId}", c, now, now + delayMs, partner)
         return Outcome.Queued(base.copy(pending = base.pending + p, nextId = base.nextId + 1), p)
     }
 
@@ -404,7 +440,7 @@ object Engine {
         // One at a time, earliest first: applying a change (say, turning the pause off) can move the others' due times.
         var guard = 0
         while (guard++ < 200) {
-            val next = s.pending.map { it to dueAt(s, it, zone) }.minByOrNull { it.second } ?: break
+            val next = s.pending.filter { !it.partner }.map { it to dueAt(s, it, zone) }.minByOrNull { it.second } ?: break
             if (next.second > now) break
             s = apply(s, next.first.change, next.second)
             s = s.copy(pending = s.pending.filter { it.id != next.first.id })

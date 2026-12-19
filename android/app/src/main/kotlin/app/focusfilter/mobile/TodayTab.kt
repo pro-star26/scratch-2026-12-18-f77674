@@ -352,8 +352,30 @@ internal fun MainActivity.pageToday(s: Settings) {
             val paused = Freeze.pausedNow(s, now)
             for (p in s.pending) {
                 val left = ((Engine.dueAt(s, p) - now) / 1000).coerceAtLeast(0)
+                if (p.partner) {
+                    val what = Engine.describe(p.change, now)
+                    c.add(itemRow(what, Glance.WAITING_FOR_PARTNER + " · " + Glance.appliesIn(maxOf(now, Engine.dueAt(s, p)), now).replaceFirstChar { it.lowercase() } + " " + getString(R.string.partner_after_approval), getString(R.string.partner_approve), cBlue, cOrange) {
+                        AlertDialog.Builder(this, dialogTheme).setTitle(what)
+                            .setItems(arrayOf(getString(R.string.partner_type_code), getString(R.string.partner_cancel_change))) { _, i ->
+                                if (i == 0) askPartnerApproval(what, p.id, null) else { Store.cancel(this, p.id); render() }
+                            }.display()
+                    })
+                    continue
+                }
                 c.add(itemRow(Engine.describe(p.change, now), (if (paused) "Paused until " + Freeze.endLabel(s) + ", then applies in " else "Applies in ") + Engine.formatSeconds(left), "Cancel", cBlue, cOrange) {
                     Store.cancel(this, p.id); render()
+                })
+            }
+        }
+        "partner" -> {
+            // Other devices' changes waiting for the partner: their code typed here approves them (SUITE-SPEC §10).
+            val others = try { GistSync.otherRequests(this) } catch (e: Throwable) { emptyList() }
+            if (others.isNotEmpty()) {
+                header(getString(R.string.partner_other_header))
+                val c = card()
+                val names = GistSync.devices(this).associate { it.id to it.name }
+                for (r in others) c.add(itemRow(r.change, (names[r.from] ?: r.from) + " · " + Durations.clock(r.at), getString(R.string.partner_approve), cBlue) {
+                    askPartnerApproval(r.change, null, r.id)
                 })
             }
         }

@@ -117,6 +117,7 @@ fun main() {
     overnightTests()
     helpKeyTests()
     lookTests()
+    partnerTests()
     glanceTests()
     ruleCaseTests()
     syncTests()

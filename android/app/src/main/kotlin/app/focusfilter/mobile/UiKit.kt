@@ -471,7 +471,9 @@ internal fun MainActivity.gated(changes: List<Change>, run: () -> Unit) {
     val secs = Options.value(s, Options.COOL_S)
     val loosens = changes.filter { Engine.validate(s, it) == null && !Engine.isNoop(s, it) && Engine.isLoosening(s, it) }
     val run0 = run
-    val run: () -> Unit = if (s.friendKey.isNotEmpty() && loosens.isNotEmpty()) ({ askFriendCode { run0() } }) else run0
+    // With a partner, a loosening takes their code now, or waits for them to approve it from any device (SUITE-SPEC §10).
+    val viaPartner = { for (c in changes) report(Store.requestForPartner(this, c)); render() }
+    val run: () -> Unit = if (s.friendKey.isNotEmpty() && loosens.isNotEmpty()) ({ askFriendCode(viaPartner) { run0() } }) else run0
     if (secs <= 0 || loosens.isEmpty()) { run(); return }
     val now = Clock.now()
     val dlg = AlertDialog.Builder(this, dialogTheme)

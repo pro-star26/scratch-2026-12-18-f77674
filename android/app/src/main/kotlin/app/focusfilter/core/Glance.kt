@@ -28,7 +28,9 @@ object Glance {
         }
         if (s.pending.isNotEmpty()) {
             val n = s.pending.size
-            return Now(State.WAITING, s.pending.minOf { it.applyAt }, "$n change" + (if (n == 1) "" else "s") + " waiting")
+            val timed = s.pending.filter { !it.partner }
+            val reason = if (timed.isEmpty()) WAITING_FOR_PARTNER else "$n change" + (if (n == 1) "" else "s") + " waiting"
+            return Now(State.WAITING, timed.minOfOrNull { it.applyAt }, reason)
         }
         return Now(State.FREE, null, "Nothing is locked")
     }

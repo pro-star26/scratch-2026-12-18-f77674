@@ -8,4 +8,19 @@
     <string name="ext_unprotected_body">A require line names %1$s, but only Firefox and Edge can run the Focus Filter Suite extension on this phone (Chrome on Android can\'t run extensions). So %1$s stays blocked. Change the line in Rules to firefox or edge; that waits for your delay.</string>
     <string name="ext_twin_title">%1$s can\'t be told apart</string>
     <string name="ext_twin_body">%1$s is installed too, and its extension sounds exactly like the one in %2$s, so this phone can\'t tell which one is running it. Uninstall %1$s (or install the extension only where you use it and remove the other), and %2$s opens again.</string>
+
+    <!-- Partner approval from any device (SUITE-SPEC §10). -->
+    <string name="partner_no_key_here">This phone has no partner code set, so it can\'t check one. Type the code on the device that asked, or set the same partner key here.</string>
+    <string name="partner_code_wrong">That code isn\'t right (or was already used).</string>
+    <string name="partner_locked_out">Too many wrong codes. Try again in 30 minutes.</string>
+    <string name="partner_approval_sent">Approved. The other device takes it at its next sync.</string>
+    <string name="partner_ask_later">Ask the partner later</string>
+    <string name="partner_code_hint">6-digit code</string>
+    <string name="partner_approve_title">Partner\'s code</string>
+    <string name="partner_approve_body">%1$s\n\nAsk your partner for the 6-digit code from their authenticator app. A code works once.</string>
+    <string name="partner_approve">Approve</string>
+    <string name="partner_after_approval">after approval</string>
+    <string name="partner_type_code">Type the partner\'s code</string>
+    <string name="partner_cancel_change">Cancel this change</string>
+    <string name="partner_other_header">Waiting for the partner on other devices</string>
 </resources>

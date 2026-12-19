@@ -246,7 +246,8 @@ data class Change(val kind: String, val key: String = "", val value: String = ""
 
 data class Session(val endAt: Long, val strict: Boolean, val breakUntil: Long = 0L)
 
-data class Pending(val id: String, val change: Change, val requestedAt: Long, val applyAt: Long)
+/** A waiting change. With [partner], it also waits for the partner's approval (a code here, or one from another device). */
+data class Pending(val id: String, val change: Change, val requestedAt: Long, val applyAt: Long, val partner: Boolean = false)
 
 data class Settings(
     val toggles: Map<String, Boolean>,
@@ -438,7 +439,7 @@ object SettingsCodec {
         m["nextId"] = s.nextId
         m["pending"] = s.pending.map {
             mapOf("id" to it.id, "kind" to it.change.kind, "key" to it.change.key, "value" to it.change.value,
-                "requestedAt" to it.requestedAt, "applyAt" to it.applyAt)
+                "requestedAt" to it.requestedAt, "applyAt" to it.applyAt) + (if (it.partner) mapOf("partner" to true) else emptyMap())
         }
         return Json.stringify(m)
     }
@@ -525,7 +526,7 @@ object SettingsCodec {
             val requestedAt = (m["requestedAt"] as? Number)?.toLong() ?: applyAt
             val c = Change(kind, m["key"] as? String ?: "", m["value"] as? String ?: "")
             if (Engine.validateShape(c) != null) return@mapNotNull null
-            Pending(id, c, requestedAt, applyAt)
+            Pending(id, c, requestedAt, applyAt, m["partner"] == true)
         }?.take(Engine.MAX_PENDING) ?: emptyList()
         // "Instagram opens on Messages" used to be a switch; it is the command `open instagram messages` now.
         var rules = rules0

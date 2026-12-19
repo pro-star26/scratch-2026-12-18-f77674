@@ -363,7 +363,7 @@ internal fun MainActivity.showBrowserPicker() {
         .display()
 }
 
-internal fun MainActivity.askFriendCode(then: () -> Unit) {
+internal fun MainActivity.askFriendCode(partner: (() -> Unit)? = null, then: () -> Unit) {
     val et = EditText(this).apply {
         setTextColor(cLabel); setHintTextColor(cSecondary); hint = "6-digit code"
         inputType = InputType.TYPE_CLASS_NUMBER
@@ -375,6 +375,30 @@ internal fun MainActivity.askFriendCode(then: () -> Unit) {
         .setMessage("This loosens something. Ask your friend for the 6-digit code from their authenticator app.")
         .setView(et)
         .setPositiveButton("Continue") { _, _ -> Store.setCode(et.text.toString().trim()); then() }
+        .setNegativeButton("Cancel", null)
+        .apply { if (partner != null) setNeutralButton(R.string.partner_ask_later) { _, _ -> partner() } }
+        .display()
+}
+
+/** The partner's code for a change waiting for them: on this phone ([pendingId]) or another device's request ([requestId]). */
+internal fun MainActivity.askPartnerApproval(title: String, pendingId: String?, requestId: String?) {
+    val et = EditText(this).apply {
+        setTextColor(cLabel); setHintTextColor(cSecondary); hint = getString(R.string.partner_code_hint)
+        inputType = InputType.TYPE_CLASS_NUMBER
+        filters = arrayOf(android.text.InputFilter.LengthFilter(6))
+        setPadding(dp(24), dp(14), dp(24), dp(14))
+        contentDescription = getString(R.string.partner_code_hint)
+    }
+    AlertDialog.Builder(this, dialogTheme)
+        .setTitle(R.string.partner_approve_title)
+        .setMessage(getString(R.string.partner_approve_body, title))
+        .setView(et)
+        .setPositiveButton(R.string.partner_approve) { _, _ ->
+            val code = et.text.toString().trim()
+            if (pendingId != null) report(Store.approveWithCode(this, pendingId, code))
+            else if (requestId != null) toast(GistSync.approveOther(this, requestId, code))
+            render()
+        }
         .setNegativeButton("Cancel", null)
         .display()
 }
