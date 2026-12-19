@@ -381,12 +381,12 @@ internal fun MainActivity.actionRow(text: String, color: Int = cBlue, enabled: B
     }
 
 /** Title with an optional second line, and a text button on the right. */
-internal fun MainActivity.itemRow(title: String, subtitle: String?, trailing: String, trailingColor: Int, onTrailing: () -> Unit): View =
+internal fun MainActivity.itemRow(title: String, subtitle: String?, trailing: String, trailingColor: Int, subtitleColor: Int = cSecondary, onTrailing: () -> Unit): View =
     rowShell().apply {
         val col = LinearLayout(this@itemRow).apply {
             orientation = LinearLayout.VERTICAL
-            addView(label(title, 16f))
-            if (subtitle != null) addView(label(subtitle, 13f, cSecondary))
+            addView(label(title, Look.BODY))
+            if (subtitle != null) addView(label(subtitle, Look.CAPTION, subtitleColor))
         }
         addView(grow(col))
         addView(label(trailing, 16f, trailingColor).apply {
@@ -575,8 +575,8 @@ internal fun MainActivity.delayRow(s: Settings, group: String, title: String = "
 internal fun MainActivity.pendingFor(s: Settings, kind: String, value: String): Pending? =
     s.pending.firstOrNull { it.change.kind == kind && it.change.value == value }
 
-internal fun MainActivity.dueText(s: Settings, p: Pending): String =
-    "in " + Engine.formatSeconds(((Engine.dueAt(s, p) - Clock.now()) / 1000).coerceAtLeast(0))
+/** The waiting-row words (SUITE-SPEC §8): "Applies in 12 m". */
+internal fun MainActivity.dueText(s: Settings, p: Pending): String = Glance.appliesIn(Engine.dueAt(s, p), Clock.now())
 
 /** Cancels a waiting change: the thing it would have removed stays exactly as it was. */
 internal fun MainActivity.keep(p: Pending) {
@@ -597,8 +597,8 @@ internal fun MainActivity.toggleRow(s: Settings, key: String, subtitle: String? 
         addView(row)
         addView(rowShell().apply {
             minimumHeight = dp(36)
-            addView(grow(label((if (turningOff) "Turning off " else "Turning on ") + dueText(s, p) + ", still active until then", 14f, cOrange)))
-            addView(label("Keep", 16f, cGreen).apply {
+            addView(grow(label((if (turningOff) "Turning off · " else "Turning on · ") + dueText(s, p), 14f, cOrange)))
+            addView(label("Cancel", 16f, cBlue).apply {
                 setPadding(dp(14), dp(8), 0, dp(8))
                 isClickable = true
                 setOnClickListener { keep(p) }

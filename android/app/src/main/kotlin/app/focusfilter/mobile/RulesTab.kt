@@ -231,8 +231,8 @@ internal fun MainActivity.screenSchedule(s: Settings) {
     if (s.schedules.isEmpty()) sched.add(emptyRow("🌙", "No downtime yet", "Pick days and times in the form below, then Add."))
     for (e in s.schedules) {
         val wait = pendingFor(s, Change.SCHED_REMOVE, e)
-        sched.add(itemRow(SleepSchedule.describe(e, now), wait?.let { "Removing ${dueText(s, it)}, still active until then" },
-            if (wait != null) "Keep" else "Remove", if (wait != null) cGreen else cRed) {
+        sched.add(itemRow(SleepSchedule.describe(e, now), wait?.let { "Removing · ${dueText(s, it)}" },
+            if (wait != null) "Cancel" else "Remove", if (wait != null) cBlue else cRed, cOrange) {
             if (wait != null) keep(wait) else go(Change.removeSchedule(e))
         })
     }
@@ -392,7 +392,7 @@ internal fun MainActivity.screenBlockedYou(s: Settings) {
             else confirm("Unblock $name?", "Unblocking waits for the review delay. The review can't unblock it.", "Unblock") { go(Change.userUnblock(pkg)) }
         },
         { pickUserBlockApp(s) }, keepMissing = true,
-        note = { pkg -> pendingFor(s, Change.USER_UNBLOCK, pkg)?.let { "unblocking ${dueText(s, it)}, tap to keep" } })
+        note = { pkg -> pendingFor(s, Change.USER_UNBLOCK, pkg)?.let { "unblocking · ${dueText(s, it)}, tap to cancel" } })
     help("my-blocks")
 }
 

@@ -29,3 +29,27 @@ fun lookTests() {
     check("look: type scale", Look.TITLE == 28f && Look.HEADLINE == 17f && Look.BODY == 15f && Look.CAPTION == 13f && Look.MONO == 13f)
     check("look: radii", Look.CARD_RADIUS == 14 && Look.CONTROL_RADIUS == 10)
 }
+
+fun glanceTests() {
+    val now = 1_766_100_000_000L
+    val utc = java.time.ZoneId.of("UTC")
+    val free = Defaults.settings()
+    check("glance: nothing on is free", Glance.of(free, now, utc).state == Glance.State.FREE)
+    val sess = free.copy(sessions = mapOf("study" to Session(now + 50 * 60_000L, true)))
+    val g = Glance.of(sess, now, utc)
+    check("glance: a running session is locked, until its end", g.state == Glance.State.LOCKED && g.until == now + 50 * 60_000L && g.reason == "Focus: study")
+    check("glance: an ended session is not", Glance.of(free.copy(sessions = mapOf("study" to Session(now - 1, false))), now, utc).state == Glance.State.FREE)
+    val lock = free.copy(sessions = mapOf(Change.LOCK_SESSION to Session(now + 3_600_000L, true)))
+    check("glance: lock everywhere is locked", Glance.of(lock, now, utc).let { it.state == Glance.State.LOCKED && it.reason == "Locked" })
+    val wait = free.copy(pending = listOf(Pending("a", Change.toggle(Features.IG_REELS, false), now - 1000, now + 12 * 60_000L), Pending("b", Change.toggle(Features.SC_APP, false), now, now + 3_600_000L)))
+    val w = Glance.of(wait, now, utc)
+    check("glance: a waiting change is waiting, until the first applies", w.state == Glance.State.WAITING && w.until == now + 12 * 60_000L && w.reason == "2 changes waiting")
+    check("glance: locked beats waiting", Glance.of(sess.copy(pending = wait.pending), now, utc).state == Glance.State.LOCKED)
+    val down = free.copy(schedules = listOf(SleepSchedule.makeOneOff(now - 60_000L, 30 * 60_000L)!!))
+    check("glance: downtime is locked", Glance.of(down, now, utc).state == Glance.State.LOCKED)
+    check("glance: colours are the state colours", Glance.color(Glance.State.FREE, SuiteColors.LIGHT) == SuiteColors.LIGHT.muted &&
+        Glance.color(Glance.State.LOCKED, SuiteColors.DARK) == SuiteColors.DARK.red && Glance.color(Glance.State.WAITING, SuiteColors.LIGHT) == SuiteColors.LIGHT.orange)
+    check("glance: words", Glance.State.values().map { it.word } == listOf("Free", "Locked", "Waiting"))
+    check("waiting rows: Applies in 12 m", Glance.appliesIn(now + 12 * 60_000L, now) == "Applies in 12 m")
+    check("waiting rows: partner words", Glance.WAITING_FOR_PARTNER == "Waiting for partner")
+}

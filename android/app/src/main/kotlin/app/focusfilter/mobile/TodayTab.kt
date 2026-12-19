@@ -217,6 +217,35 @@ internal fun MainActivity.devicesCard() {
     c.add(actionRow("Lock everywhere", cRed) { askLockEverywhere() })
 }
 
+/**
+ * The Today hero (SUITE-SPEC §8): the status word in its colour (Free, Locked, Waiting), time left, and one primary
+ * button: Start focus when free, Lock everywhere otherwise.
+ */
+internal fun MainActivity.heroCard(s: Settings) {
+    val now = Clock.now()
+    val g = Glance.of(s, now)
+    val color = Glance.color(g.state, pal)
+    val c = card()
+    c.addView(LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(16), dp(18), dp(8))
+        addView(label(g.state.word, Look.TITLE, color, true))
+        addView(label(g.reason, Look.BODY, cSecondary))
+        if (g.until != null) addView(label((if (g.state == Glance.State.WAITING) "Next applies in " else "") + Durations.format(g.until - now) +
+            (if (g.state == Glance.State.LOCKED) " left" else ""), Look.HEADLINE, cLabel, true).apply { fontFeatureSettings = "tnum"; setPadding(0, dp(8), 0, 0) })
+    })
+    c.addView(pill(if (g.state == Glance.State.FREE) "Start focus" else "Lock everywhere") {
+        if (g.state == Glance.State.FREE) startFocus(Store.get(this)) else askLockEverywhere()
+    })
+}
+
+/** Start focus: the first session you have written, or, with none, the editor for a new one (no presets). */
+internal fun MainActivity.startFocus(s: Settings) {
+    val first = RuleEffects.rulesOf(s.rules).firstOrNull { it.action == "session" && it.name.isNotEmpty() }
+    if (first == null) { newSession(s); return }
+    startSessionDialog(first.name, first.minutes, first.strict)
+}
+
 internal fun MainActivity.askLockEverywhere() {
     val names = listOf("30 minutes", "1 hour", "2 hours", "4 hours", "8 hours")
     val mins = listOf(30, 60, 120, 240, 480)
@@ -244,6 +273,7 @@ internal fun MainActivity.pageToday(s: Settings) {
         wn.add(actionRow("Got it") { uiPrefs().edit().putString("seenVersion", ver).apply(); render() })
     }
 
+    section("hero") { heroCard(s) }
     section("devices") { devicesCard() }
 
     val issues = ArrayList<Triple<String, Int, (() -> Unit)?>>()
@@ -322,7 +352,7 @@ internal fun MainActivity.pageToday(s: Settings) {
             val paused = Freeze.pausedNow(s, now)
             for (p in s.pending) {
                 val left = ((Engine.dueAt(s, p) - now) / 1000).coerceAtLeast(0)
-                c.add(itemRow(Engine.describe(p.change, now), (if (paused) "Paused until " + Freeze.endLabel(s) + ", then " else "Applies in ") + Engine.formatSeconds(left), "Cancel", cBlue) {
+                c.add(itemRow(Engine.describe(p.change, now), (if (paused) "Paused until " + Freeze.endLabel(s) + ", then applies in " else "Applies in ") + Engine.formatSeconds(left), "Cancel", cBlue, cOrange) {
                     Store.cancel(this, p.id); render()
                 })
             }

@@ -14,7 +14,7 @@ import app.focusfilter.core.RuleEffects
  * it needs no code and no wait.
  */
 class FocusTile : TileService() {
-    override fun onStartListening() { super.onStartListening(); paint() }
+    override fun onStartListening() { super.onStartListening(); try { paint() } catch (e: Throwable) { } }
 
     private fun sub(t: Tile, text: String) { if (android.os.Build.VERSION.SDK_INT >= 29) t.subtitle = text }
 
@@ -22,13 +22,16 @@ class FocusTile : TileService() {
         val t = qsTile ?: return
         val s = Store.get(this)
         val now = Clock.now()
-        val running = s.sessions.entries.firstOrNull { it.value.endAt > now }
         val declared = RuleEffects.rulesOf(s.rules).filter { it.action == "session" }
+        // The three states (SUITE-SPEC §8): free, locked, waiting. Android draws a tile as on or off, so locked and
+        // waiting show as on, and the word and time say which.
+        val g = app.focusfilter.core.Glance.of(s, now)
         t.icon = Icon.createWithResource(this, R.drawable.ic_tile)
-        when {
-            running != null -> { t.state = Tile.STATE_ACTIVE; t.label = running.key; sub(t, "until " + app.focusfilter.core.SleepSchedule.formatClock(running.value.endAt, now)) }
-            declared.isEmpty() -> { t.state = Tile.STATE_INACTIVE; t.label = "Focus"; sub(t, "Add a session") }
-            else -> { t.state = Tile.STATE_INACTIVE; t.label = declared.first().name ?: "Focus"; sub(t, "Tap to start") }
+        val left = g.until?.let { app.focusfilter.core.Durations.format(it - now) }
+        when (g.state) {
+            app.focusfilter.core.Glance.State.LOCKED -> { t.state = Tile.STATE_ACTIVE; t.label = "Locked"; sub(t, if (left != null) "$left left" else g.reason) }
+            app.focusfilter.core.Glance.State.WAITING -> { t.state = Tile.STATE_ACTIVE; t.label = "Waiting"; sub(t, if (left != null) "Applies in $left" else g.reason) }
+            app.focusfilter.core.Glance.State.FREE -> { t.state = Tile.STATE_INACTIVE; t.label = "Free"; sub(t, if (declared.isEmpty()) "Add a session" else "Tap to start " + declared.first().name) }
         }
         t.updateTile()
     }
