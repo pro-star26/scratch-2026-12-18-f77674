@@ -26,6 +26,47 @@ PY="/usr/bin/python3"
 "$PY" -I -c 'import json,sys; json.load(open(sys.argv[1]))' "$SRC/manifest.json"
 VERSION="$("$PY" -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$SRC/manifest.json")"
 
+# Icons (SUITE-SPEC §10): design/icons/*.svg is the one source. extension/suite-icons.js holds them inline, made here
+# from those files; tests/icons-test.js fails if the two ever differ.
+"$PY" -I - "$ROOT/design/icons" "$SRC/suite-icons.js" <<'PYEOF'
+import json, os, re, sys
+src, out = sys.argv[1], sys.argv[2]
+icons = {}
+for f in sorted(os.listdir(src)):
+    if not f.endswith(".svg"): continue
+    t = open(os.path.join(src, f), encoding="utf-8").read()
+    m = re.search(r"<svg([^>]*)>(.*)</svg>", t, re.S)
+    vb = re.search(r'viewBox="([^"]+)"', m.group(1)) if m else None
+    if not m or not vb: sys.exit("not an svg with a viewBox: " + f)
+    icons[f[:-4]] = [vb.group(1), re.sub(r"\s*\n\s*", "", m.group(2)).strip()]
+body = ",\n".join("    " + json.dumps(k) + ": " + json.dumps(v) for k, v in icons.items())
+js = """// suite-icons.js — made by scripts/build-extensions.sh from design/icons/*.svg (SUITE-SPEC.md §10). Do not edit:
+// change the SVGs and run the script. name: [viewBox, the drawing], in currentColor.
+(function (root) {
+  "use strict";
+  var ICONS = {
+%s
+  };
+  var NS = "http://www.w3.org/2000/svg";
+  // -> an <svg> element, hidden from screen readers (the control next to it carries the words)
+  function svg(name, doc) {
+    doc = doc || root.document;
+    var s = doc.createElementNS(NS, "svg");
+    var ic = ICONS[name] || ["0 0 20 20", ""];
+    s.setAttribute("viewBox", ic[0]);
+    s.setAttribute("aria-hidden", "true");
+    s.setAttribute("focusable", "false");
+    var inner = new root.DOMParser().parseFromString('<svg xmlns="' + NS + '">' + ic[1] + "</svg>", "image/svg+xml").documentElement;
+    while (inner.firstChild) s.appendChild(doc.importNode(inner.firstChild, true)), inner.removeChild(inner.firstChild);
+    return s;
+  }
+  root.FFSIcons = { ICONS: ICONS, svg: svg, has: function (n) { return Object.prototype.hasOwnProperty.call(ICONS, n); } };
+})(typeof self !== "undefined" ? self : this);
+""" % body
+if not os.path.exists(out) or open(out, encoding="utf-8").read() != js:
+    open(out, "w", encoding="utf-8").write(js)
+PYEOF
+
 # Files that belong to one build only.
 EDGE_ONLY=(--exclude "/firefox/" --exclude "/_locales/" --exclude "/service-worker.js")
 COMMON=(--exclude ".DS_Store" --exclude "*.zip" --exclude "README.md" --exclude "/tests/" --exclude "/STORE-NOTES.md")

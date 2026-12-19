@@ -1,0 +1,45 @@
+// suite-icons.js — made by scripts/build-extensions.sh from design/icons/*.svg (SUITE-SPEC.md §10). Do not edit:
+// change the SVGs and run the script. name: [viewBox, the drawing], in currentColor.
+(function (root) {
+  "use strict";
+  var ICONS = {
+    "device-android": ["0 0 20 20", "<path d=\"M6.5,2.5 h7 a1.5,1.5 0 0,1 1.5,1.5 v12 a1.5,1.5 0 0,1 -1.5,1.5 h-7 a1.5,1.5 0 0,1 -1.5,-1.5 v-12 a1.5,1.5 0 0,1 1.5,-1.5 z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M8.8,15 h2.4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "device-chrome": ["0 0 20 20", "<path d=\"M3,4 h14 a1,1 0 0,1 1,1 v10 a1,1 0 0,1 -1,1 h-14 a1,1 0 0,1 -1,-1 v-10 a1,1 0 0,1 1,-1 z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M2,7.2 h16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M7.8,11.6 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "device-edge": ["0 0 20 20", "<path d=\"M3,4 h14 a1,1 0 0,1 1,1 v10 a1,1 0 0,1 -1,1 h-14 a1,1 0 0,1 -1,-1 v-10 a1,1 0 0,1 1,-1 z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M2,7.2 h16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M6.5,12.8 c1.2,-2.4 3.3,-2.4 4,-0.6 c0.6,1.6 2.4,1.4 3,-0.4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "device-firefox": ["0 0 20 20", "<path d=\"M3,4 h14 a1,1 0 0,1 1,1 v10 a1,1 0 0,1 -1,1 h-14 a1,1 0 0,1 -1,-1 v-10 a1,1 0 0,1 1,-1 z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M2,7.2 h16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M10,9.4 c2.2,0.8 2.8,3.6 0.6,4.6 c-1.8,0.8 -3.4,-0.6 -3,-2.2 c0.3,0.9 1.4,1 1.8,0.2 c0.4,-0.8 -0.2,-1.6 0.6,-2.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "device-mac": ["0 0 20 20", "<path d=\"M4,5.5 h12 a1,1 0 0,1 1,1 v7 h-14 v-7 a1,1 0 0,1 1,-1 z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M1.8,15.5 h16.4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "rule-app": ["0 0 24 24", "<path d=\"M8,4h8a4,4 0 0 1 4,4v8a4,4 0 0 1 -4,4h-8a4,4 0 0 1 -4,-4v-8a4,4 0 0 1 4,-4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "rule-clock": ["0 0 24 24", "<path d=\"M3,12a9,9 0 1,0 18,0a9,9 0 1,0 -18,0z M12,7v5l3,2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "rule-eye": ["0 0 24 24", "<path d=\"M2,12s4,-7 10,-7s10,7 10,7s-4,7 -10,7s-10,-7 -10,-7zM9,12a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "rule-help": ["0 0 24 24", "<path d=\"M3,12a9,9 0 1,0 18,0a9,9 0 1,0 -18,0z M9.5,9a2.5,2.5 0 1 1 5,0c0,2 -2.5,2 -2.5,4 M12,17h0.01\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "rule-key": ["0 0 24 24", "<path d=\"M4,12a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z M12,12h9 M18,12v4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "rule-lock": ["0 0 24 24", "<path d=\"M7,11h10a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-10a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z M8,11V8a4,4 0 0 1 8,0v3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "rule-moon": ["0 0 24 24", "<path d=\"M20,14A8,8 0 0 1 10,4a8,8 0 1 0 10,10z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "rule-music": ["0 0 24 24", "<path d=\"M9,18V5l11,-2v13M3,18a3,3 0 1,0 6,0a3,3 0 1,0 -6,0zM14,16a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "rule-person": ["0 0 24 24", "<path d=\"M5,8a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z M2,21c0,-4 3,-6 7,-6s7,2 7,6 M17,8h5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "rule-phone": ["0 0 24 24", "<path d=\"M10,2h4a3,3 0 0 1 3,3v14a3,3 0 0 1 -3,3h-4a3,3 0 0 1 -3,-3v-14a3,3 0 0 1 3,-3z M11,18h2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "rule-search": ["0 0 24 24", "<path d=\"M4,11a7,7 0 1,0 14,0a7,7 0 1,0 -14,0z M16,16l5,5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "rule-share": ["0 0 24 24", "<path d=\"M12,3v12 M8,7l4,-4l4,4 M5,13v7h14v-7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "rule-spark": ["0 0 24 24", "<path d=\"M12,3l2,7l7,2l-7,2l-2,7l-2,-7l-7,-2l7,-2z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "rule-web": ["0 0 24 24", "<path d=\"M3,12a9,9 0 1,0 18,0a9,9 0 1,0 -18,0z M3,12h18 M12,3c3,3 3,15 0,18 M12,3c-3,3 -3,15 0,18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "tab-history": ["0 0 20 20", "<path d=\"M4.2,6.2a7,7 0 1,1 -1.2,3.8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M3,3.8v3.2h3.2 M10,6.4v3.6l2.6,1.7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "tab-protection": ["0 0 20 20", "<path d=\"M10,2.5l6,2.3v4.7c0,3.8 -2.5,6.6 -6,8c-3.5,-1.4 -6,-4.2 -6,-8v-4.7z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M7.2,9.8l2,2l3.6,-3.8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "tab-rules": ["0 0 20 20", "<path d=\"M6,3h8a3,3 0 0 1 3,3v8a3,3 0 0 1 -3,3h-8a3,3 0 0 1 -3,-3v-8a3,3 0 0 1 3,-3z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M6,7.5h8 M6,10.5h8 M6,13.5h4.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "tab-settings": ["0 0 20 20", "<path d=\"M7.4,10 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M4,10 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M10,2.2v1.8 M10,16v1.8 M2.2,10h1.8 M16,10h1.8 M4.5,4.5l1.3,1.3 M14.2,14.2l1.3,1.3 M4.5,15.5l1.3,-1.3 M14.2,5.8l1.3,-1.3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"],
+    "tab-today": ["0 0 20 20", "<path d=\"M6.6,10 a3.4,3.4 0 1,0 6.8,0 a3.4,3.4 0 1,0 -6.8,0\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M10,2.2v2 M10,15.8v2 M2.2,10h2 M15.8,10h2 M4.5,4.5l1.4,1.4 M14.1,14.1l1.4,1.4 M4.5,15.5l1.4,-1.4 M14.1,5.9l1.4,-1.4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"]
+  };
+  var NS = "http://www.w3.org/2000/svg";
+  // -> an <svg> element, hidden from screen readers (the control next to it carries the words)
+  function svg(name, doc) {
+    doc = doc || root.document;
+    var s = doc.createElementNS(NS, "svg");
+    var ic = ICONS[name] || ["0 0 20 20", ""];
+    s.setAttribute("viewBox", ic[0]);
+    s.setAttribute("aria-hidden", "true");
+    s.setAttribute("focusable", "false");
+    var inner = new root.DOMParser().parseFromString('<svg xmlns="' + NS + '">' + ic[1] + "</svg>", "image/svg+xml").documentElement;
+    while (inner.firstChild) s.appendChild(doc.importNode(inner.firstChild, true)), inner.removeChild(inner.firstChild);
+    return s;
+  }
+  root.FFSIcons = { ICONS: ICONS, svg: svg, has: function (n) { return Object.prototype.hasOwnProperty.call(ICONS, n); } };
+})(typeof self !== "undefined" ? self : this);

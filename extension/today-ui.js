@@ -17,7 +17,12 @@
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>'
   };
+  // design/icons (suite-icons.js) is the one source; these names map onto it. The old drawings stay only as a fallback.
+  const SUITE = { shield: "tab-protection", clock: "rule-clock", search: "rule-search", help: "rule-help", list: "tab-rules", chart: "tab-history",
+    laptop: "device-mac", phone: "device-android", globe: "rule-web", gear: "tab-settings" };
   const icon = (name) => {
+    const sn = SUITE[name] || name;
+    if (window.FFSIcons && FFSIcons.has(sn)) return FFSIcons.svg(sn);
     const s = document.createElementNS(SVG_NS, "svg");
     s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor");
     s.setAttribute("stroke-width", "1.8"); s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round"); s.setAttribute("aria-hidden", "true");
@@ -327,7 +332,7 @@
   }
 
   // ---------- all devices (SUITE-SPEC.md §6): one row per device from the gist's device-*.json files
-  const KIND_ICON = { mac: "laptop", android: "phone", firefox: "globe", edge: "globe", chrome: "globe", other: "globe" };
+  const KIND_ICON = { mac: "device-mac", android: "device-android", firefox: "device-firefox", edge: "device-edge", chrome: "device-chrome", other: "globe" };
   const KIND_NAME = { mac: "Mac", android: "Android", firefox: "Firefox", edge: "Edge", chrome: "Chrome", other: "Device" };
   function devices(into, ctx) {
     const S = window.FFSSuite; if (!S) return;
