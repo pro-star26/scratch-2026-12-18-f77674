@@ -47,8 +47,8 @@ internal fun MainActivity.section(id: String, block: () -> Unit) {
 
 internal fun MainActivity.orderOf(key: String): List<String> {
     val all = pageSections.getValue(key).second.map { it.first }
-    val text = uiPrefs().getString("order.$key", null) ?: (if (key == "today") uiPrefs().getString("todayOrder", null) else null) ?: ""
-    val saved = text.split(",").filter { it in all }.distinct()
+    // SUITE-SPEC §8: no section or tab-order setting any more; an order saved by an older version is ignored.
+    val saved = emptyList<String>()
     // A section that is new since the order was saved takes its standard place.
     val out = ArrayList(saved)
     all.forEachIndexed { i, id -> if (id !in out) out.add(minOf(i, out.size), id) }
@@ -63,45 +63,6 @@ internal fun MainActivity.arrange(key: String) {
         for (id in orderOf(key)) for ((sid, views) in drawn) if (sid == id) for (v in views) root.addView(v, at++)
         drawn.clear()
     }
-    root.addView(label("Arrange this page", 13f, cBlue, true).apply {
-        gravity = Gravity.CENTER; setPadding(dp(16), dp(14), dp(16), dp(14)); isClickable = true
-        setOnClickListener { showArrange(key) }
-    }, LinearLayout.LayoutParams(match, wrap))
-}
-
-internal fun MainActivity.showArrangeList() {
-    val keys = pageSections.keys.toList()
-    AlertDialog.Builder(this, dialogTheme).setTitle("Arrange")
-        .setItems(keys.map { pageSections.getValue(it).first }.toTypedArray()) { _, i -> showArrange(keys[i]) }
-        .setNegativeButton("Close", null).display()
-}
-
-internal fun MainActivity.showArrange(key: String) {
-    val (title, all) = pageSections.getValue(key)
-    val seq = ArrayList(orderOf(key))
-    val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(8), dp(8)) }
-    fun draw() {
-        col.removeAllViews()
-        seq.forEachIndexed { i, id ->
-            col.addView(LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                addView(grow(label(all.first { it.first == id }.second, 15f, cLabel)))
-                for ((arrow, d) in listOf("↑" to -1, "↓" to 1)) addView(label(arrow, 20f, if (i + d in seq.indices) cBlue else cDisabled).apply {
-                    setPadding(dp(14), dp(10), dp(14), dp(10)); isClickable = true
-                    contentDescription = "Move " + all.first { it.first == id }.second + (if (d < 0) " up" else " down")
-                    setOnClickListener {
-                        val j = i + d
-                        if (j in seq.indices) { seq[i] = seq[j]; seq[j] = id; uiPrefs().edit().putString("order.$key", seq.joinToString(",")).apply(); draw(); render() }
-                    }
-                })
-            })
-        }
-    }
-    draw()
-    AlertDialog.Builder(this, dialogTheme).setTitle(title).setView(ScrollView(this).apply { addView(col) })
-        .setPositiveButton("Done", null)
-        .setNeutralButton("Reset") { _, _ -> uiPrefs().edit().remove("order.$key").remove(if (key == "today") "todayOrder" else "order.$key").apply(); render() }
-        .display()
 }
 
 // ---------------------------------------------------------------- Settings
@@ -109,9 +70,7 @@ internal fun MainActivity.pageSettings(s: Settings) {
     section("look") {
         header("Look")
         val l = card()
-        l.add(iconRow(R.drawable.ic_r_eye, "Appearance", "Theme, accent, black cards, row size") { open("appearance") })
-        l.add(iconRow(R.drawable.ic_r_lock, "Block screen", "Style and your own note") { open("blocklook") })
-        l.add(iconRow(R.drawable.ic_nav_rules, "Arrange", "Sections on every page, and the tabs") { showArrangeList() })
+        l.add(iconRow(R.drawable.ic_r_eye, "Look", "Theme, accent, text size, block screen") { open("appearance") })
     }
     section("sync") {
         header("Sync")
@@ -191,55 +150,39 @@ internal fun MainActivity.askGist() {
         .setNegativeButton("Cancel", null).display()
 }
 
+/** Settings > Look (SUITE-SPEC §8): Theme, Accent, Text size, and a pure-black block screen. Nothing else. */
 internal fun MainActivity.screenAppearance(s: Settings) {
     fun put(change: android.content.SharedPreferences.Editor.() -> Unit) {
-        uiPrefs().edit().apply(change).apply(); loadLook(); render()
+        uiPrefs().edit().apply(change).apply(); loadLook(); render(); GistSync.changed(this)
     }
     header("Theme")
-    val th = card()
-    th.add(choiceRow("Appearance", listOf("Auto", "Light", "Dark"), themeMode) { mode ->
+    card().add(choiceRow("Theme", Look.themes, themeMode) { mode ->
         themeMode = mode
         scroll.setBackgroundColor(cBg)
         applyBarStyle()
         render()
+        GistSync.changed(this)
     })
-    header("Accent colour", accentNames[accentI])
+    header("Accent", accentNames[accentI])
     val keep = accentI
-    val shades = accentNames.indices.map { accentI = it; cBlue }
-    accentI = keep
     val ac = card()
     ac.add(ChipFlow(this, dp(10), dp(10)).apply {
         setPadding(dp(14), dp(14), dp(14), dp(14))
-        shades.forEachIndexed { i, shade ->
+        Look.accents.forEachIndexed { i, a ->
             addView(label(if (i == keep) "✓" else " ", 15f, SuiteColors.ON_ACCENT, true).apply {
                 gravity = Gravity.CENTER
-                background = fill(shade, 0, true)
-                contentDescription = accentNames[i]
+                background = fill(if (dark) a.dark else a.light, 0, true)
+                contentDescription = a.name + if (i == keep) ", selected" else ""
                 width = dp(40); height = dp(40)
                 isClickable = true
-                setOnClickListener { put { putInt("accent2", i) } }
+                setOnClickListener { put { putInt("accent3", i) } }
             })
         }
     })
-    header("Layout")
-    val ly = card()
-    ly.add(choiceRow("Text size", listOf("Small", "Standard", "Large"), uiPrefs().getInt("textSize", 1)) { i -> put { putInt("textSize", i) } })
-    ly.add(choiceRow("Corners", listOf("Square", "Standard", "Round"), cornerStyle) { i -> put { putInt("corners", i) } })
-    ly.add(choiceRow("Row spacing", listOf("Compact", "Comfortable"), if (compactUi) 0 else 1) { i -> put { putBoolean("compact", i == 0) } })
-    ly.add(switchRow("Icons in lists", listIcons) { on -> put { putBoolean("listIcons", on) } })
-    ly.add(switchRow("Names under tab icons", tabLabels) { on -> put { putBoolean("tabLabels", on) } })
-}
-
-internal fun MainActivity.screenBlockLook(s: Settings) {
-    val now = Clock.now()
-    val ap = card()
-    val noteNow = getSharedPreferences("ui", Context.MODE_PRIVATE).getString("note", "") ?: ""
-    ap.add(valueRow("Note on the block screen", if (noteNow.isBlank()) "Not set" else "“" + noteNow.take(22) + (if (noteNow.length > 22) "…" else "") + "”", cBlue) { askNote(noteNow) })
-    ap.add(valueRow("Block screen style", blockStyleNames[getSharedPreferences("ui", Context.MODE_PRIVATE).getInt("blockStyle", 0).coerceIn(0, 2)], cBlue) {
-        AlertDialog.Builder(this, dialogTheme).setTitle("Block screen style").setItems(blockStyleNames.toTypedArray()) { _, i ->
-            getSharedPreferences("ui", Context.MODE_PRIVATE).edit().putInt("blockStyle", i).apply(); render()
-        }.setNegativeButton("Cancel", null).display()
-    })
+    header("Text size")
+    card().add(choiceRow("Text size", Look.textSizes, uiPrefs().getInt("textSize", 1).coerceIn(0, 2)) { i -> put { putInt("textSize", i) } })
+    header("Block screen")
+    card().add(switchRow("Pure black background", uiPrefs().getBoolean("pureBlack", false), "Instead of the suite's dark grey") { on -> put { putBoolean("pureBlack", on) } })
 }
 
 internal fun MainActivity.screenAi(s: Settings) {
@@ -441,7 +384,7 @@ internal fun MainActivity.showSearch() {
             heading("Go to")
             val c = box()
             for ((title, id) in listOf("Downtime schedules" to "schedule", "App review" to "review", "Delays" to "delays",
-                    "Health checks" to "health", "AI model and key" to "ai", "Appearance" to "appearance", "Backup and sharing" to "backup"))
+                    "Health checks" to "health", "AI model and key" to "ai", "Look" to "appearance", "Backup and sharing" to "backup"))
                 entry(c, title) { goTab(screenTitles.getValue(id).first); open(id) }
             return
         }

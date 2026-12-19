@@ -53,7 +53,13 @@ internal fun MainActivity.label(s: String, size: Float, color: Int = cLabel, med
 
 internal fun MainActivity.fill(color: Int, radiusDp: Int, oval: Boolean = false): GradientDrawable =
     GradientDrawable().apply {
-        if (oval) shape = GradientDrawable.OVAL else cornerRadius = dp(radiusDp) * listOf(0.3f, 1f, 1.5f)[cornerStyle]
+        // SUITE-SPEC §8 radii: cards 14, controls 10, chips fully round (asked for with a radius of 99 or more).
+        if (oval) shape = GradientDrawable.OVAL else cornerRadius = dp(when {
+            radiusDp <= 0 -> 0
+            radiusDp >= 99 -> 999
+            radiusDp >= Look.CARD_RADIUS -> Look.CARD_RADIUS
+            else -> Look.CONTROL_RADIUS
+        }).toFloat()
         setColor(color)
     }
 
@@ -66,8 +72,8 @@ internal fun MainActivity.pressable(v: View) {
 
 internal fun MainActivity.largeTitle(s: String, sub: String?) {
     curBody = null
-    root.addView(label(s, 34f, cLabel).apply {
-        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+    root.addView(label(s, Look.TITLE, cLabel).apply {
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setPadding(dp(20), dp(8), dp(20), 0)
     })
     if (sub != null) root.addView(label(sub, 15f, cSecondary).apply { setPadding(dp(20), dp(2), dp(20), dp(4)) })
@@ -414,19 +420,29 @@ internal fun MainActivity.switchRow(title: String, on: Boolean, subtitle: String
     }
 }
 
-internal fun MainActivity.segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit): View =
+/**
+ * Sub-pages (SUITE-SPEC §8): a row of plain text tabs in sentence case, the selected one in the accent with a 2 dp
+ * accent underline, and a 1 dp line under the whole row. No pills, no segmented control.
+ */
+internal fun MainActivity.subTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit): View =
     LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        background = fill(cFill, 9)
-        setPadding(dp(2), dp(2), dp(2), dp(2))
+        orientation = LinearLayout.VERTICAL
+        val row = LinearLayout(this@subTabs).apply { orientation = LinearLayout.HORIZONTAL }
         options.forEachIndexed { i, o ->
-            addView(label(o, 14f, cLabel, true).apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(14), dp(6), dp(14), dp(6))
-                if (i == selected) background = fill(if (dark) mix(pal.line, pal.muted, 0.35f) else pal.surface, 7)
-                setOnClickListener { onSelect(i) }
-            })
+            val on = i == selected
+            row.addView(LinearLayout(this@subTabs).apply {
+                orientation = LinearLayout.VERTICAL
+                isClickable = true
+                contentDescription = o + if (on) ", selected" else ""
+                setOnClickListener { if (!on) onSelect(i) }
+                addView(label(o, Look.BODY, if (on) cBlue else cSecondary, on).apply {
+                    setPadding(dp(4), dp(12), dp(4), dp(10))
+                }, LinearLayout.LayoutParams(wrap, wrap))
+                addView(View(this@subTabs).apply { setBackgroundColor(if (on) cBlue else 0) }, LinearLayout.LayoutParams(match, dp(2)))
+            }, LinearLayout.LayoutParams(wrap, wrap).apply { rightMargin = dp(20) })
         }
+        addView(row, LinearLayout.LayoutParams(match, wrap))
+        addView(View(this@subTabs).apply { setBackgroundColor(cSeparator) }, LinearLayout.LayoutParams(match, 1))
     }
 
 internal fun MainActivity.pill(text: String, filled: Boolean = true, onClick: () -> Unit): View =
@@ -591,6 +607,7 @@ internal fun MainActivity.toggleRow(s: Settings, key: String, subtitle: String? 
     }
 }
 
+/** Section headers (SUITE-SPEC §8): sentence case, caption size, muted. Never all caps. */
 internal fun MainActivity.header(text: String, action: String? = null, actionColor: Int = cBlue, help: String? = null, onAction: (() -> Unit)? = null) {
     val row = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL

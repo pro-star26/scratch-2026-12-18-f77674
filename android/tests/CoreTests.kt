@@ -59,7 +59,7 @@ fun suiteColors() {
         listOf("#0062CC", "#C4231A", "#9A5200", "#1E7A34", "#F2F2F7", "#FFFFFF", "#E3E3E8", "#111113", "#5F5F64"))
     check("colours: dark values are the spec's", listOf(d.accent, d.red, d.orange, d.green, d.background, d.surface, d.line, d.text, d.muted).map { SuiteColors.hex(it) } ==
         listOf("#4A9CFF", "#FF6961", "#FFA53D", "#4CD471", "#111113", "#1F1F22", "#35353A", "#F4F4F6", "#A4A4AB"))
-    check("colours: old accent choices map", SuiteColors.accentFromOld(0) == 0 && SuiteColors.accentFromOld(6) == 1 && SuiteColors.accentFromOld(8) == 0)
+    check("colours: every old accent choice becomes Blue", Look.savedAccent(null, 3, null) == 0 && Look.savedAccent(null, null, 6) == 0)
 }
 
 fun suiteSync() {
@@ -116,6 +116,7 @@ fun helpText() {
 fun main() {
     overnightTests()
     helpKeyTests()
+    lookTests()
     helpText()
     suiteColors()
     suiteSync()
@@ -214,7 +215,7 @@ fun schedule() {
     check("sched: msUntilNextChange", SleepSchedule.msUntilNextChange(listOf(nightly), ms(2026, 10, 5, 22, 0), LON) == 3600_000L && SleepSchedule.msUntilNextChange(emptyList(), now, LON) == null)
     check("sched: describe", SleepSchedule.describe(nightly, now, LON) == "Every day · 23:00 → 07:00 (overnight)" && SleepSchedule.describe(work, now, LON) == "Weekdays · 09:00 → 17:00")
     check("sched: formatClock", SleepSchedule.formatClock(ms(2026, 10, 5, 15, 0), now, LON) == "15:00" && SleepSchedule.formatClock(ms(2026, 10, 6, 7, 0), now, LON) == "tomorrow 07:00" && SleepSchedule.formatClock(ms(2026, 10, 9, 7, 0), now, LON) == "Fri 07:00")
-    check("sched: formatDuration", SleepSchedule.formatDuration(90 * 60_000L) == "1h 30m" && SleepSchedule.formatDuration(45 * 60_000L) == "45m" && SleepSchedule.formatDuration(49 * 3600_000L) == "2d 1h")
+    check("sched: formatDuration", SleepSchedule.formatDuration(90 * 60_000L) == "1 h 30 m" && SleepSchedule.formatDuration(45 * 60_000L) == "45 m" && SleepSchedule.formatDuration(49 * 3600_000L) == "2 d 1 h")
 }
 
 fun engine() {

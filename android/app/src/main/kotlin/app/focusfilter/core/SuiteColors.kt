@@ -38,12 +38,6 @@ object SuiteColors {
     const val ICON_TOP = 0xFF2F4680.toInt()
     const val ICON_BOTTOM = 0xFF1C2547.toInt()
 
-    /** The accent colours you can pick (Settings > Look): the suite's accent, then its green, orange and red. */
-    val accentNames = listOf("Blue", "Green", "Orange", "Red")
-    fun accent(p: Palette, i: Int): Int = when (i) { 1 -> p.green; 2 -> p.orange; 3 -> p.red; else -> p.accent }
-    /** Saved choices from the old nine-colour list: green, orange and red keep their meaning; the rest become Blue. */
-    fun accentFromOld(old: Int): Int = when (old) { 6 -> 1; 5 -> 2; 4 -> 3; else -> 0 }
-
     fun mix(a: Int, b: Int, t: Float): Int {
         fun ch(sh: Int) = (((a shr sh) and 255) * (1f - t) + ((b shr sh) and 255) * t).toInt().coerceIn(0, 255)
         return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
