@@ -982,6 +982,9 @@ struct ExtensionsTab: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            BrowserStatusList(health: model.health)
+                .padding(12)
+            Divider()
             VStack(alignment: .leading, spacing: 8) {
                 Text("Keep a browser extension installed")
                     .font(Theme.headline)
@@ -1015,7 +1018,7 @@ struct ExtensionsTab: View {
                     set: { model.setHeartbeatGuard($0) }
                 ))
                 .disabled(model.status == nil)
-                HelpText("Only for extensions built to check in with Focus Filter Suite; a browser silent for about 90 seconds is closed. Firefox is watched from the start; Zen and Chrome-style browsers are watched once their extension has checked in once. Switching this on is instant; switching it off waits this page's delay.")
+                HelpText("Only for extensions built to check in with Focus Filter Suite; a browser silent for about 90 seconds is closed. Firefox is watched from the start; Chrome, Edge and the others each once their own extension has checked in once. Switching this on is instant; switching it off waits this page's delay.")
             }
             .padding(12)
             Divider()
@@ -1065,6 +1068,56 @@ struct ExtensionsTab: View {
             WaitingBox(model: model, areas: [.extensions])
             DelayBar(model: model, area: .extensions, what: "unprotecting an extension")
                 .padding(12)
+        }
+    }
+}
+
+/// Chrome, Edge and Firefox (SUITE-SPEC.md §10): each is protected only while its extension is installed and answering.
+struct BrowserStatusList: View {
+    let health: ProtectionHealth?
+
+    private func color(_ state: BrowserCheck.State) -> Color {
+        switch state {
+        case .protected, .guarded: return Theme.green
+        case .notAnswering: return Theme.red
+        case .notWatchedYet, .noExtension: return Theme.orange
+        case .notInstalled: return Theme.muted
+        }
+    }
+
+    private func word(_ state: BrowserCheck.State) -> String {
+        switch state {
+        case .protected, .guarded: return "Protected"
+        case .notAnswering: return "Closing"
+        case .notWatchedYet, .noExtension: return "Not protected"
+        case .notInstalled: return "Not installed"
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Browsers on this Mac").font(Theme.headline)
+            if let browsers = health?.browsers, !browsers.isEmpty {
+                ForEach(browsers) { browser in
+                    let state = browser.state
+                    HStack(alignment: .top, spacing: 10) {
+                        SuiteIconView(name: browser.family.flatMap(HeartbeatFamily.init(rawValue:)).map(SuiteIconName.device) ?? "device-chrome", size: 18)
+                            .foregroundColor(Theme.text)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(browser.name).fontWeight(.medium)
+                            Text(BrowserCheck.detail(browser)).font(Theme.caption).foregroundColor(Theme.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer()
+                        Text(word(state)).foregroundColor(color(state)).fixedSize()
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("\(browser.name): \(word(state)). \(BrowserCheck.detail(browser))")
+                }
+            } else {
+                Text("The background service isn't answering, so the browsers can't be checked.").foregroundColor(Theme.muted)
+            }
+            HelpText("A browser counts as protected only while its extension answers. Chrome and Edge are guarded once their extension has answered once on this Mac (that proves the browser takes the Mac's policy); from then on, opening one without the extension answering closes it after about 90 seconds. Firefox is guarded from the start.")
         }
     }
 }

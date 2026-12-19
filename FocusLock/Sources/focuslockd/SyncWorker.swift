@@ -82,8 +82,7 @@ final class SyncWorker {
         let status = engine.status()
         if !status.protectionOn { return "off" }
         if status.tamperSuspected { return "warn" }
-        if healthProvider().browsers.contains(where: { $0.watched && ($0.secondsSinceCheckIn ?? 0) > 180 }) { return "warn" }
-        return "ok"
+        return BrowserCheck.level(healthProvider().browsers)
     }
 
     private func tick() {

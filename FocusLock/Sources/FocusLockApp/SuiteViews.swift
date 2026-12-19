@@ -220,13 +220,7 @@ struct DeviceRow: View {
     private var seen: Date? { SuiteTime.date(device.at) }
     private var stale: Bool { seen.map { now.timeIntervalSince($0) > 15 * 60 } ?? true }
 
-    private var icon: String {
-        switch device.kind {
-        case "mac": return "laptopcomputer"
-        case "android": return "candybarphone"
-        default: return "globe"
-        }
-    }
+    private var icon: String { SuiteIconName.device(device.kind) }
 
     private var state: (String, Color) {
         if device.locked {
@@ -241,7 +235,7 @@ struct DeviceRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: icon).frame(width: 20).foregroundColor(stale ? Theme.muted : Theme.text)
+            SuiteIconView(name: icon, size: 18, label: device.kind).frame(width: 20).foregroundColor(stale ? Theme.muted : Theme.text)
             VStack(alignment: .leading, spacing: 1) {
                 Text(device.name + (isThisMac ? " (this Mac)" : "")).fontWeight(.medium).lineLimit(1)
                 Text(device.app).font(Theme.caption).foregroundColor(Theme.muted).lineLimit(1)

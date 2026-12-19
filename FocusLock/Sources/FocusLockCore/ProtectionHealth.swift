@@ -1,18 +1,97 @@
 import Foundation
 
-/// What the background service knows about the browser guard, for the "Protection health" panel.
+/// What the background service knows about the browser guard, for Protection > Browsers and the health panel.
 public struct BrowserHealth: Codable, Equatable, Identifiable {
     public var id: String { name }
     public var name: String
-    /// Is the browser watched right now? Firefox always is; Zen and Chromium browsers only after their extension has checked in once.
+    /// Is the browser watched right now? Firefox always is; Zen and the Chromium browsers only after their extension
+    /// has checked in once with that browser's own secret.
     public var watched: Bool
     /// Seconds since the extension last checked in (nil = never since the service started).
     public var secondsSinceCheckIn: Double?
+    /// Which family (`HeartbeatFamily` raw value); nil from an older service.
+    public var family: String?
+    /// The browser is in /Applications (nil = unknown).
+    public var installed: Bool?
+    /// The browser is open now (nil = unknown).
+    public var running: Bool?
+    /// At least one extension is set to be kept installed in it (nil = unknown).
+    public var extensionSet: Bool?
 
-    public init(name: String, watched: Bool, secondsSinceCheckIn: Double?) {
+    public init(name: String, watched: Bool, secondsSinceCheckIn: Double?, family: HeartbeatFamily? = nil,
+                installed: Bool? = nil, running: Bool? = nil, extensionSet: Bool? = nil) {
         self.name = name
         self.watched = watched
         self.secondsSinceCheckIn = secondsSinceCheckIn
+        self.family = family?.rawValue
+        self.installed = installed
+        self.running = running
+        self.extensionSet = extensionSet
+    }
+
+    public var state: BrowserCheck.State { BrowserCheck.state(self) }
+}
+
+/// SUITE-SPEC.md §10: the Mac checks Chrome, Edge and Firefox. A browser counts as protected only while its extension
+/// is installed and answering; one that is open without it is closed (once its guard is on).
+public enum BrowserCheck {
+    public enum State: Equatable {
+        /// The extension answered within the last 90 s.
+        case protected
+        /// Not open, and closed again if it is opened without the extension.
+        case guarded
+        /// Open, watched, and the extension isn't answering: it is being closed.
+        case notAnswering
+        /// An extension is set, but it has never answered in this browser, so the browser is left open.
+        case notWatchedYet
+        /// Installed, but no extension is set to be kept installed in it.
+        case noExtension
+        case notInstalled
+
+        /// Counts as protected (green).
+        public var isFine: Bool { self == .protected || self == .guarded || self == .notInstalled }
+    }
+
+    /// The three the spec names, in the order Protection > Browsers shows them.
+    public static let shown: [HeartbeatFamily] = [.chrome, .edge, .firefox]
+
+    public static func title(_ family: HeartbeatFamily) -> String {
+        switch family {
+        case .firefox: return "Firefox"
+        case .zen: return "Zen"
+        case .chrome: return "Chrome"
+        case .edge: return "Edge"
+        case .otherChromium: return "Brave, Chromium and Vivaldi"
+        }
+    }
+
+    public static func state(_ b: BrowserHealth) -> State {
+        if b.installed == false && b.running != true { return .notInstalled }
+        if b.extensionSet == false { return .noExtension }
+        if let ago = b.secondsSinceCheckIn, ago <= FirefoxHeartbeat.staleAfter { return .protected }
+        if !b.watched { return .notWatchedYet }
+        return b.running == false ? .guarded : .notAnswering
+    }
+
+    /// One plain sentence for the state.
+    public static func detail(_ b: BrowserHealth) -> String {
+        switch b.state {
+        case .protected:
+            return "Protected. The extension answered \(SuiteFormat.duration(b.secondsSinceCheckIn ?? 0)) ago."
+        case .guarded: return "Protected. If it opens without the extension answering, it is closed."
+        case .notAnswering: return "The extension isn't answering, so \(b.name) is being closed."
+        case .notWatchedYet: return "Not protected yet. The extension hasn't answered here, so \(b.name) is left open."
+        case .noExtension: return "Not protected. No extension is set to be kept installed in it."
+        case .notInstalled: return "Not installed."
+        }
+    }
+
+    /// ok / warn for the device file: warn when a browser that is open isn't protected, or one is being closed.
+    public static func level(_ browsers: [BrowserHealth]) -> String {
+        browsers.contains { b in
+            let s = b.state
+            return s == .notAnswering || (b.running == true && !s.isFine)
+        } ? "warn" : "ok"
     }
 }
 
@@ -96,18 +175,11 @@ public enum HealthChecks {
         }
 
         for browser in health?.browsers ?? [] {
-            if !browser.watched {
-                rows.append(HealthRow(id: "browser-" + browser.name, title: browser.name,
-                                      detail: "Not watched yet. It starts once the extension has checked in once in this browser.",
-                                      level: .warning, fixSection: "protection", fixLabel: "Browsers"))
-            } else if let ago = browser.secondsSinceCheckIn, ago <= FirefoxHeartbeat.staleAfter {
-                rows.append(HealthRow(id: "browser-" + browser.name, title: browser.name,
-                                      detail: "The extension checked in \(Int(ago)) s ago.", level: .good))
-            } else {
-                rows.append(HealthRow(id: "browser-" + browser.name, title: browser.name,
-                                      detail: "The extension isn't checking in. If \(browser.name) is open it will be closed.",
-                                      level: .problem, fixSection: "protection", fixLabel: "Browsers"))
-            }
+            let state = browser.state
+            if state == .notInstalled { continue }
+            let level: HealthRow.Level = state.isFine ? .good : state == .notAnswering ? .problem : .warning
+            rows.append(HealthRow(id: "browser-" + browser.name, title: browser.name, detail: BrowserCheck.detail(browser),
+                                  level: level, fixSection: state.isFine ? nil : "protection", fixLabel: state.isFine ? nil : "Browsers"))
         }
         return rows
     }

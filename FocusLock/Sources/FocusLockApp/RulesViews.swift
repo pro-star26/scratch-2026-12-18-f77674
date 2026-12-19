@@ -383,8 +383,10 @@ struct RulesTab: View {
                 let groups = RuleParser.groupTable(lines)
                 VStack(alignment: .leading, spacing: 2) {
                     switch RuleParser.parseLine(RuleParser.expandGroups(line, table: groups), defs: defs) {
-                    case .rule(let rule): Text(RuleText.describe(rule))
-                    case .define(let name, let when): Text("`\(name)` means \(RuleText.describeCondition(when))")
+                    case .rule(let rule):
+                        Label { Text(RuleText.describe(rule)) } icon: { SuiteIconView(name: SuiteIconName.ruleKind(of: rule)).foregroundColor(Theme.muted) }
+                    case .define(let name, let when):
+                        Label { Text("`\(name)` means \(RuleText.describeCondition(when))") } icon: { SuiteIconView(name: name == "downtime" ? SuiteIconName.ruleKind("Downtime") : "rule-clock").foregroundColor(Theme.muted) }
                     case .comment: Text(line).foregroundColor(Theme.muted)
                     case .blank: EmptyView()
                     case .elsewhere(let other): Text(other.label).foregroundColor(Theme.muted)

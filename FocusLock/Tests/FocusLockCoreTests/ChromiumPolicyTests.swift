@@ -72,7 +72,7 @@ final class ChromiumPolicyTests: XCTestCase {
     }
 
     func testFamilySecretsAreTold() {
-        let secrets: [HeartbeatFamily: String] = [.firefox: "aaa", .zen: "bbb", .chromium: "ccc"]
+        let secrets: [HeartbeatFamily: String] = [.firefox: "aaa", .zen: "bbb", .chrome: "ccc"]
         let request = LocalRequest(method: "POST", path: "/beat", query: [:], headers: ["x-focuslock-secret": "bbb"], body: Data())
         XCTAssertEqual(LocalAPI.family(of: request, secrets: secrets), .zen)
     }

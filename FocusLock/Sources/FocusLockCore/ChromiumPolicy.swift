@@ -1,11 +1,16 @@
 import Foundation
 
 /// Which browser family a heartbeat came from. Each family has its own secret, so a beat from one can never
-/// stand in for another (a Firefox beat doesn't keep Chrome open, and a test beat sent by hand doesn't switch Zen's guard on).
+/// stand in for another (a Firefox beat doesn't keep Chrome open, an Edge beat doesn't keep a Chrome without the
+/// extension open, and a test beat sent by hand doesn't switch Zen's guard on).
 public enum HeartbeatFamily: String, CaseIterable, Codable {
-    case firefox      // Firefox, Firefox Nightly, Developer Edition
+    case firefox                          // Firefox, Firefox Nightly, Developer Edition
     case zen
-    case chromium     // Chrome, Brave, Edge, Chromium, Vivaldi
+    /// Google Chrome. The raw value is kept from when every Chromium browser shared one secret (file names use it).
+    case chrome = "chromium"
+    case edge
+    /// Brave, Chromium and Vivaldi.
+    case otherChromium = "chromium-other"
 }
 
 public struct ChromiumBrowser: Equatable {
@@ -20,6 +25,10 @@ public struct ChromiumBrowser: Equatable {
     /// Where this browser fetches a forced extension from when none is given.
     public let updateURL: String
     public var isEdge: Bool { domain == ChromiumPolicy.edgeDomain }
+    /// Whose secret this browser is given, and whose beats keep it open.
+    public var family: HeartbeatFamily {
+        domain == ChromiumPolicy.edgeDomain ? .edge : domain == ChromiumPolicy.chromeDomain ? .chrome : .otherChromium
+    }
 }
 
 /// The pure parts of force-installing an extension into Chrome and other Chromium browsers on a Mac:
@@ -30,9 +39,10 @@ public enum ChromiumPolicy {
     /// Edge installs from the Edge Add-ons website, not the Chrome Web Store. The Chrome address does not work there.
     public static let edgeUpdateURL = "https://edge.microsoft.com/extensionwebstorebase/v1/crx"
     public static let edgeDomain = "com.microsoft.Edge"
+    public static let chromeDomain = "com.google.Chrome"
 
     public static let browsers: [ChromiumBrowser] = [
-        ChromiumBrowser(name: "Google Chrome", domain: "com.google.Chrome", appName: "google chrome",
+        ChromiumBrowser(name: "Google Chrome", domain: chromeDomain, appName: "google chrome",
                         privateKey: "IncognitoModeAvailability", updateURL: defaultUpdateURL),
         ChromiumBrowser(name: "Brave", domain: "com.brave.Browser", appName: "brave browser",
                         privateKey: "IncognitoModeAvailability", updateURL: defaultUpdateURL),

@@ -6,11 +6,16 @@ import FocusLockCore
 /// extension (and turns incognito off), and the browser is closed if the extension stops sending its heartbeat.
 ///
 /// Chrome only honours `ExtensionInstallForcelist` on a Mac that counts as managed, and a plain personal Mac often
-/// doesn't. So the browser is only guarded once the extension has actually sent a heartbeat (with the Chromium secret),
-/// which proves the policy works on this Mac. Until then the browser is left alone rather than closed forever.
+/// doesn't. So a browser is only guarded once its extension has actually sent a heartbeat with that browser's own
+/// secret, which proves the policy works on this Mac. Until then it is left alone rather than closed forever (and shows
+/// as "not protected yet" on Protection > Browsers).
+///
+/// Chrome, Edge and the other Chromium browsers (Brave, Chromium, Vivaldi) each have their own secret, learned flag and
+/// beat, so Edge answering never keeps a Chrome that runs without the extension open.
 final class ChromiumGuard {
     private static let graceSeconds: TimeInterval = 90
     private static let policyFolder = "/Library/Managed Preferences"
+    static let families: [HeartbeatFamily] = [.chrome, .edge, .otherChromium]
 
     private let supportDir: String
     private let listener: HeartbeatListener
@@ -18,20 +23,24 @@ final class ChromiumGuard {
 
     private var appliedList: [ProtectedExtension]?
     private var managedIDs: Set<String>
-    private var learned: Bool
-    var isWatched: Bool { learned }
+    private var learned: Set<HeartbeatFamily>
+    private let stateLock = NSLock()
+    func isWatched(_ family: HeartbeatFamily) -> Bool { stateLock.lock(); defer { stateLock.unlock() }; return learned.contains(family) }
     private var firstSeen: [Int32: Date] = [:]
     private var termSentAt: [Int32: Date] = [:]
-    private var violationLogged = false
+    private var violationLogged: Set<HeartbeatFamily> = []
 
     private var managedPath: String { supportDir + "/chromium-managed.json" }
-    private var learnedPath: String { supportDir + "/chromium-learned-v1" }
+    /// Chrome keeps the file name from when every Chromium browser shared one flag.
+    static func learnedFile(_ family: HeartbeatFamily) -> String {
+        family == .chrome ? "chromium-learned-v1" : family.rawValue + "-learned-v1"
+    }
 
     init(supportDir: String, listener: HeartbeatListener, log: @escaping (String, String) -> Void) {
         self.supportDir = supportDir
         self.listener = listener
         self.log = log
-        self.learned = FileManager.default.fileExists(atPath: supportDir + "/chromium-learned-v1")
+        learned = Set(Self.families.filter { FileManager.default.fileExists(atPath: supportDir + "/" + Self.learnedFile($0)) })
         if let data = FileManager.default.contents(atPath: supportDir + "/chromium-managed.json"),
            let ids = try? JSONDecoder().decode([String].self, from: data) { managedIDs = Set(ids) } else { managedIDs = [] }
     }
@@ -40,14 +49,7 @@ final class ChromiumGuard {
         let list = allList.filter { ChromiumPolicy.isChromiumID($0.id) }
         guard list != appliedList || recheck else { return }
         if list.isEmpty && managedIDs.isEmpty { appliedList = list; return }
-
-        var storage: [String: [String: Any]] = [:]
-        if !list.isEmpty {
-            listener.ensureRunning()
-            for item in list {
-                storage[item.id] = FirefoxHeartbeat.managedStorage(port: listener.port, secret: listener.secret(for: .chromium))
-            }
-        }
+        if !list.isEmpty { listener.ensureRunning() }
 
         var changed = false
         let fm = FileManager.default
@@ -55,8 +57,12 @@ final class ChromiumGuard {
             let path = Self.policyFolder + "/" + browser.domain + ".plist"
             // Don't create policy files for browsers that aren't installed.
             if list.isEmpty == false, !fm.fileExists(atPath: path), !Self.installed(browser) { continue }
-            // Each browser gets only the extensions from its own store (Edge's come from Edge Add-ons).
+            // Each browser gets only the extensions from its own store (Edge's come from Edge Add-ons), and its own secret.
             let forThisBrowser = list.filter { ChromiumPolicy.appliesTo($0, browser) }
+            var storage: [String: [String: Any]] = [:]
+            for item in forThisBrowser {
+                storage[item.id] = FirefoxHeartbeat.managedStorage(port: listener.port, secret: listener.secret(for: browser.family))
+            }
             if write(path, list: forThisBrowser, storage: storage, browser: browser) { changed = true }
         }
         if changed {
@@ -69,7 +75,7 @@ final class ChromiumGuard {
         appliedList = list
     }
 
-    private static func installed(_ browser: ChromiumBrowser) -> Bool {
+    static func installed(_ browser: ChromiumBrowser) -> Bool {
         let fm = FileManager.default
         let names = (try? fm.contentsOfDirectory(atPath: "/Applications")) ?? []
         return names.contains { $0.lowercased().hasPrefix(browser.appName) && $0.hasSuffix(".app") }
@@ -96,38 +102,46 @@ final class ChromiumGuard {
 
     func watch(_ allList: [ProtectedExtension], processes: [RunningProcess], heartbeatRequired: Bool) {
         let list = allList.filter { ChromiumPolicy.isChromiumID($0.id) }
-        guard !list.isEmpty else { firstSeen.removeAll(); termSentAt.removeAll(); violationLogged = false; return }
+        guard !list.isEmpty else { firstSeen.removeAll(); termSentAt.removeAll(); violationLogged = []; return }
         let now = Date()
-        if !learned, listener.lastBeat(for: .chromium) != nil {
-            learned = true
-            FileManager.default.createFile(atPath: learnedPath, contents: Data())
-            log("chromiumLearned", "A Chromium browser sent a heartbeat, so these browsers are now guarded")
+        for family in Self.families where !isWatched(family) && listener.lastBeat(for: family) != nil {
+            stateLock.lock(); learned.insert(family); stateLock.unlock()
+            FileManager.default.createFile(atPath: supportDir + "/" + Self.learnedFile(family), contents: Data())
+            log("chromiumLearned", "\(BrowserCheck.title(family)) sent a heartbeat, so it is now guarded")
         }
-        guard learned, heartbeatRequired else { return }
+        guard heartbeatRequired else { firstSeen.removeAll(); termSentAt.removeAll(); return }
 
         // Only browsers that were given the extension are watched, so protecting Edge doesn't close a Chrome that was never meant to have it.
-        let browsers = processes.filter { p in p.appBundleName.map { ChromiumPolicy.guards(appNamed: $0, items: list) } ?? false }
-        let live = Set(browsers.map { $0.pid })
+        let browsers = processes.compactMap { p -> (RunningProcess, ChromiumBrowser)? in
+            guard let name = p.appBundleName, let browser = ChromiumPolicy.browser(forApp: name),
+                  ChromiumPolicy.guards(appNamed: name, items: list) else { return nil }
+            return (p, browser)
+        }
+        let live = Set(browsers.map { $0.0.pid })
         firstSeen = firstSeen.filter { live.contains($0.key) }
-        for p in browsers where firstSeen[p.pid] == nil { firstSeen[p.pid] = now }
-        guard let started = firstSeen.values.min() else { violationLogged = false; termSentAt.removeAll(); return }
+        termSentAt = termSentAt.filter { live.contains($0.key) }
+        for (p, _) in browsers where firstSeen[p.pid] == nil { firstSeen[p.pid] = now }
 
-        guard FirefoxHeartbeat.isOverdue(lastBeat: listener.lastBeat(for: .chromium), firefoxStarted: started, now: now) else {
-            violationLogged = false
-            termSentAt.removeAll()
-            return
-        }
-        if !violationLogged {
-            violationLogged = true
-            log("chromiumExtensionMissing", "The protected extension stopped sending its heartbeat while a Chromium browser is running")
-        }
-        guard now.timeIntervalSince(started) >= Self.graceSeconds else { return }
-        for p in browsers {
-            if let first = termSentAt[p.pid] {
-                if now.timeIntervalSince(first) > 3 { kill(p.pid, SIGKILL) }
-            } else {
-                kill(p.pid, SIGTERM)
-                termSentAt[p.pid] = now
+        for family in Self.families {
+            let mine = browsers.filter { $0.1.family == family }.map { $0.0 }
+            guard isWatched(family), let started = mine.compactMap({ firstSeen[$0.pid] }).min() else { violationLogged.remove(family); continue }
+            guard FirefoxHeartbeat.isOverdue(lastBeat: listener.lastBeat(for: family), firefoxStarted: started, now: now) else {
+                violationLogged.remove(family)
+                for p in mine { termSentAt.removeValue(forKey: p.pid) }
+                continue
+            }
+            if !violationLogged.contains(family) {
+                violationLogged.insert(family)
+                log("chromiumExtensionMissing", "\(BrowserCheck.title(family)) is running without the protected extension answering, so it is being closed")
+            }
+            guard now.timeIntervalSince(started) >= Self.graceSeconds else { continue }
+            for p in mine {
+                if let first = termSentAt[p.pid] {
+                    if now.timeIntervalSince(first) > 3 { kill(p.pid, SIGKILL) }
+                } else {
+                    kill(p.pid, SIGTERM)
+                    termSentAt[p.pid] = now
+                }
             }
         }
     }

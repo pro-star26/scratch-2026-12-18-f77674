@@ -27,6 +27,8 @@ final class Enforcer {
     private let beatListener: HeartbeatListener
     private let extensionsLock = NSLock()
     private var lastExtensions: [ProtectedExtension] = []
+    private var lastProcesses: [RunningProcess] = []
+    private var processesListedAt = Date.distantPast
     private let queue = DispatchQueue(label: "com.focuslock.enforcer")
     private let resyncQueue = DispatchQueue(label: "com.focuslock.resync")
     private var sweepTimer: DispatchSourceTimer?
@@ -151,15 +153,47 @@ final class Enforcer {
     /// check that the protected add-ons are still active in Firefox's profiles.
     /// For the health panel in the app.
     func health() -> ProtectionHealth {
-        extensionsLock.lock(); let list = lastExtensions; extensionsLock.unlock()
-        func ago(_ family: HeartbeatFamily) -> Double? { beatListener.lastBeat(for: family).map { Date().timeIntervalSince($0) } }
-        var browsers: [BrowserHealth] = []
-        if list.contains(where: { !ChromiumPolicy.isChromiumID($0.id) }) {
-            browsers.append(BrowserHealth(name: "Firefox", watched: true, secondsSinceCheckIn: ago(.firefox)))
-            browsers.append(BrowserHealth(name: "Zen", watched: firefox.isZenWatched, secondsSinceCheckIn: ago(.zen)))
+        extensionsLock.lock(); let list = lastExtensions; var processes = lastProcesses; let listedAt = processesListedAt; extensionsLock.unlock()
+        if Date().timeIntervalSince(listedAt) > 10 {
+            processes = listProcesses(withArguments: false)
+            extensionsLock.lock(); lastProcesses = processes; processesListedAt = Date(); extensionsLock.unlock()
         }
-        if list.contains(where: { ChromiumPolicy.isChromiumID($0.id) }) {
-            browsers.append(BrowserHealth(name: "Chrome, Brave and Edge", watched: chromium.isWatched, secondsSinceCheckIn: ago(.chromium)))
+        func ago(_ family: HeartbeatFamily) -> Double? { beatListener.lastBeat(for: family).map { Date().timeIntervalSince($0) } }
+        func runningChromium(_ family: HeartbeatFamily) -> Bool {
+            processes.contains { p in p.appBundleName.flatMap { ChromiumPolicy.browser(forApp: $0) }?.family == family }
+        }
+        func installedChromium(_ family: HeartbeatFamily) -> Bool {
+            ChromiumPolicy.browsers.contains { $0.family == family && ChromiumGuard.installed($0) }
+        }
+        func hasItem(_ family: HeartbeatFamily) -> Bool {
+            ChromiumPolicy.browsers.contains { b in b.family == family && list.contains { ChromiumPolicy.isChromiumID($0.id) && ChromiumPolicy.appliesTo($0, b) } }
+        }
+        let firefoxItems = list.contains { !ChromiumPolicy.isChromiumID($0.id) }
+        let apps = (try? FileManager.default.contentsOfDirectory(atPath: "/Applications")) ?? []
+        func appInstalled(_ prefix: String) -> Bool { apps.contains { $0.lowercased().hasPrefix(prefix) && $0.hasSuffix(".app") } }
+
+        // Chrome, Edge and Firefox are always shown (SUITE-SPEC.md §10); Zen and the other Chromium browsers when they matter.
+        var browsers: [BrowserHealth] = []
+        for family in BrowserCheck.shown {
+            if family == .firefox {
+                browsers.append(BrowserHealth(name: "Firefox", watched: true, secondsSinceCheckIn: ago(.firefox), family: .firefox,
+                                              installed: appInstalled("firefox"), running: processes.contains { FirefoxGuard.isFirefox($0) },
+                                              extensionSet: firefoxItems))
+            } else {
+                browsers.append(BrowserHealth(name: BrowserCheck.title(family), watched: chromium.isWatched(family), secondsSinceCheckIn: ago(family),
+                                              family: family, installed: installedChromium(family), running: runningChromium(family),
+                                              extensionSet: hasItem(family)))
+            }
+        }
+        let zenRunning = processes.contains { FirefoxGuard.isZen($0) }
+        if firefoxItems && (appInstalled("zen") || zenRunning) {
+            browsers.append(BrowserHealth(name: "Zen", watched: firefox.isZenWatched, secondsSinceCheckIn: ago(.zen), family: .zen,
+                                          installed: true, running: zenRunning, extensionSet: true))
+        }
+        if hasItem(.otherChromium) && installedChromium(.otherChromium) {
+            browsers.append(BrowserHealth(name: BrowserCheck.title(.otherChromium), watched: chromium.isWatched(.otherChromium),
+                                          secondsSinceCheckIn: ago(.otherChromium), family: .otherChromium, installed: true,
+                                          running: runningChromium(.otherChromium), extensionSet: true))
         }
         return ProtectionHealth(browsers: browsers)
     }
@@ -170,6 +204,7 @@ final class Enforcer {
         chromium.applyPolicy(extensions, recheck: tickCount % 30 == 0)
         if !extensions.isEmpty && tickCount % 5 == 0 {
             let processes = listProcesses()
+            extensionsLock.lock(); lastProcesses = processes; processesListedAt = Date(); extensionsLock.unlock()
             firefox.watch(extensions, processes: processes, heartbeatRequired: heartbeatRequired)
             chromium.watch(extensions, processes: processes, heartbeatRequired: heartbeatRequired)
         }

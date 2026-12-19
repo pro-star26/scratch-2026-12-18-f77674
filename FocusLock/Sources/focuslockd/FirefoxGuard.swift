@@ -201,12 +201,12 @@ final class FirefoxGuard {
         }
     }
 
-    private static func isZen(_ p: RunningProcess) -> Bool {
+    static func isZen(_ p: RunningProcess) -> Bool {
         guard let name = p.appBundleName?.lowercased() else { return false }
         return name == "zen" || name.hasPrefix("zen ")
     }
 
-    private static func isFirefox(_ p: RunningProcess) -> Bool {
+    static func isFirefox(_ p: RunningProcess) -> Bool {
         guard let name = p.appBundleName else { return false }
         return name.lowercased().hasPrefix("firefox")
     }

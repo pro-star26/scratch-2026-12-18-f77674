@@ -22,15 +22,8 @@ enum AppSection: String, CaseIterable, Codable, Identifiable {
         }
     }
 
-    var icon: String {
-        switch self {
-        case .today: return "sun.max"
-        case .rules: return "text.badge.checkmark"
-        case .protection: return "checkmark.shield"
-        case .history: return "clock.arrow.circlepath"
-        case .settings: return "gearshape"
-        }
-    }
+    /// The tab's icon from design/icons (SUITE-SPEC.md §10).
+    var icon: String { SuiteIconName.tab(title) }
 
     /// What the page is for, in plain words (shown when arranging the sidebar).
     var blurb: String {
@@ -119,7 +112,7 @@ struct SettingsView: View {
                 ForEach(layout.visible) { section in
                     Button { model.section = section } label: {
                         HStack {
-                            Label(section.title, systemImage: section.icon)
+                            Label { Text(section.title) } icon: { SuiteIconView(name: section.icon) }
                             Spacer()
                             if badge(for: section) > 0 {
                                 Text("\(badge(for: section))")
@@ -780,7 +773,9 @@ struct NewRuleSheet: View {
             Text("New rule").font(Theme.headline).bold()
 
             Picker("What should it do?", selection: $kind) {
-                ForEach(Kind.allCases) { Text($0.rawValue).tag($0) }
+                ForEach(Kind.allCases) { kind in
+                    Label { Text(kind.rawValue) } icon: { SuiteIconView(name: SuiteIconName.ruleKind(kind.rawValue)) }.tag(kind)
+                }
             }
             .fixedSize()
             HelpText(kind.help)

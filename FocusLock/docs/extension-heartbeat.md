@@ -94,15 +94,22 @@ Treat the copy as the authority on a fresh install and make loosening after that
 
 ## Per-browser secrets and Chromium browsers
 
-Each browser family gets its own secret: Firefox (Firefox, Nightly, Developer Edition), Zen, and Chromium (Chrome, Brave,
-Edge, Chromium, Vivaldi). A beat only counts for the family whose secret it carries, so a test `curl` with Firefox's secret
-can never switch on Zen's guard.
+Each browser family gets its own secret: Firefox (Firefox, Nightly, Developer Edition), Zen, Chrome, Edge, and the other
+Chromium browsers (Brave, Chromium, Vivaldi). A beat only counts for the family whose secret it carries, so a test `curl`
+with Firefox's secret can never switch on Zen's guard, and Edge answering never keeps a Chrome without the extension open.
+Chrome keeps the secret every Chromium browser shared before 0.4; Edge and the others get new ones (the extension reads
+them from managed storage on every beat, so nothing changes on its side).
+
+Protection > Browsers always lists Chrome, Edge and Firefox. Each counts as protected only while its extension answers
+(a beat in the last 90 s), or, when it isn't open, once it is guarded (closed if opened without the extension). A browser
+that is open and not protected makes the device file's `protection` `warn`.
 
 - **Timing:** a browser running with no beat is closed about 90 s after it started. If beats stop mid-run it is closed about
   90 s after the last one (checks run every 5 s). It gets SIGTERM, then SIGKILL 3 s later.
-- **Firefox** is guarded from its very first run. **Zen and Chromium** are guarded only after that browser has sent one valid
-  beat with its own secret (proof its policy works on this Mac). Reset a family by deleting `zen-learned-v2` or
-  `chromium-learned-v1` in `/Library/Application Support/FocusLock/` and restarting the daemon.
+- **Firefox** is guarded from its very first run. **Zen, Chrome, Edge and the other Chromium browsers** are each guarded
+  only after that browser has sent one valid beat with its own secret (proof its policy works on this Mac). Until then it
+  is left open and shown as "Not protected". Reset one by deleting `zen-learned-v2`, `chromium-learned-v1` (Chrome),
+  `edge-learned-v1` or `chromium-other-learned-v1` in `/Library/Application Support/FocusLock/` and restarting the daemon.
 - **Chromium:** add the 32-letter extension ID (a-p) in the extensions list; leave the address empty for the Chrome Web Store.
   FocusLock writes `ExtensionInstallForcelist`, `IncognitoModeAvailability = 1` (Edge: `InPrivateModeAvailability = 1`) and the extension's managed storage
   (`heartbeat.port`, `heartbeat.secret`) to `/Library/Managed Preferences/<browser>.plist`. The extension must read

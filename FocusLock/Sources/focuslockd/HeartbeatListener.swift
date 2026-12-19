@@ -8,7 +8,11 @@ import FocusLockCore
 /// extension through Firefox's policy file (managed storage). Only requests with the secret count.
 final class HeartbeatListener {
     /// `secret` is Firefox's (older files only have this); the other families get their own.
-    private struct Saved: Codable { var port: Int; var secret: String; var zenSecret: String?; var chromiumSecret: String? }
+    /// `chromiumSecret` is Chrome's (before 0.4 every Chromium browser shared it); Edge and the other Chromium browsers get their own.
+    private struct Saved: Codable {
+        var port: Int; var secret: String; var zenSecret: String?; var chromiumSecret: String?
+        var edgeSecret: String?; var otherChromiumSecret: String?
+    }
 
     private let queue = DispatchQueue(label: "com.focuslock.heartbeat")
     private let lock = NSLock()
@@ -34,6 +38,8 @@ final class HeartbeatListener {
         }
         if saved.zenSecret == nil { saved.zenSecret = FirefoxHeartbeat.makeSecret() }
         if saved.chromiumSecret == nil { saved.chromiumSecret = FirefoxHeartbeat.makeSecret() }
+        if saved.edgeSecret == nil { saved.edgeSecret = FirefoxHeartbeat.makeSecret() }
+        if saved.otherChromiumSecret == nil { saved.otherChromiumSecret = FirefoxHeartbeat.makeSecret() }
         persist()
     }
 
@@ -43,7 +49,9 @@ final class HeartbeatListener {
         switch family {
         case .firefox: return saved.secret
         case .zen: return saved.zenSecret ?? ""
-        case .chromium: return saved.chromiumSecret ?? ""
+        case .chrome: return saved.chromiumSecret ?? ""
+        case .edge: return saved.edgeSecret ?? ""
+        case .otherChromium: return saved.otherChromiumSecret ?? ""
         }
     }
     func lastBeat(for family: HeartbeatFamily) -> Date? { lock.lock(); defer { lock.unlock() }; return beats[family] }
@@ -138,7 +146,9 @@ final class HeartbeatListener {
         case ("GET", "/rules"):
             reply(connection, status: "200 OK", body: rulesProvider())
         case ("GET", "/state"):
-            if let saved = FileManager.default.contents(atPath: stateFile) {
+            // Before 0.4 every Chromium browser saved under Chrome's name, so a fresh Edge falls back to that copy.
+            if let saved = FileManager.default.contents(atPath: stateFile)
+                ?? (family == .edge || family == .otherChromium ? FileManager.default.contents(atPath: self.stateFile(for: .chrome)) : nil) {
                 reply(connection, status: "200 OK", body: saved)
             } else {
                 reply(connection, status: "204 No Content")
