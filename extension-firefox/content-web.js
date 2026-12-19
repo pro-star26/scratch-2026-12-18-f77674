@@ -477,6 +477,9 @@ function showBlockOverlay(message, ruleNote) {
   const host = (typeof EFF_HOST === "string" && EFF_HOST ? EFF_HOST : location.hostname).replace(/^www\./, "");
   const overlay = document.createElement("div");
   overlay.id = "wff-block-overlay";
+  overlay.setAttribute("role", "alertdialog"); // screen readers announce the block screen and its title
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-labelledby", "wff-block-title");
   overlay.style.cssText = "position:fixed !important;inset:0 !important;z-index:2147483647 !important;display:flex !important;opacity:1 !important;visibility:visible !important;pointer-events:auto !important;background:#111113 !important;color:#f4f4f6;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box;";
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const inner = mk("div", "wff-block-inner");
@@ -487,7 +490,7 @@ function showBlockOverlay(message, ruleNote) {
     img.addEventListener("load", () => { if (img.naturalWidth > 1) { icon.textContent = ""; icon.appendChild(img); } });
     img.src = "https://" + host + "/favicon.ico";
   } catch (e) { /* the letter stays */ }
-  const title = mk("div", "wff-block-title", host + " is blocked");
+  const title = mk("div", "wff-block-title", host + " is blocked"); title.id = "wff-block-title";
   const sub = mk("div", "wff-block-sub", message);
   const left = mk("div", "wff-block-left");
   left.hidden = true;
@@ -573,27 +576,22 @@ function pageUrlPath() {
   return out.slice(0, 240);
 }
 
-function pageSnippet() {
+// The page as the check sees it: title (with fallbacks) and a short excerpt (check-core.js decides the shape).
+function pageFacts() {
+  const q = (sel) => { try { const n = document.querySelector(sel); return n ? (n.content || "") : ""; } catch (e) { return ""; } };
+  const f = { host: EFF_HOST, path: EFF_PATH, title: document.title, ogTitle: q('meta[property="og:title"]') };
   try {
-    if (document.querySelector('input[type="password"]')) return null;
-    const bits = [];
-    const meta = document.querySelector('meta[name="description"], meta[property="og:description"]');
-    if (meta && meta.content) bits.push(meta.content.trim().replace(/\s+/g, " ").slice(0, 200));
-    const heads = Array.from(document.querySelectorAll("h1, h2"))
-      .slice(0, 3)
-      .map((h) => (h.textContent || "").trim().replace(/\s+/g, " ").slice(0, 100))
-      .filter(Boolean);
-    if (heads.length) bits.push(heads.join(" | "));
-    let text = bits.join(" — ");
-    if (text.length < 150 && document.body) {
-      const root = document.querySelector("main, article, [role=main]") || document.body;
-      const body = (root.innerText || "").replace(/\s+/g, " ").trim().slice(0, 300);
-      if (body) text = text ? text + " — " + body : body;
+    if (!document.querySelector('input[type="password"]')) { // logins: no page text at all
+      f.meta = q('meta[name="description"], meta[property="og:description"]');
+      f.siteName = q('meta[property="og:site_name"]');
+      f.appName = q('meta[name="application-name"]');
+      f.generator = q('meta[name="generator"]');
+      f.h1s = Array.from(document.querySelectorAll("h1, h2")).slice(0, 3).map((h) => h.textContent || "");
+      const root = document.body && (document.querySelector("main, article, [role=main]") || document.body);
+      f.body = root ? (root.innerText || "") .slice(0, 2000) : "";
     }
-    return text.slice(0, WEB_SNIPPET_MAX_CHARS) || null;
-  } catch (e) {
-    return null;
-  }
+  } catch (e) { /* title only */ }
+  try { return FFSCheck.pageFacts(f, WEB_SNIPPET_MAX_CHARS); } catch (e) { return { title: String(document.title || "").trim(), snippet: null }; }
 }
 
 // Page text isn't there yet at document_start, so wait for the DOM (with a
@@ -615,20 +613,24 @@ function effectiveBlocklist() {
   return out;
 }
 
+let checkRetry = null; // a check no AI could answer is asked again a little later (a model starting up, a network blip)
 function classifyPageTitle(hostname, attempt) {
-  const title = (document.title || "").trim();
-  if (!title) {
-    if (attempt < 6) setTimeout(() => classifyPageTitle(hostname, attempt + 1), 500);
+  // A title can come late. Wait up to 3 s for one; after that the page is still checked, by its heading or address.
+  if (!(document.title || "").trim() && attempt < 6) {
+    setTimeout(() => classifyPageTitle(hostname, attempt + 1), 500);
     return;
   }
 
   const withContext = contextEnabled();
   const run = () => {
+    const facts = pageFacts();
+    const title = facts.title;
     const urlPath = withContext ? pageUrlPath() : null;
     const key = hostname.toLowerCase() + "::" + title.toLowerCase() + "::" + (urlPath || "") + "::" + effectiveBlocklist().join(",");
     if (key === lastClassifiedKey) return;
     lastClassifiedKey = key;
     clearBlockOverlay();
+    if (checkRetry) { clearTimeout(checkRetry.t); checkRetry = checkRetry.key === key ? checkRetry : null; }
 
     safeSendMessage(
       {
@@ -636,7 +638,7 @@ function classifyPageTitle(hostname, attempt) {
         hostname,
         title,
         urlPath,
-        snippet: withContext ? pageSnippet() : null,
+        snippet: withContext ? facts.snippet : (facts.site ? "Site: " + facts.site : null),
         blocklist: effectiveBlocklist(),
         allowed: (textResult && textResult.allows) || [],
         filters: (textResult && textResult.checkFilters) || null,
@@ -646,12 +648,19 @@ function classifyPageTitle(hostname, attempt) {
         if (lastClassifiedKey !== key) return;
         const blocked = response ? response.blocked === true : false;
         if (blocked) {
+          checkRetry = null;
           const cat = response && response.category;
           let rules = (textResult && textResult.checkRules) || [];
           if (cat) rules = rules.filter((r) => String(r).toLowerCase().indexOf(String(cat).toLowerCase()) !== -1);
           else if (rules.length > 1) rules = []; // couldn't tell which one: say nothing rather than list them all
           showBlockOverlay((cat ? `${hostname} matched your blocked category "${cat}".` : `${hostname} matched something on your blocked list.`) + (response && response.why ? ` Why: ${response.why}.` : ""), rules.length ? rules.join("  |  ") : null);
-        }
+        } else if (!response || response.unanswered) {
+          // No answer (the background was asleep, the AI failed): try again at 5 s, 20 s and 60 s.
+          const tries = checkRetry && checkRetry.key === key ? checkRetry.tries + 1 : 1;
+          if (tries <= 3) {
+            checkRetry = { key, tries, t: setTimeout(() => { if (lastClassifiedKey === key) { lastClassifiedKey = null; classifyPageTitle(hostname, 6); } }, [5000, 20000, 60000][tries - 1]) };
+          }
+        } else checkRetry = null;
       }
     );
   };
@@ -670,6 +679,23 @@ function classifyIfNeeded(attempt) {
   });
 }
 
+// ---------- Named session (session-core.js): its own blocks, paused during a break ----------
+let sessionSt = null;
+try {
+  chrome.storage.local.get(FFSSession.KEY, (o) => { sessionSt = (o && o[FFSSession.KEY]) || null; if (settingsReady) { lastClassifiedKey = null; onNewPage(); } });
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area !== "local" || !ch[FFSSession.KEY]) return;
+    sessionSt = ch[FFSSession.KEY].newValue || null;
+    if (settingsReady) { lastClassifiedKey = null; clearBlockOverlay(); onNewPage(); }
+  });
+} catch (e) { /* no session here */ }
+function sessionBlock() {
+  try { return sessionSt ? FFSSession.blocks(sessionSt, EFF_HOST, EFF_PATH, Date.now(), FFSLimits) : null; } catch (e) { return null; }
+}
+function sessionSig() {
+  try { const ph = FFSSession.phase(sessionSt, Date.now()); return ph.on + "|" + ph.onBreak; } catch (e) { return ""; }
+}
+
 function classifyBody(attempt) {
   const hostname = EFF_HOST;
 
@@ -678,6 +704,15 @@ function classifyBody(attempt) {
     blockOverlayEl = null;
     lastClassifiedKey = null;
     if (scrollWatch && scrollWatch.recheck) scrollWatch.recheck();
+  }
+
+  const sb = sessionBlock();
+  if (sb) {
+    const key = "session:" + hostname.toLowerCase() + "::" + sb.rule;
+    if (key === lastClassifiedKey) return;
+    lastClassifiedKey = key;
+    showBlockOverlay(sb.message, sb.rule);
+    return;
   }
 
   if (textResult && textResult.decision) {
@@ -770,7 +805,7 @@ let lastSleepFilterOn = null;
 let lastTextSig = null;
 setInterval(() => {
   if (!settingsReady) return;
-  const on = !!sleepFilterState();
+  const on = !!sleepFilterState() + "|" + sessionSig(); // downtime or a session (or its break) starting or ending
   if (lastSleepFilterOn !== null && on !== lastSleepFilterOn) {
     lastClassifiedKey = null;
     clearBlockOverlay();

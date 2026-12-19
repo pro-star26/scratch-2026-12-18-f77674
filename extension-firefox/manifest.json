@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Focus Filter Suite",
-  "version": "2.81.0",
+  "version": "2.82.0",
   "description": "Block distractions with written rules: sites, time limits, scrolling and more. Loosening waits out a delay; tightening is instant.",
   "permissions": [
     "storage",
@@ -23,6 +23,7 @@
       "limits-core.js",
       "rules-core.js",
       "rules-text.js",
+      "session-core.js",
       "rules-explain.js",
       "rules-edits.js",
       "rules-sync.js",
@@ -30,6 +31,7 @@
       "notify-core.js",
       "rules-share.js",
       "rules-apply.js",
+      "check-core.js",
       "suite-core.js",
       "background.js",
       "mac-beat.js",
@@ -168,6 +170,8 @@
         "rules-text.js",
         "rules-apply.js",
         "ffs-why.js",
+        "check-core.js",
+        "session-core.js",
         "content-web.js"
       ],
       "css": [
@@ -228,6 +232,20 @@
   "options_ui": {
     "page": "options.html",
     "open_in_tab": true
+  },
+  "commands": {
+    "start-last-session": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Start the last session"
+    },
+    "open-today": {
+      "suggested_key": {
+        "default": "Alt+Shift+T"
+      },
+      "description": "Open Today"
+    }
   },
   "icons": {
     "16": "icons/icon16.png",

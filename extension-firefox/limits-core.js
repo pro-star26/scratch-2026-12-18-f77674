@@ -400,6 +400,28 @@ var FFSLimits = (typeof FFSLimits !== "undefined" && FFSLimits) || (function () 
     var list = Object.keys(months).sort().reverse().map(function (x) { return months[x]; });
     return { months: list, bestStreak: best, currentStreak: current, firstDay: keys[0], trackedDays: Object.keys(history).length };
   }
+  // The clean-day calendar (SUITE-SPEC §10): one month as weeks of 7 days, Monday first.
+  // -> { title:"December 2026", weeks:[[{ day, key, state, today }|null ×7]], clean, tracked }
+  //    state: "clean" (tracked, no block screen), "blocked", "untracked" (before tracking began) or "future"
+  function monthGrid(history, year, month, nowMs) {
+    history = history || {};
+    var names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    var first = Object.keys(history).sort()[0] || null, today = dayKey(nowMs);
+    var start = new Date(year, month, 1, 12), days = new Date(year, month + 1, 0).getDate();
+    var lead = (start.getDay() + 6) % 7, cells = [], clean = 0, tracked = 0;
+    for (var i = 0; i < lead; i++) cells.push(null);
+    for (var d = 1; d <= days; d++) {
+      var k = dayKey(new Date(year, month, d, 12).getTime()), st;
+      if (k > today) st = "future";
+      else if (!first || k < first) st = "untracked";
+      else { tracked++; st = dayTotals(history[k]).strikes === 0 ? "clean" : "blocked"; if (st === "clean") clean++; }
+      cells.push({ day: d, key: k, state: st, today: k === today });
+    }
+    while (cells.length % 7) cells.push(null);
+    var weeks = [];
+    for (var w = 0; w < cells.length; w += 7) weeks.push(cells.slice(w, w + 7));
+    return { title: names[month] + " " + year, weeks: weeks, clean: clean, tracked: tracked };
+  }
   // Progress on goals (see goalsOf in rules-text.js) from the history.
   // -> [{ text, kind, label, used, target, pct, state, detail }]  state: ok | near | over | on-track | behind | met
   function goalProgress(goals, history, nowMs) {
@@ -479,6 +501,7 @@ var FFSLimits = (typeof FFSLimits !== "undefined" && FFSLimits) || (function () 
     normPath: normPath,
     dayTotals: dayTotals,
     buildLong: buildLong,
+    monthGrid: monthGrid,
     goalProgress: goalProgress, unwrapProxy: unwrapProxy,
     PRESETS: PRESETS,
     normalizeTarget: normalizeTarget,

@@ -53,6 +53,14 @@
     var when = r.when ? " Only when its condition is true." : "";
     var d = r.delayMin != null ? FFSFormat.mins(r.delayMin) : (delaySeconds ? FFSFormat.dur(delaySeconds) + " (your default)" : null);
     var del = d ? " Taking this line out waits " + d + "." : " Taking this line out is allowed straight away, because your delay is 0.";
+    if (a === "session" && r.session) {
+      var se = r.session, tg = function (l) { return l.map(function (x) { return x.domain + (x.path || ""); }).join(", "); };
+      t = "A focus session called \u201c" + se.name + "\u201d: " + FFSFormat.mins(se.minutes) + (se.strict ? ", strict (it can't be ended early)" : "") +
+        (se.breakMin ? ", with a " + FFSFormat.mins(se.breakMin) + " break" + (se.everyMin ? " every " + FFSFormat.mins(se.everyMin) : " you can take once") : "") +
+        (se.block.length ? ". It blocks " + tg(se.block) : se.only.length ? ". Only " + tg(se.only) + " stay open" : ". It blocks nothing by itself; your other rules stay on") +
+        ". Start it from Rules > Session or with the keyboard shortcut." + (p.note ? " " + p.note : "");
+      return { kind: "ok", text: t };
+    }
     if (a === "block") t = r.terms ? "Blocks searches containing certain words." : "Blocks " + (s || "everything it names") + "." + (r.dry ? " Dry run: only counted in the Report." : del);
     else if (a === "allow") t = "Lets " + s + " through even if a block covers it. Adding this line waits out the delay, because it loosens things.";
     else if (a === "unblock" || a === "unallow") t = "Cancels the matching " + (a === "unblock" ? "block" : "allow") + " line. Adding it waits out the delay.";

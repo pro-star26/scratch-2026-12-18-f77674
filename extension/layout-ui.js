@@ -30,7 +30,10 @@
 
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
-  const icon = (name) => document.importNode(new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + "</svg>", "image/svg+xml").documentElement, true);
+  // design/icons (suite-icons.js) is the one source for tabs and rule kinds; the drawings above are the fallback
+  const SUITE = { today: "tab-today", rules: "tab-rules", accountability: "tab-protection", report: "tab-history", settings: "tab-settings",
+    spark: "rule-spark", share: "rule-share", web: "rule-web", eye: "rule-eye", help: "rule-help", clock: "rule-clock", friend: "rule-person", phone: "rule-phone", box: "rule-app" };
+  const icon = (name) => (window.FFSIcons && FFSIcons.has(SUITE[name])) ? FFSIcons.svg(SUITE[name]) : document.importNode(new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + "</svg>", "image/svg+xml").documentElement, true);
   const view = (id) => document.querySelector('.ffs-view[data-view="' + id + '"]');
 
   async function load() {
@@ -424,6 +427,11 @@
     try {
       const o = await chrome.storage.local.get("ffs_open_hash");
       if (o.ffs_open_hash === "waiting") { await chrome.storage.local.remove("ffs_open_hash"); open("rules"); showRulesSub("changes"); }
+      if (o.ffs_open_hash === "today") await chrome.storage.local.remove("ffs_open_hash");
+      // the Open Today shortcut, when this page is already open: go to Today
+      chrome.storage.onChanged.addListener((ch, area) => {
+        if (area === "local" && ch.ffs_open_hash && ch.ffs_open_hash.newValue === "today") { chrome.storage.local.remove("ffs_open_hash"); open("today"); }
+      });
     } catch (e) { /* ignore */ }
     readState();
     setInterval(() => { dressSelects(); paintRows(); }, 500);

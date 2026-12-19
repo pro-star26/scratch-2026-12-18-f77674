@@ -38,7 +38,11 @@ eq("quiet hours lock loosening, nolock only pauses", [T.lockActive(T.parsedRules
 eq("taking quiet hours out waits", T.diffLines(["quiet 23:00-07:00 daily nolock"], [], 600).removes[0].instant, false);
 eq("strikes 3 in 1h counts the rule's own site", T.parseLine("block reddit.com when strikes 3 in 1h", {}).rule.when.strikes, { site: "reddit.com", n: 3, period: "hour" });
 eq("strikes over another window is kept", kind("block reddit.com when strikes 3 in 30m"), "foreign");
-eq("categories, Pixel actions and conditions are kept", ["block \"games\"", "session deep 50m", "mute instagram", "block reddit.com when charging", "hide public-stories", "block instagram/home"].map(kind), ["foreign", "foreign", "foreign", "foreign", "foreign", "foreign"]);
+eq("named sessions run here (SUITE-SPEC §10)", [kind("session deep 50m"), kind("session deep 50m strict break 5m every 25m block reddit.com")], ["rule", "rule"]);
+eq("a session's break plan", T.parseLine("session deep 50m strict break 5m every 25m block reddit.com, instagram", {}).rule.session, { name: "deep", minutes: 50, strict: true, breakMin: 5, everyMin: 25, start: null, block: [{ domain: "reddit.com", path: "" }, { domain: "instagram.com", path: "" }], only: [], apps: false });
+eq("a calendar session is kept, not refused", kind("session study 50m when calendar \"Study\""), "foreign");
+eq("break every must be shorter than the session", kind("session deep 50m strict break 5m every 50m"), "error");
+eq("categories, Pixel actions and conditions are kept", ["block \"games\"", "session deep 50m when charging", "mute instagram", "block reddit.com when charging", "hide public-stories", "block instagram/home"].map(kind), ["foreign", "foreign", "foreign", "foreign", "foreign", "foreign"]);
 eq("the note says why", T.parseLine("block reddit.com when wifi \"Home\"", {}).note, "Not on this device: Wi-Fi conditions.");
 eq("a define with a Pixel condition marks the lines that use it", (function () {
   var ls = ["define home = wifi \"Home\"", "block reddit.com when home"];

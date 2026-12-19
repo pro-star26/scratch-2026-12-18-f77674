@@ -419,3 +419,15 @@ html[data-theme] body.ffs-ui .ffs-hero2-sub { font-size: 13px; color: var(--mute
 html[data-theme] body.ffs-ui .ffs-hero2 > button { flex: none; }
 /* History: this week, all devices */
 html[data-theme] body.ffs-ui .ffs-weekall .ffs-td-stats { grid-template-columns: repeat(3, 1fr); margin-top: 0; }
+
+/* Clean-day calendar (SUITE-SPEC §10): clean days green, others muted, today outlined */
+html[data-theme] body.ffs-ui .ffs-cal { background: var(--surface); border-radius: 14px; padding: 12px 14px; margin: 12px 0; }
+html[data-theme] body.ffs-ui .ffs-cal-head { display: flex; align-items: center; gap: 8px; }
+html[data-theme] body.ffs-ui .ffs-cal-head h3 { flex: 1; font-size: 15px; margin: 0; }
+html[data-theme] body.ffs-ui .ffs-cal-grid { width: 100%; border-collapse: separate; border-spacing: 4px; margin-top: 6px; table-layout: fixed; }
+html[data-theme] body.ffs-ui .ffs-cal-grid th { font-size: 12px; font-weight: 600; color: var(--muted); }
+html[data-theme] body.ffs-ui .ffs-cal-grid td { text-align: center; font-size: 13px; padding: 6px 0; border-radius: 8px; color: var(--muted); background: var(--surface2); }
+html[data-theme] body.ffs-ui .ffs-cal-grid td.is-clean { background: var(--green); color: #fff; font-weight: 600; }
+html[data-theme="dark"] body.ffs-ui .ffs-cal-grid td.is-clean { color: #111113; }
+html[data-theme] body.ffs-ui .ffs-cal-grid td.is-future, html[data-theme] body.ffs-ui .ffs-cal-grid td.is-untracked { background: transparent; }
+html[data-theme] body.ffs-ui .ffs-cal-grid td.is-today { outline: 2px solid var(--accent); outline-offset: -2px; }

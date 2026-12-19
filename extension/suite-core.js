@@ -148,8 +148,8 @@
     if (!(lock.until > nowMs)) return null;
     var until = Math.min(lock.until, nowMs + MAX_LOCK_MS);
     var cur = typeof state.until === "number" && state.until > nowMs ? state.until : 0;
-    // This browser has no named sessions (the Pixel's `session` lines are "not on this device" here), so a lock that
-    // carries one applies as a plain lock with the session's name as its reason. Tightening only, like any lock.
+    // A lock that carries a session applies as a lock with the session's name as its reason (tightening only, like any
+    // lock); if this browser has a `session` line of that name, suite-sync.js starts that session as well.
     var why = lock.session && lock.session.name ? lock.session.name : lock.reason;
     var next = { until: Math.max(cur, until), id: lock.id, from: lock.from, reason: until >= cur ? why : (state.reason || why), applied: applied.concat(lock.id).slice(-50) };
     if (lock.session && until >= cur) next.session = lock.session;
@@ -306,7 +306,7 @@
   }
   // "16 m", "3 h", "2 d 4 h": the suite's duration words (FFSFormat in clock.js), to the minute
   function ago(ms) {
-    var m = Math.max(0, Math.round(ms / 60000));
+    var m = Math.max(0, ms / 60000);
     if (m < 1) return "just now";
     var F = root.FFSFormat;
     if (F) return F.mins(m);
@@ -319,6 +319,8 @@
     var locked = d.locked && (!d.lockUntil || d.lockUntil > nowMs);
     var state = locked ? "locked" : d.downtime ? "downtime" : "fine";
     var status = locked ? "Locked" + (d.lockUntil ? " until " + hhmm(d.lockUntil) : "") : d.downtime ? "Downtime" : d.protection === "off" ? "Protection off" : d.protection === "warn" ? "Needs attention" : "Fine";
+    // SUITE-SPEC §10: each device's protection health shows on Today, also while it is locked or in downtime
+    if ((locked || d.downtime) && d.protection !== "ok") status += d.protection === "off" ? " · protection off" : " · needs attention";
     var seen = d.at === null ? "never seen" : stale ? "not seen for " + ago(age) : "last seen " + ago(age) + (age < 60000 ? "" : " ago");
     return { id: d.id, name: d.name + (d.id === selfId ? " (this browser)" : ""), kind: d.kind, state: stale ? "stale" : state, stale: stale, status: status, seen: seen, warn: d.protection !== "ok" };
   }

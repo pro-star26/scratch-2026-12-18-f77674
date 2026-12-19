@@ -23,6 +23,12 @@
   var SETTINGS_FILE = "settings.json", LOCK_FILE = "lock.json";
   var DEVICE_EVERY_MS = 5 * 60000;
   var busy = false, again = false, applying = 0, timer = null;
+  // approvals typed here for other devices' requests, waiting to be written; and the other devices' requests, for the UI
+  var OUTBOX_KEY = "ffs_partner_outbox_v1", OTHERS_REQ_KEY = "ffs_partner_requests_v1";
+  function changeText(p) {
+    var v = typeof p.value === "string" ? p.value : JSON.stringify(p.value);
+    return String(p.list === "rulesLine" ? (p.action === "remove" ? "Remove: " : "Add: ") + v : (p.list || "change") + " " + (p.action || "") + " " + v).slice(0, 300);
+  }
 
   function local(keys) { return chrome.storage.local.get(keys); }
   async function setStatus(ok, msg) { try { await chrome.storage.local.set({ [STATUS_KEY]: { at: Date.now(), ok: ok, msg: msg } }); } catch (e) { /* ignore */ } }
@@ -179,6 +185,8 @@
         lockState = nextLock;
         await chrome.storage.local.set({ [S.LOCK_KEY]: nextLock });
         notes.push("locked until " + FFSFormat.when(nextLock.until) + " by another device");
+        // a session this browser knows by name starts too (SUITE-SPEC §9); others stay a plain lock
+        if (remoteLock.session && typeof root.ffsSessionStart === "function") { try { await root.ffsSessionStart(remoteLock.session.name); } catch (e) { /* the lock already holds */ } }
         try { FFSNotify.notify("settings", "Locked everywhere", "Locked until " + new Date(nextLock.until).toLocaleString() + (nextLock.reason ? " (" + nextLock.reason + ")" : "") + "."); } catch (e) { /* courtesy */ }
       }
       var out = st[OUT_LOCK_KEY];
@@ -240,6 +248,32 @@
         await chrome.storage.local.set({ [BASE_KEY]: want });
       }
 
+      // ---- requests.json and approvals.json: partner approval from any device (SUITE-SPEC §10; partner-core.js)
+      var P = root.FFSPartner, partnerCfg = P ? await P.load() : null, outbox = [];
+      if (P && P.active(partnerCfg)) {
+        var devId = await deviceId(), devName = await deviceName();
+        var pend0 = (await getSettings()).pending || [];
+        var held = pend0.filter(function (p) { return P.holdingReason(p, now, partnerCfg); });
+        var mineIds = held.map(function (p) { return devId + ":" + p.id; });
+        var remoteReq = P.parseRequests(await fileText(data, P.REQUESTS));
+        var remoteApp = P.parseApprovals(await fileText(data, P.APPROVALS));
+        var ok = await P.acceptApprovals(remoteApp, mineIds, partnerCfg, now);
+        if (ok.length) {
+          var okIds = ok.map(function (o) { return o.id.slice(devId.length + 1); });
+          var pend1 = ((await getSettings()).pending || []).map(function (p) { return okIds.indexOf(p.id) !== -1 ? Object.assign({}, p, { approved: true, approvedBy: "partner, from another device" }) : p; });
+          await setSettings({ pending: pend1 });
+          held = held.filter(function (p) { return okIds.indexOf(p.id) === -1; });
+          notes.push(ok.length + " change(s) approved by your partner on another device");
+        }
+        var mineReq = held.map(function (p) { return { id: devId + ":" + p.id, from: devName, change: changeText(p), at: p.startAt || p.applyAt || now }; });
+        var reqs = P.mergeRequests(remoteReq, devId, mineReq);
+        if (JSON.stringify(reqs) !== JSON.stringify(remoteReq)) write[P.REQUESTS] = { content: P.requestsJson(reqs) };
+        outbox = (await local(OUTBOX_KEY))[OUTBOX_KEY] || [];
+        var apps = P.pruneApprovals(remoteApp.concat(outbox), reqs.map(function (r) { return r.id; }), now);
+        if (JSON.stringify(apps) !== JSON.stringify(remoteApp)) write[P.APPROVALS] = { content: P.approvalsJson(apps) };
+        await chrome.storage.local.set({ [OTHERS_REQ_KEY]: reqs.filter(function (r) { return r.id.indexOf(devId + ":") !== 0; }) });
+      }
+
       // ---- devices
       var list = [];
       var names = Object.keys((data && data.files) || {}).filter(function (n) { return /^device-[A-Za-z0-9_-]{1,80}\.json$/.test(n); }).slice(0, 30);
@@ -261,6 +295,7 @@
         catch (e) { await setStatus(false, "Couldn't reach GitHub while saving."); return { ok: false, msg: "Couldn't save." }; }
         if (!w.ok) { var m1 = "GitHub said HTTP " + w.status + " while saving"; await setStatus(false, m1); return { ok: false, msg: m1 }; }
         if (write[S.deviceFileName(me.id)]) await chrome.storage.local.set({ [DEV_WRITE_KEY]: { sig: sig, at: now } });
+        if (outbox.length) await chrome.storage.local.remove(OUTBOX_KEY); // our approvals are in the gist now
         if (write[LOCK_FILE] || (out && remoteLock && remoteLock.until >= out.until)) await chrome.storage.local.remove(OUT_LOCK_KEY);
       } else if (out && remoteLock && remoteLock.until >= out.until) {
         await chrome.storage.local.remove(OUT_LOCK_KEY);
@@ -303,6 +338,19 @@
     chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
       if (!msg || sender.id !== chrome.runtime.id || (sender.tab && sender.url && !/^(chrome|moz|ms-browser|safari-web)-extension:/.test(sender.url))) return false;
       if (msg.type === "ffs-lock-everywhere") { lockEverywhere(msg.minutes, msg.reason).then(reply, function (e) { reply({ ok: false, msg: String(e && e.message || e) }); }); return true; }
+      if (msg.type === "ffs-partner-approve-remote") {
+        (async function () {
+          var others = (await local(OTHERS_REQ_KEY))[OTHERS_REQ_KEY] || [];
+          if (!others.some(function (r) { return r.id === msg.id; })) return { ok: false, msg: "That request isn't in the gist any more." };
+          var r = await root.FFSPartner.approveRemote(String(msg.code || ""), msg.id, await deviceName(), Date.now());
+          if (r.error) return { ok: false, msg: r.error === "locked" ? "Too many wrong codes: try again later." : r.error === "wrong" ? "That isn't the partner's code." : r.error === "off" ? "The partner lock is off here." : r.error };
+          var box = ((await local(OUTBOX_KEY))[OUTBOX_KEY] || []).concat([r.approval]).slice(-50);
+          await chrome.storage.local.set({ [OUTBOX_KEY]: box });
+          var sr = await sync(true);
+          return { ok: true, msg: sr.ok ? "Approved. The other device applies it at its next sync." : "Approved here; sending it failed (" + sr.msg + "), it will retry." };
+        })().then(reply, function (e) { reply({ ok: false, msg: String(e && e.message || e) }); });
+        return true;
+      }
       if (msg.type === "ffs-suite-sync") { sync(true).then(reply, function (e) { reply({ ok: false, msg: String(e && e.message || e) }); }); return true; }
       return false;
     });

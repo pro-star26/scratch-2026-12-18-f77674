@@ -3,7 +3,7 @@
   "use strict";
   var AIKEYS = { anthropic: "AI checks (Anthropic)", local: "AI checks (local model)", cache: "answered from memory", prefilter: "skipped by prefilter", budget: "stopped by AI budget" };
 
-  function dur(s) { return FFSFormat.dur(s >= 60 ? Math.floor(s / 60) * 60 : s); }
+  function dur(s) { return FFSFormat.dur(s); }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function csvCell(v) { var s = String(v === undefined || v === null ? "" : v); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
 

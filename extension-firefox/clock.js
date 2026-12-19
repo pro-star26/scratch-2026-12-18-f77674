@@ -61,28 +61,27 @@
   } catch (e) { /* ignore */ }
 })();
 
-// FFSFormat — the one way the extension writes durations and times (SUITE-SPEC.md §8):
-//   45 s · 12 m · 1 h 5 m · 2 d 3 h (the largest two units) and 24-hour times like 21:30.
+// FFSFormat — the one way the extension writes durations and times (SUITE-SPEC.md §8, §10):
+//   45 s · 12 m · 1 h 5 m · 2 d 3 h and 24-hour times like 21:30. Under a minute in seconds (a part second counts
+//   as one); otherwise rounded UP to whole minutes (12 m 5 s is "13 m"), then the largest two of d, h, m with a zero
+//   second unit left out. The same as the Pixel's Durations.format and the Mac's SuiteFormat.duration.
 // Lives here because clock.js is loaded first in every extension context. tests/look-test.js checks the strings.
 var FFSFormat = (typeof FFSFormat !== "undefined" && FFSFormat) || (function () {
   "use strict";
   var UNITS = [[86400, "d"], [3600, "h"], [60, "m"], [1, "s"]];
   function dur(seconds) {
-    var s = Math.max(0, Math.round(Number(seconds) || 0));
-    if (s === 0) return "0 m";
-    for (var i = 0; i < UNITS.length; i++) {
-      if (s < UNITS[i][0]) continue;
-      var a = Math.floor(s / UNITS[i][0]), out = a + " " + UNITS[i][1];
-      var next = UNITS[i + 1];
-      if (next) { var b = Math.floor((s % UNITS[i][0]) / next[0]); if (b) out += " " + b + " " + next[1]; }
-      return out;
-    }
-    return "0 m";
+    var s = Math.ceil(Math.max(0, Number(seconds) || 0) - 1e-9);
+    if (s < 60) return s + " s";
+    var m = Math.ceil(s / 60);
+    if (m < 60) return m + " m";
+    var h = Math.floor(m / 60);
+    if (h < 24) return h + " h" + (m % 60 ? " " + (m % 60) + " m" : "");
+    return Math.floor(h / 24) + " d" + (h % 24 ? " " + (h % 24) + " h" : "");
   }
-  // minutes -> the same words, never below a minute ("1 m" for anything under one)
-  function mins(m) { var n = Number(m) || 0; return n > 0 && n < 1 ? "1 m" : dur(Math.round(n) * 60); }
-  // milliseconds left -> whole minutes rounded up once past a minute, so a countdown never shows 0 too early
-  function left(ms) { var s = Math.max(0, Math.ceil((Number(ms) || 0) / 1000)); return s < 60 ? dur(s) : dur(Math.ceil(s / 60) * 60); }
+  // minutes -> the same words (a part minute counts as a whole one)
+  function mins(m) { var n = Number(m) || 0; return dur(n > 0 ? Math.ceil(n * 60 - 1e-9) : 0); }
+  // milliseconds left -> the same words
+  function left(ms) { return dur(Math.ceil(Math.max(0, Number(ms) || 0) / 1000)); }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function time(ms) { var d = new Date(ms); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
   // a moment later today -> "21:30"; another day -> "Sat 20 Dec 21:30"

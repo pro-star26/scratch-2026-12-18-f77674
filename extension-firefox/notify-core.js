@@ -83,7 +83,7 @@
     return flush(cfg);
   }
 
-  function fmtSecs(s) { return FFSFormat.mins(Math.round(s / 60)); }
+  function fmtSecs(s) { return FFSFormat.dur(s); }
   // Plain-words digest of the last 7 days from the report history (see FFSLimits.dayTotals).
   function digestText(history, nowMs, L) {
     var secs = 0, strikes = 0, clean = 0, top = {};
