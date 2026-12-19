@@ -285,6 +285,8 @@ object GistSync {
             if (p(ctx).getString("lockSessionId", null) == lock.id) return null
             p(ctx).edit().putString("lockSessionId", lock.id).apply()
             val o = try { Store.request(ctx, Change.sessionStart(name)) } catch (e: Exception) { null }
+            // A strict one also holds the strict lock until `until` (at most 7 days), as a plain lock would.
+            if (lock.session?.strict == true) try { Store.request(ctx, Change.lockUntil(minOf(lock.until, now + 7 * 86_400_000L))) } catch (e: Exception) { }
             return if (o is Outcome.Applied) "started $name" else null
         }
         // Anything else locks until `until`, at most 7 days ahead.
