@@ -118,6 +118,7 @@ fun main() {
     helpKeyTests()
     lookTests()
     glanceTests()
+    ruleCaseTests()
     helpText()
     suiteColors()
     suiteSync()
