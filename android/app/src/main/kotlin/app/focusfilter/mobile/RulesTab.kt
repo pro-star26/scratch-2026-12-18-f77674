@@ -281,7 +281,7 @@ internal fun MainActivity.screenAllowSchedule(s: Settings) {
     appChips(s.allowedPackages, "Allow an app",
         { pkg, name -> confirm("Stop allowing $name?", "It will be blocked during scheduled downtime.", "Remove") { go(Change.disallow(pkg)) } },
         { pickApp(s) })
-    footer("Apps that stay usable during the repeating schedules. Removing one is instant; adding one waits for the delay below.")
+    help("allowed-apps")
     val d = card()
     d.add(delayRow(s, Groups.SLEEP, "Delay for removing or allowing"))
 }
@@ -333,7 +333,7 @@ internal fun MainActivity.screenDim(s: Settings) {
             handlerPost(6_500L) { render() }
         }
     })
-    footer("These apply during any downtime, switch on and off at once with no delay, and follow a downtime that is already running. While one is on, it is switched back on if something turns it off. Each goes back to how it was when downtime ends.")
+    help("downtime-screen")
 
     footer("Brightness changes apply at once in both directions, because the notification shade can change it anyway.")
 }
@@ -345,7 +345,7 @@ internal fun MainActivity.screenWindDown(s: Settings) {
     wdc.add(optionRow(s, Options.WD_BRIGHT))
     wdc.add(optionRow(s, Options.WD_EXTRA))
     wdc.add(optionRow(s, Options.WD_MONO))
-    footer("In the minutes before a scheduled downtime starts, the screen calms down: dimmer, and optionally extra dim and black and white. 0 minutes turns it off. It needs the same permissions as Screen during downtime. A longer wind-down, dimmer screen or an effect switched on applies at once; the opposite waits for the scheduled-downtime delay.")
+    help("wind-down")
 }
 
 internal fun MainActivity.screenMedia(s: Settings) {
@@ -353,7 +353,7 @@ internal fun MainActivity.screenMedia(s: Settings) {
     val media = card()
     media.add(toggleRow(s, Features.PAUSE_MEDIA, "One pause when a block screen covers an app, or when downtime begins."))
     media.add(toggleRow(s, Features.MEDIA_ENFORCE, "Pauses a blocked app again whenever it plays, even from the notification bar. Needs Notification access."))
-    footer("Allowed apps are left alone. Turning these two off waits for the scheduled-downtime delay. With Protection on and Notification access granted, the Notification access settings page is guarded too.")
+    help("downtime-media")
 
 }
 
@@ -366,9 +366,7 @@ internal fun MainActivity.screenReview(s: Settings) {
     AppReviewer.status(this).takeIf { it.startsWith("Failed") }?.let { footer(it, cRed) }
     if (s.isOn(Features.AI) && !s.aiReady) footer("Review is on but there is no API key or local model, so every new app stays blocked until you add one.", cOrange)
             footer("Rules: " + s.aiRules)
-    footer("When on, an app you install after turning this on is blocked until it has been checked against your rules. " +
-        "Only the app's name and package name, its Android category, where it was installed from and whether it is a browser are sent, to Anthropic's API, using your own key (an Anthropic API key from console.anthropic.com, not your claude.ai login). " +
-        "If the check can't be done (no internet, wrong key), the new app stays blocked. Apps you already had are left alone until a review decides.")
+    help("app-review")
 }
 
 internal fun MainActivity.screenBlockedAi(s: Settings) {
@@ -395,7 +393,7 @@ internal fun MainActivity.screenBlockedYou(s: Settings) {
         },
         { pickUserBlockApp(s) }, keepMissing = true,
         note = { pkg -> pendingFor(s, Change.USER_UNBLOCK, pkg)?.let { "unblocking ${dueText(s, it)}, tap to keep" } })
-    footer("Apps you block yourself. The review never changes these, and blocking is instant. Unblocking waits for the review delay. An app stays on this list after it is uninstalled, so installing it again does not unblock it.")
+    help("my-blocks")
 }
 
 internal fun MainActivity.screenOkAi(s: Settings) {
@@ -417,7 +415,7 @@ internal fun MainActivity.screenOkYou(s: Settings) {
     appChips(s.aiManual, "Add an app",
         { pkg, name -> confirm("Take back your approval of $name?", "It will be checked by the review again if it is new.", "Take back") { go(Change.aiDisallow(pkg)) } },
         { pickAiApp(s) })
-    footer("The review can never block or change these. Adding an app waits for the review delay; taking one back is instant.")
+    help("never-reviewed")
 
 }
 

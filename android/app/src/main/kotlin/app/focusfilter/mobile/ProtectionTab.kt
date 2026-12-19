@@ -115,14 +115,13 @@ internal fun MainActivity.pageProtection(s: Settings) {
 
 internal fun MainActivity.screenDelays(s: Settings) {
     val now = Clock.now()
-    header("How long loosening waits")
+    header("How long loosening waits", help = "delays")
     val c = card()
     c.add(delayRow(s, Groups.RULES, "Rules (including limits)"))
     c.add(delayRow(s, Groups.GUARD, "Protection"))
     c.add(delayRow(s, Groups.SLEEP, "Scheduled downtime"))
     c.add(delayRow(s, Groups.AI, "Allowing blocked apps"))
     c.add(optionRow(s, Options.COOL_S))
-    footer("Tightening is always instant. A longer delay applies at once; a shorter one waits out the current delay.")
 }
 
 internal fun MainActivity.screenHealth(s: Settings) {
@@ -152,13 +151,12 @@ internal fun MainActivity.screenHealth(s: Settings) {
         streakCard.add(valueRow("Days without loosening", "${st2.current} (best ${st2.best})", if (st2.current > 0) cGreen else cSecondary))
         streakCard.add(valueRow("Weekly report", "Open", cBlue) { showText("Your week", ReportStore.lines(this).joinToString("\n\n")) })
     }
-    header("Ways around protection")
+    header("Ways around protection", help = "ways-around")
     val health = healthItems(s)
     val hc = card()
     for (h in health) hc.add(valueRow(h.label, if (h.ok) "OK" else if (h.optional) "Optional" else "Fix", if (h.ok) cGreen else if (h.optional) cSecondary else cOrange) {
         toast(if (h.ok) "${h.label}: fine" else h.advice)
     })
-    footer("Each orange line is a way around Protection that is open right now. Tap it for what to do. The strongest fix is outside the app: someone else keeps your lock-screen PIN.")
     header("Service")
     val status = card()
     status.add(valueRow("Accessibility service", if (svc) "On" else "Off", if (svc) cGreen else cRed) { startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) })
@@ -173,7 +171,7 @@ internal fun MainActivity.screenFriend(s: Settings) {
     else fc.add(valueRow("Friend code", "On: loosening needs a code from your friend", cGreen) {
         confirm("Remove the friend code?", "Removing it needs a code from your friend, and then waits for the delay.", "Remove") { go(Change.friendClear()) }
     })
-    footer("With a friend code on, anything that loosens (and the break in a strict session) needs a fresh 6-digit code from a friend's authenticator app, on top of its delay. Tightening never needs one.")
+    help("friend-code")
 
 }
 
@@ -199,7 +197,7 @@ internal fun MainActivity.screenExt(s: Settings) {
         val curName = cur?.targets?.firstOrNull()?.pkg?.let { ExtGuard.knownFor(it)?.label ?: it }
         extCard.add(valueRow("Only browser", if (curName != null) "$curName: every other browser, and web pages inside other apps, are blocked" else "None chosen: tap to pick one", if (curName != null) cGreen else cBlue) { showBrowserPicker() })
     }
-    footer("Pick one browser with the extension in it: it is then the only way to open web pages (a require browser line in Rules). Or write  require extension firefox-nightly  to guard a browser without blocking the others. A Chromium browser's heartbeat can lag by up to a minute.")
+    help("browsers")
 
 }
 
@@ -220,10 +218,7 @@ internal fun MainActivity.screenPermissions(s: Settings) {
     prot.add(valueRow("Device administrator (optional)", if (adminOn) "On" else "Off", if (adminOn) cGreen else cSecondary) {
         if (adminOn) toast("Already on. Deactivating it is a protected page.") else startActivity(AdminReceiver.activateIntent(this))
     })
-    footer("While Protection is on, the app-info page (Uninstall / Force stop), installers, developer options and the clock are blocked. " +
-        "Device administrator is optional: it stops the app being uninstalled, including by adb from a computer, until it is deactivated (a protected page). Without it everything else still works. " +
-        "If Accessibility, Display over other apps or Usage access gets switched off, your apps are covered until it is back on. " +
-        "Calls, the notification shade, Settings, the home screen and this app keep working.")
+    help("protected-pages")
     if (!svc) footer("On Android 13+ the Accessibility switch can be greyed out: open this app's App info, tap ⋮, then Allow restricted settings.", cRed)
 }
 

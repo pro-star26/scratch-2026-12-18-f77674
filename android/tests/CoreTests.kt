@@ -115,6 +115,7 @@ fun helpText() {
 
 fun main() {
     overnightTests()
+    helpKeyTests()
     helpText()
     suiteColors()
     suiteSync()

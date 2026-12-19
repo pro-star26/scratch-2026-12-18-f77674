@@ -155,10 +155,7 @@ internal fun MainActivity.screenSync(s: Settings) {
             confirm("Stop syncing?", "The token and gist id are removed from this phone. What was already applied stays.", "Stop") { GistSync.forget(this); render() }
         })
     }
-    footer("Use the same GitHub token (gist permission only) and gist id as the browser extension. " +
-        "This phone reads focus-rules.json, settings.json and lock.json from the gist and writes its own device file every 5 minutes. " +
-        "Anything that loosens still waits for its delay here, and a lock can't be ended early through the gist. " +
-        "The token is encrypted with a key kept in Android's Keystore and is only ever sent to GitHub.")
+    help("sync")
     header("This device")
     card().add(valueRow("Name", GistSync.deviceName(this), cBlue) {
         val et = EditText(this).apply { setText(GistSync.deviceName(this@screenSync)); setSingleLine(true); setPadding(dp(24), dp(14), dp(24), dp(14)) }
@@ -259,7 +256,7 @@ internal fun MainActivity.screenAi(s: Settings) {
     ai.add(valueRow("Anthropic model", AppReview.modelLabel(s.aiModel), cSecondary) { askAiModel(s) })
     ai.add(actionRow("Test the AI connection") { AppReviewer.testConnection(this); handlerPost(100) { render() }; handlerPost(2500) { render() }; handlerPost(8000) { render() }; handlerPost(30000) { render() } })
     AppReviewer.testStatus(this)?.let { t -> ai.add(rowShell().apply { addView(grow(label(t, 13f, if (t.startsWith("Test failed")) cRed else cSecondary))) }) }
-    footer("The same choices as the Firefox extension. If the local model is off, Anthropic is asked instead, so stopping the server is no way round. That needs your API key. With no key, nothing new is reviewed while the server is off. Asking Anthropic less, or using Haiku instead of Sonnet, waits for the review delay.")
+    help("ai-choice")
     if (usesLocal) {
         header("Morning reminder")
         val mr = card()
@@ -323,7 +320,7 @@ internal fun MainActivity.screenAdvanced(s: Settings) {
             toast("Copied")
         }
     })
-    footer("Records the layout of the screen you open in the next 8 seconds, so the Instagram and Snapchat rules can be tuned. It contains on-screen text, so check it before sharing.")
+    help("capture")
 
     val rs = card()
     val older = Features.blocks.filter { s.isOn(it) }

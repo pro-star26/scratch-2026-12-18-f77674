@@ -206,31 +206,27 @@ internal fun MainActivity.tint(c: Int): Int = (c and 0x00FFFFFF) or ((if (dark) 
 internal fun MainActivity.accentOf(id: String): Int = cBlue
 
 /**
- * Help text: one plain sentence, then "More" for the rest (SUITE-SPEC §2).
- * A one-sentence note shows as it is. A longer one goes behind the help icon on its card's heading (which opens one
- * sentence, then More); with no heading, or for a warning, its first sentence shows with "More ›".
- * Every help icon and More link opens something: nothing here is ever a dead tap.
+ * Help text: one plain sentence, then "More" for the rest (SUITE-SPEC §8). A one-sentence note shows as it is; a longer
+ * one shows its first sentence with "More ›", which opens the rest. It goes exactly where it is called. (It used to be
+ * moved onto the info icon of whatever heading sat above the last card, which could file a note under another
+ * section's heading, or drop it, so an icon could open the wrong text or none.)
  */
 internal fun MainActivity.footer(s: String, color: Int = cSecondary) {
     val host = curBody ?: root
     val (first, rest) = HelpText.split(s)
-    val box = lastCard?.takeIf { it.parent === host }
     if (rest.isEmpty()) {
         host.addView(label(s, 13f, color).apply { setPadding(dp(22), dp(6), dp(22), dp(2)) })
         return
     }
-    // Several notes for one card share one help icon and one More.
-    @Suppress("UNCHECKED_CAST")
-    val existing = box?.tag as? ArrayList<String>
-    if (existing != null && color == cSecondary) { existing.add(s); return }
-    val notes = arrayListOf(s)
-    if (box != null && color == cSecondary) box.tag = notes
-    val at = box?.let { host.indexOfChild(it) } ?: -1
-    val head = lastHeader?.takeIf { box != null && at > 0 && host.getChildAt(at - 1) === it }
-    val title = head?.let { (it.getChildAt(0) as? TextView)?.text?.toString() } ?: "Help"
-    val all = { notes.joinToString("\n\n") }
-    if (head != null && color == cSecondary) { if (head.findViewWithTag<View>("help") == null) head.addView(helpIcon(title, all)); return }
-    host.addView(moreLine(first, color) { showHelp(title, all()) })
+    val title = (lastHeader?.getChildAt(0) as? TextView)?.text?.toString()?.takeIf { it.isNotBlank() } ?: "More"
+    host.addView(moreLine(first, color) { showHelp(title, s) })
+}
+
+/** Help from [HelpTexts] by key, where it is called: its first sentence and "More ›". */
+internal fun MainActivity.help(key: String) {
+    val e = HelpTexts.entry(key) ?: return
+    val (first, _) = HelpText.split(e.text)
+    (curBody ?: root).addView(moreLine(first, cSecondary) { showHelp(e.title, e.text) })
 }
 
 /** "First sentence.  More ›": the whole line is the tap target. */
@@ -257,12 +253,19 @@ internal fun MainActivity.helpIcon(title: String, text: () -> String): View = an
         android.widget.FrameLayout.LayoutParams(dp(20), dp(20)).apply { gravity = Gravity.CENTER })
 }
 
-/** One sentence, with More for the rest. */
+/** One sentence, with More for the rest. Never a dead tap: with no text, or if the dialog can't open, it says so. */
 internal fun MainActivity.showHelp(title: String, text: String) {
-    val (first, rest) = HelpText.split(text)
-    val b = AlertDialog.Builder(this, dialogTheme).setTitle(title).setMessage(first).setPositiveButton("OK", null)
-    if (rest.isNotEmpty()) b.setNeutralButton("More") { _, _ -> showText(title, text) }
-    b.display()
+    val body = text.trim().ifEmpty { "No help is written for this yet." }
+    val (first, rest) = HelpText.split(body)
+    try {
+        if (isFinishing || isDestroyed) return
+        val b = AlertDialog.Builder(this, dialogTheme).setTitle(title).setMessage(first).setPositiveButton("OK", null)
+        if (rest.isNotEmpty()) b.setNeutralButton("More") { _, _ -> showText(title, body) }
+        b.display()
+    } catch (e: Throwable) {
+        try { CrashLog.record(this, e) } catch (x: Throwable) { }
+        toast(first)
+    }
 }
 
 /** Pills that wrap onto as many lines as needed, so a long list of apps takes a few lines, not a screen. */
@@ -588,7 +591,7 @@ internal fun MainActivity.toggleRow(s: Settings, key: String, subtitle: String? 
     }
 }
 
-internal fun MainActivity.header(text: String, action: String? = null, actionColor: Int = cBlue, onAction: (() -> Unit)? = null) {
+internal fun MainActivity.header(text: String, action: String? = null, actionColor: Int = cBlue, help: String? = null, onAction: (() -> Unit)? = null) {
     val row = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -599,6 +602,8 @@ internal fun MainActivity.header(text: String, action: String? = null, actionCol
             if (onAction != null) { setPadding(dp(14), dp(10), 0, dp(10)); isClickable = true; setOnClickListener { onAction() } }
         })
     }
+    // An info icon only where a help key is given, and only if that key has text (a test checks every one does).
+    help?.let { HelpTexts.entry(it) }?.let { e -> row.addView(helpIcon(e.title) { e.text }) }
     root.addView(row)
     lastHeader = row
 }
