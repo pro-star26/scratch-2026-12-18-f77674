@@ -45,5 +45,8 @@
   {"line": "session deep 50m strict break 5m every 25m block reddit.com", "ok": true, "means": "a strict session with regular breaks (loosening still refused during one)"},
   {"line": "session study when calendar \"Study\" block reddit.com", "ok": true, "means": "a session that runs while a calendar event titled with Study runs"},
   {"line": "session meetings 2h when calendar", "ok": true, "means": "a session during any calendar event, at most 2 hours"},
-  {"line": "session deep 50m break every 25m", "ok": false, "means": "a break with no length"}
+  {"line": "session deep 50m break every 25m", "ok": false, "means": "a break with no length"},
+  {"line": "session study strict block reddit.com when calendar \"Study\"", "ok": true, "means": "the calendar part may also come last, as the Pixel app writes it"},
+  {"line": "session exam strict only app:Calculator when calendar \"Exam\"", "ok": true, "means": "kept for Android: a session that allows only some apps"},
+  {"line": "session deep strict block reddit.com", "ok": false, "means": "no length and no calendar event"}
 ]

@@ -1075,6 +1075,22 @@ public enum RuleParser {
         guard isSessionName(name), !reserved.contains(name) else { throw RuleError(usage) }
         var minutes: Int?
         var rest = Array(tokens[2...])
+        // `when calendar "word"` may also come last, after `block …` (the Pixel app writes it there).
+        var calendar: CalendarMatch?
+        if let at = rest.indices.last(where: { rest[$0].lowercased() == "when" }), at + 1 < rest.count,
+           rest[at + 1].lowercased() == "calendar", rest.count - at <= 3, rest.first?.lowercased() != "when" {
+            let tail = Array(rest[(at + 2)...])
+            if tail.isEmpty || tail[0].hasPrefix("\"") {
+                var word: String?
+                if let quoted = tail.first {
+                    let w = unquote(quoted).trimmingCharacters(in: .whitespaces)
+                    guard !w.isEmpty, w.count <= 40 else { throw RuleError("A calendar word is 1 to 40 characters.") }
+                    word = w
+                }
+                calendar = CalendarMatch(word: word)
+                rest.removeSubrange(at...)
+            }
+        }
         // Same range as the Pixel app: 1 minute to 24 hours, and a longer length is refused rather than cut down.
         if let first = rest.first, !["strict", "start", "break", "when", "only", "block"].contains(first.lowercased()) {
             guard let m = parseDuration(first, max: 24 * 60 + 1), (1...(24 * 60)).contains(m) else {
@@ -1084,7 +1100,6 @@ public enum RuleParser {
             rest.removeFirst()
         }
         var strict = false, start: Int?, startDays: [Int]?, breakMinutes: Int?, breakEvery: Int?
-        var calendar: CalendarMatch?
         // Options in any order before `block`: strict, start 09:00 [days], break 5m [every 25m], when calendar "word".
         optionLoop: while let option = rest.first?.lowercased() {
             switch option {
@@ -1107,7 +1122,7 @@ public enum RuleParser {
                     rest.removeFirst(2)
                 }
             case "when":
-                guard rest.count >= 2, rest[1].lowercased() == "calendar" else {
+                guard rest.count >= 2, rest[1].lowercased() == "calendar", calendar == nil else {
                     throw RuleError("A `session` is started by hand, with `start 09:00` or with `when calendar \"Study\"`. Use `when focus \(name)` on other lines to make them depend on it.")
                 }
                 rest.removeFirst(2)

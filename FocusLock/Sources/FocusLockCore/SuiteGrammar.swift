@@ -178,6 +178,15 @@ public enum SuiteGrammar {
         }
         var hasOnly = false, hasCalendar = false
         var strict = false, hasBreak = false, hasEvery = false
+        // `when calendar "word"` may also come last, after `only …` / `block …`.
+        if let at = rest.indices.last(where: { rest[$0].lowercased() == "when" }), at > 0, at + 1 < rest.count,
+           rest[at + 1].lowercased() == "calendar", rest.count - at <= 3 {
+            let tail = Array(rest[(at + 2)...])
+            if tail.isEmpty || (tail[0].count >= 3 && tail[0].hasPrefix("\"") && tail[0].hasSuffix("\"")) {
+                hasCalendar = true
+                rest.removeSubrange(at...)
+            }
+        }
         while let next = rest.first?.lowercased() {
             switch next {
             case "strict": strict = true; rest.removeFirst()
@@ -197,7 +206,7 @@ public enum SuiteGrammar {
                 }
                 hasBreak = true
             case "when":
-                guard rest.count >= 2, rest[1].lowercased() == "calendar" else { return nil }
+                guard rest.count >= 2, rest[1].lowercased() == "calendar", !hasCalendar else { return nil }
                 rest.removeFirst(2)
                 if let w = rest.first, w.hasPrefix("\"") { guard w.count >= 3, w.hasSuffix("\"") else { return nil }; rest.removeFirst() }
                 hasCalendar = true
