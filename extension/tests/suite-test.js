@@ -1,4 +1,5 @@
 var self = this;
+load(arguments[0] + "/clock.js");
 load(arguments[0] + "/suite-core.js");
 var S = self.FFSSuite, fails = 0, n = 0;
 function eq(name, got, want) { n++; var g = JSON.stringify(got), w = JSON.stringify(want); if (g !== w) { fails++; print("FAIL " + name + "\n  got  " + g + "\n  want " + w); } }
@@ -88,12 +89,48 @@ var pd = S.parseDevice(S.deviceFile(dev, T0));
 eq("device round trip", [pd.id, pd.kind, pd.downtime, pd.at], ["ab12", "edge", true, T0]);
 eq("device file name", S.deviceFileName("ab/../12"), "device-ab12.json");
 eq("row downtime", S.deviceRow(pd, T0 + 60000, "zz").state, "downtime");
-eq("row stale after 15 min", [S.deviceRow(pd, T0 + 16 * 60000, "zz").state, S.deviceRow(pd, T0 + 16 * 60000, "zz").seen], ["stale", "not seen for 16 min"]);
+eq("row stale after 15 min", [S.deviceRow(pd, T0 + 16 * 60000, "zz").state, S.deviceRow(pd, T0 + 16 * 60000, "zz").seen], ["stale", "not seen for 16 m"]);
 eq("row self", S.deviceRow(pd, T0, "ab12").name, "Edge on Mac (this browser)");
 var lk = S.parseDevice(S.deviceFile(Object.assign({}, dev, { locked: true, lockUntil: T0 + 600000 }), T0));
 eq("row locked", S.deviceRow(lk, T0 + 1000, "").state, "locked");
 eq("row lock ended", S.deviceRow(lk, T0 + 700000, "").state, "downtime");
 eq("bad device", S.parseDevice('{"format":"ffs-device","version":1}'), null);
 eq("unknown kind", S.parseDevice('{"format":"ffs-device","version":1,"id":"q","kind":"toaster"}').kind, "other");
+
+
+// ---- lock.json session (SUITE-SPEC.md §9): kept through a round trip; here it becomes a lock named after it
+var LS = S.parseLock(S.lockFile({ id: "S1", from: "px", until: T0 + 3000000, reason: "", session: { name: "Deep work", minutes: 50, strict: true } }));
+eq("session round trip", LS.session, { name: "Deep work", minutes: 50, strict: true });
+var stS = S.applyLock(null, LS, T0);
+eq("an unknown session applies as a lock with its name as the reason", [stS.until, stS.reason], [T0 + 3000000, "Deep work"]);
+eq("a bad session is left out, the lock still applies", S.parseLock('{"format":"ffs-lock","version":1,"id":"z","until":"2030-01-01T00:00:00Z","session":{"minutes":5}}').session, undefined);
+eq("a session can't shorten a running lock", S.applyLock(st, { id: "S2", from: "x", until: T0 + 60000, reason: "", session: { name: "Short", minutes: 1, strict: false } }, T0).until, T0 + 3600000);
+eq("newLock with a session", S.newLock("dev", T0, 50, "", function () { return 1; }, { name: "Deep work", minutes: 50, strict: true }).session.name, "Deep work");
+eq("plain locks write no session", JSON.parse(S.lockFile({ id: "a", from: "b", until: T0, reason: "" })).session, undefined);
+
+// ---- days in the device file, and History's "This week, all devices"
+var N = new Date(2026, 11, 19, 15, 0).getTime(), k0 = S.dayKeyOf(N), k1 = S.dayKeyOf(N - 86400000);
+var hist = {}; hist[k0] = { secs: { "a.com": 1800, "b.com@week": 999 }, strikes: { "a.com": 3, "b.com": 2 } }; hist[k1] = { s: 600, k: 1 };
+var md = S.myDays(hist, [{ s: N - 3600000, e: N - 600000 }, { s: N - 86400000 - 1200000, e: N - 86400000 }], N);
+eq("my days: 7 of them", Object.keys(md).length, 7);
+eq("my days today", md[k0], { focusMinutes: 50, blocked: 5, limitedMinutes: 30 });
+eq("my days yesterday (old record shape)", md[k1], { focusMinutes: 20, blocked: 1, limitedMinutes: 10 });
+var dd = S.parseDevice(S.deviceFile(Object.assign({}, dev, { days: md }), N));
+eq("days round trip", dd.days[k0], { focusMinutes: 50, blocked: 5, limitedMinutes: 30 });
+eq("bad days dropped", S.cleanDays({ "x": { blocked: 1 }, "2026-12-19": { blocked: -4, focusMinutes: "7", limitedMinutes: 1e9 } }), { "2026-12-19": { focusMinutes: 7, blocked: 0, limitedMinutes: 0 } });
+var other = { id: "px", name: "Pixel", kind: "android", days: {} }; other.days[k0] = { focusMinutes: 10, blocked: 2, limitedMinutes: 5 }; other.days["2026-11-01"] = { focusMinutes: 999, blocked: 999, limitedMinutes: 999 };
+var wk = S.weekAll([dd, other, { id: "q", name: "Old", kind: "mac" }], N);
+eq("week all devices: total", wk.total, { focusMinutes: 80, blocked: 8, limitedMinutes: 45 });
+eq("week all devices: rows (devices without days left out)", wk.rows.map(function (r) { return [r.name, r.blocked]; }), [["Edge on Mac", 6], ["Pixel", 2]]);
+
+// ---- status at a glance (SUITE-SPEC.md §8)
+eq("free", S.glance({}, T0), { state: "free", word: "Free", tone: "muted", until: null, left: null });
+eq("locked by lock everywhere", S.glance({ lockUntil: T0 + 600000, waitingUntil: T0 + 60000 }, T0).state, "locked");
+eq("locked: time to the latest end", S.glance({ lockUntil: T0 + 600000, downtimeUntil: T0 + 900000 }, T0).left, 900000);
+eq("locked with no known end", S.glance({ ruleLockUntil: Infinity }, T0).left, null);
+eq("waiting", S.glance({ waitingUntil: T0 + 120000 }, T0), { state: "waiting", word: "Waiting", tone: "orange", until: T0 + 120000, left: 120000 });
+eq("waiting for a partner (no time)", S.glance({ waiting: true }, T0).state, "waiting");
+eq("ended things are free", S.glance({ lockUntil: T0 - 1, sessionUntil: T0 }, T0).state, "free");
+eq("firstOff", [S.firstOff(function (t) { return t < T0 + 150000; }, T0, 3600000, 60000), S.firstOff(function () { return false; }, T0, 1, 1), S.firstOff(function () { return true; }, T0, 120000, 60000)], [T0 + 180000, 0, Infinity]);
 
 print(n + " checks, " + fails + " failed");

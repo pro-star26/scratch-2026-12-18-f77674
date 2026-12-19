@@ -3,17 +3,8 @@
 // ---- when does a block end? Looks forward minute by minute (up to 8 days) with the same rule engine that
 // blocked the page. Returns { at, left } or null when it can't say (no time condition, or it depends on
 // usage / strikes / AI checks, which can't be predicted).
-function ffsFmtLeft(ms) {
-  const mins = Math.max(1, Math.round(ms / 60000));
-  const d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60;
-  return d > 0 ? d + "d " + h + "h" : h > 0 ? h + "h " + m + "m" : m + "m";
-}
-function ffsFmtAt(at, now) {
-  const d = new Date(at), n = new Date(now);
-  const time = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
-  if (d.toDateString() === n.toDateString()) return time;
-  return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + " " + time;
-}
+function ffsFmtLeft(ms) { return FFSFormat.left(ms); }
+function ffsFmtAt(at, now) { return FFSFormat.when(at, now); }
 function ffsFirstOff(isOn, now, horizonMs, stepMs) {
   let t = Math.floor(now / stepMs) * stepMs + stepMs;
   for (; t <= now + horizonMs; t += stepMs) if (!isOn(t)) return t;
@@ -70,7 +61,7 @@ async function ffsBlockDetails(inner, ruleNote, beforeEl) {
     const note = String(ruleNote || "");
     const dm = /\bdelay\s+(\d+)\s*(s|m|h)\b/i.exec(note);
     if (dm) secs = Number(dm[1]) * ({ s: 1, m: 60, h: 3600 })[dm[2].toLowerCase()];
-    const fmt = (s) => s >= 3600 ? Math.round(s / 360) / 10 + " hours" : s >= 60 ? Math.round(s / 60) + " minutes" : s + " seconds";
+    const fmt = (s) => FFSFormat.dur(s);
     const lines = [];
     if (note) {
       const clean = note.split("  |  ")[0];

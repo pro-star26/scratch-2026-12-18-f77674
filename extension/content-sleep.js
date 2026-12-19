@@ -120,11 +120,7 @@
     document.documentElement.appendChild(host);
   }
 
-  function clockText(ms) {
-    const t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
-    const two = (n) => String(n).padStart(2, "0");
-    return h >= 48 ? Math.floor(h / 24) + "d " + (h % 24) + "h" : h > 0 ? h + ":" + two(m) + ":" + two(s) : two(m) + ":" + two(s);
-  }
+  function clockText(ms) { return FFSFormat.dur(Math.ceil(Math.max(0, ms) / 1000)); }
 
   function updateText(st, now) {
     if (!subEl) return;

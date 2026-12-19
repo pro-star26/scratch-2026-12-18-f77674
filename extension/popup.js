@@ -3,7 +3,7 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const T = FFSRulesText, L = FFSLimits;
-  const fmt = (s) => { const m = Math.round(s / 60); return m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + "m"; };
+  const fmt = (s) => FFSFormat.mins(Math.round(s / 60));
   const now = Date.now();
   $("today").textContent = new Date(now).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" });
 
@@ -15,7 +15,7 @@
 
   // numbers
   const t = L.dayTotals(history[L.dayKey(now)]);
-  $("s-time").textContent = t.secs ? fmt(t.secs) : "0m";
+  $("s-time").textContent = fmt(t.secs || 0);
   $("s-blocks").textContent = String(t.strikes);
   try { $("s-streak").textContent = String(L.buildLong(history, now).currentStreak); } catch (e) { $("s-streak").textContent = "–"; }
 

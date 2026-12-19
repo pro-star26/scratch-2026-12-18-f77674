@@ -212,17 +212,7 @@
     });
   }
 
-  function formatDuration(ms) {
-    const totalMin = Math.max(0, Math.ceil(ms / 60000));
-    const h = Math.floor(totalMin / 60);
-    const m = totalMin % 60;
-    if (h >= 24) {
-      const dd = Math.floor(h / 24);
-      return dd + "d " + (h % 24) + "h";
-    }
-    if (h > 0) return h + "h " + pad2(m) + "m";
-    return m + "m";
-  }
+  function formatDuration(ms) { return typeof FFSFormat !== "undefined" ? FFSFormat.mins(Math.max(0, Math.ceil(ms / 60000))) : Math.ceil(ms / 60000) + " m"; }
 
   const api = {
     MAX_ENTRIES, MAX_ONE_OFF_MS, HORIZON_DAYS, DAY_NAMES, DISPLAY_ORDER,

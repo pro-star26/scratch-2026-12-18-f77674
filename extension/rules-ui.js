@@ -126,7 +126,9 @@ function renderChanges() {
     btn.textContent = "Cancel";
     btn.addEventListener("click", () => cancelPending(item.id));
     const row = changeRow(item.action === "add" ? "will add" : "will remove", item.action === "add" ? "add" : "remove",
-      item.value + "   — at " + formatWhen(effDue(item)) + (item.reason ? "   (reason: " + item.reason + ")" : "") + (typeof partnerCfg !== "undefined" && partnerCfg && FFSPartner.holdingReason(item, Date.now(), partnerCfg) ? "   \u2014 " + FFSPartner.holdingReason(item, Date.now(), partnerCfg) + " (Global tab)" : ""), btn);
+      item.value + (item.reason ? "   (reason: " + item.reason + ")" : ""), btn);
+    const w = document.createElement("span"); w.className = "ffs-wait-when"; w.textContent = waitWords(item);
+    row.insertBefore(w, btn);
     container.appendChild(row);
   });
   if (!waiting.length) emptyNote(container, "Nothing is waiting.");
@@ -281,24 +283,14 @@ function renderChanges() {
   }
 }
 
-function formatDuration(sec) {
-  sec = Math.round(sec);
-  if (sec < 60) return sec + "s";
-  if (sec < 3600) return Math.round(sec / 60) + "m";
-  const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
-  return h + "h" + (m ? m + "m" : "");
-}
+// durations and times: the one formatter (FFSFormat in clock.js, SUITE-SPEC.md §8)
+function formatDuration(sec) { return FFSFormat.dur(sec); }
 
 // ---------- Report (history of the last weeks) ----------
 let reportOffset = 0;
 let reportLast = null;
 
-function fmtDur(sec) {
-  const m = Math.round(sec / 60);
-  if (m < 1) return sec > 0 ? "<1 min" : "0 min";
-  if (m < 60) return m + " min";
-  return Math.floor(m / 60) + "h" + (m % 60 ? " " + (m % 60) + "m" : "");
-}
+function fmtDur(sec) { return sec > 0 && sec < 60 ? "1 m" : FFSFormat.mins(Math.round(sec / 60)); }
 function fmtHour(h) { return (h < 10 ? "0" : "") + h + ":00"; }
 
 function statCard(value, label, delta, worseWhenUp) {
@@ -338,7 +330,7 @@ async function renderReport() {
   body.innerHTML = "";
   let hadLog = false; try { hadLog = ((await chrome.storage.local.get("ffs_change_log")).ffs_change_log || []).length > 0; } catch (e) { /* ignore */ }
   if (!Object.keys(history).length && !hadLog && window.ffsEmptyCard) {
-    body.appendChild(ffsEmptyCard("Nothing recorded yet. Block screens and time on the sites you watch show up here once a rule has been running while you browse.", [["Add a rule", () => ffsStartSimple("block")]]));
+    body.appendChild(ffsEmptyCard("Nothing recorded yet.", ["Add rule", () => ffsStartSimple("block")]));
     return;
   }
 
@@ -546,7 +538,7 @@ function planRulesSave() {
 async function commitRulesSave(plan, reason) {
   const diff = plan.diff, oldLines = plan.oldLines;
   hideRulesPreview();
-  try { await chrome.storage.local.set({ ffs_prev_save_v1: { lines: oldLines.slice(), at: Date.now() } }); if (window.ffsRevertBar) setTimeout(window.ffsRevertBar, 300); } catch (e) { /* ignore */ }
+  try { await chrome.storage.local.set({ ffs_prev_save_v1: { lines: oldLines.slice(), at: Date.now() } }); } catch (e) { /* ignore */ }
   // Apply the instant (tightening) edits to the stored lines.
   let lines = oldLines.slice();
   diff.removes.filter((x) => x.instant).forEach((x) => { const i = lines.indexOf(x.line); if (i !== -1) lines.splice(i, 1); });
@@ -575,7 +567,8 @@ async function commitRulesSave(plan, reason) {
   }
   rulesDirty = false;
   const instant = diff.adds.filter((x) => x.instant).length + diff.removes.filter((x) => x.instant).length;
-  if (!refused) flashStatus("Saved." + (instant ? " " + instant + " instant." : "") + (queued ? " " + queued + " waiting for the delay." : ""), 5000);
+  // Undo loads the version before as an unsaved edit: saving it goes through the same delays
+  if (!refused) flashStatus("Saved." + (instant ? " " + instant + " instant." : "") + (queued ? " " + queued + " waiting for the delay." : ""), 8000, false, { label: "Undo", run: revertLastSave });
   await refresh();
 }
 
@@ -599,12 +592,7 @@ function needsPreview(diff) {
 function waitNote(x) {
   return waitText(x.delaySeconds) + (x.frictionSeconds ? " (includes a " + waitText(x.frictionSeconds) + " cooldown before the delay starts)" : "");
 }
-function waitText(sec) {
-  const m = Math.round(sec / 60);
-  if (m < 60) return m + " min";
-  const h = m / 60;
-  return h < 48 ? (Math.round(h * 10) / 10) + " h" : Math.round(h / 24) + " days";
-}
+function waitText(sec) { return FFSFormat.dur(sec); }
 // "Go back to the version before the last save": puts those lines in the editor as an UNSAVED edit.
 // Saving it is an ordinary save, so anything that loosens still waits out its delay (this is not a way round it).
 async function revertLastSave() {
@@ -868,14 +856,7 @@ async function whyInto(parent, now) {
     sec.appendChild(d);
   });
 }
-function formatLeft(ms) {
-  const m = Math.max(0, Math.round(ms / 60000));
-  if (m < 60) return m + " min";
-  const h = Math.floor(m / 60), mm = m % 60;
-  if (h < 48) return h + "h" + (mm ? " " + mm + "m" : "");
-  const d = Math.round(h / 24);
-  return d > 400 ? "over a year" : d + " days";
-}
+function formatLeft(ms) { return ms > 400 * 86400000 ? "over a year" : FFSFormat.left(ms); }
 
 async function renderToday() {
   const out = document.getElementById("rules-today");
@@ -1057,7 +1038,7 @@ async function whoChecked(card, rules, now) {
     const b = document.createElement("b"); b.textContent = String(n); const s = document.createElement("span"); s.textContent = what; t.append(b, s); tiles.appendChild(t);
   });
   const note = document.createElement("div"); note.className = "ffs-muted";
-  note.textContent = "Last 7 days, this device." + (last ? " Last check: " + (last.who === "local" ? "local model" : "Claude") + " at " + new Date(last.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + "." : "");
+  note.textContent = "Last 7 days, this device." + (last ? " Last check: " + (last.who === "local" ? "local model" : "Claude") + " at " + FFSFormat.time(last.at) + "." : "");
   // what the local answers would have cost: this device's average Claude check, or a typical Haiku one
   let usd = 0, calls = 0;
   Object.values((spend && spend.days) || {}).forEach((d) => { usd += d.usd || 0; calls += d.calls || 0; });
@@ -1290,7 +1271,7 @@ async function runWhy() {
 
 // ---------- Focus session ----------
 const INTENT_KEY = "ffs_intent";
-function hhmm(ms) { const d = new Date(ms); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+function hhmm(ms) { return FFSFormat.time(ms); }
 async function getIntent() { try { return (await chrome.storage.local.get(INTENT_KEY))[INTENT_KEY] || null; } catch (e) { return null; } }
 async function renderIntent() {
   const form = document.getElementById("session-form");

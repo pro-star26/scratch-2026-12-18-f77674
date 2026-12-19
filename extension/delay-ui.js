@@ -4,17 +4,13 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
-  const PRESETS = [[0, "None"], [600, "10 min"], [3600, "1 hour"], [21600, "6 hours"], [86400, "1 day"], [604800, "1 week"]];
+  const PRESETS = [0, 600, 3600, 21600, 86400, 604800].map((s) => [s, s ? FFSFormat.dur(s) : "None"]);
   const UNITS = [[60, "minutes"], [3600, "hours"], [86400, "days"]];
   const cards = [];
   function words(s) {
     s = Number(s) || 0;
     if (!s) return "No delay";
-    const n = (v, u) => v + " " + u + (v === 1 ? "" : "s");
-    if (s % 86400 === 0) return n(s / 86400, "day");
-    if (s % 3600 === 0) return n(s / 3600, "hour");
-    if (s % 60 === 0) return n(s / 60, "minute");
-    return n(s, "second");
+    return FFSFormat.dur(s);
   }
   const current = () => { const i = $("rules-delay"); return i && i.dataset.saved !== undefined ? Number(i.dataset.saved) : Number(i && i.value) || 0; };
   async function stored() {

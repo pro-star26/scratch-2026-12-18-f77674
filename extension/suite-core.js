@@ -122,10 +122,22 @@
     if (!isObj(j) || j.format !== "ffs-lock" || typeof j.version !== "number" || j.version > 1) return null;
     var until = parseTime(j.until);
     if (until === null || typeof j.id !== "string" || !j.id || j.id.length > 100) return null;
-    return { id: j.id, from: typeof j.from === "string" ? j.from.slice(0, 100) : "", until: until, reason: typeof j.reason === "string" ? j.reason.slice(0, 200) : "" };
+    var out = { id: j.id, from: typeof j.from === "string" ? j.from.slice(0, 100) : "", until: until, reason: typeof j.reason === "string" ? j.reason.slice(0, 200) : "" };
+    var s = parseSession(j.session);
+    if (s) out.session = s;
+    return out;
+  }
+  // lock.json's optional session (SUITE-SPEC.md §9): { name, minutes, strict }. Anything malformed is left out,
+  // which only drops the name: the lock itself still applies.
+  function parseSession(s) {
+    if (!isObj(s) || typeof s.name !== "string" || !s.name.trim()) return null;
+    var m = Number(s.minutes);
+    return { name: s.name.trim().slice(0, 40), minutes: m >= 1 && m <= 1440 ? Math.round(m) : null, strict: s.strict === true };
   }
   function lockFile(lock) {
-    return JSON.stringify({ format: "ffs-lock", version: 1, id: lock.id, from: lock.from, until: iso(lock.until), reason: lock.reason || "" }, null, 2) + "\n";
+    var o = { format: "ffs-lock", version: 1, id: lock.id, from: lock.from, until: iso(lock.until), reason: lock.reason || "" };
+    if (lock.session && lock.session.name) o.session = { name: lock.session.name, minutes: lock.session.minutes, strict: !!lock.session.strict };
+    return JSON.stringify(o, null, 2) + "\n";
   }
   // Apply a lock to this device's lock state. Returns the new state, or null when nothing changes. A lock already
   // applied is never applied twice, one that has ended is ignored, and a lock never shortens the current one.
@@ -136,15 +148,22 @@
     if (!(lock.until > nowMs)) return null;
     var until = Math.min(lock.until, nowMs + MAX_LOCK_MS);
     var cur = typeof state.until === "number" && state.until > nowMs ? state.until : 0;
-    var next = { until: Math.max(cur, until), id: lock.id, from: lock.from, reason: until >= cur ? lock.reason : (state.reason || lock.reason), applied: applied.concat(lock.id).slice(-50) };
+    // This browser has no named sessions (the Pixel's `session` lines are "not on this device" here), so a lock that
+    // carries one applies as a plain lock with the session's name as its reason. Tightening only, like any lock.
+    var why = lock.session && lock.session.name ? lock.session.name : lock.reason;
+    var next = { until: Math.max(cur, until), id: lock.id, from: lock.from, reason: until >= cur ? why : (state.reason || why), applied: applied.concat(lock.id).slice(-50) };
+    if (lock.session && until >= cur) next.session = lock.session;
     return next;
   }
   function lockedUntil(state, nowMs) {
     return isObj(state) && typeof state.until === "number" && state.until > nowMs ? state.until : 0;
   }
-  function newLock(fromId, nowMs, mins, reason, rand) {
+  function newLock(fromId, nowMs, mins, reason, rand, session) {
     var m = Math.max(1, Math.min(Number(mins) || 0, MAX_LOCK_MS / 60000));
-    return { id: uuid(rand), from: fromId, until: nowMs + Math.round(m * 60000), reason: String(reason || "").slice(0, 200) };
+    var l = { id: uuid(rand), from: fromId, until: nowMs + Math.round(m * 60000), reason: String(reason || "").slice(0, 200) };
+    var s = parseSession(session);
+    if (s) l.session = s;
+    return l;
   }
   function uuid(rand) {
     var b = new Array(16);
@@ -162,8 +181,73 @@
       format: "ffs-device", version: 1, id: d.id, name: d.name, kind: d.kind, app: d.app, at: iso(nowMs),
       locked: !!d.locked, lockUntil: d.lockUntil ? iso(d.lockUntil) : null, reason: d.reason || "",
       downtime: !!d.downtime, protection: d.protection === "off" || d.protection === "warn" ? d.protection : "ok",
-      focusSession: d.focusSession ? iso(d.focusSession) : null
+      focusSession: d.focusSession ? iso(d.focusSession) : null,
+      days: cleanDays(d.days)
     }, null, 2) + "\n";
+  }
+  // `days` (SUITE-SPEC.md §9): the last 7 days, { "2026-12-19": { focusMinutes, blocked, limitedMinutes } }
+  function cleanDays(days) {
+    var out = {};
+    if (!isObj(days)) return out;
+    Object.keys(days).filter(function (k) { return /^\d{4}-\d{2}-\d{2}$/.test(k) && isObj(days[k]); }).sort().slice(-7).forEach(function (k) {
+      var n = function (v) { v = Math.round(Number(v)); return v > 0 && v < 100000 ? v : 0; };
+      out[k] = { focusMinutes: n(days[k].focusMinutes), blocked: n(days[k].blocked), limitedMinutes: n(days[k].limitedMinutes) };
+    });
+    return out;
+  }
+  function dayKeyOf(ms) { var d = new Date(ms); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  // This browser's last 7 days from its history ({ day: { secs: {site: s}, strikes: {site: n} } }) and its focus
+  // sessions ([{ s: start, e: end }]). Time on watched sites counts as limitedMinutes.
+  function myDays(history, sessions, nowMs) {
+    var out = {}, sum = function (o) { var t = 0; for (var k in (o || {})) if (k.indexOf("@") === -1) t += Number(o[k]) || 0; return t; };
+    for (var i = 6; i >= 0; i--) {
+      var t = nowMs - i * 86400000, key = dayKeyOf(t), d = new Date(t);
+      var from = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), to = from + 86400000;
+      var rec = (history || {})[key] || {}, focus = 0;
+      (sessions || []).forEach(function (x) { var a = Math.max(from, x.s), b = Math.min(to, x.e, nowMs); if (b > a) focus += b - a; });
+      out[key] = { focusMinutes: Math.round(focus / 60000), blocked: "k" in rec ? rec.k || 0 : sum(rec.strikes), limitedMinutes: Math.round(("s" in rec ? rec.s || 0 : sum(rec.secs)) / 60) };
+    }
+    return out;
+  }
+  // History > "This week, all devices": every device's last 7 days added up, with one row per device
+  function weekAll(devices, nowMs) {
+    var keys = {};
+    for (var i = 0; i < 7; i++) keys[dayKeyOf(nowMs - i * 86400000)] = 1;
+    var zero = function () { return { focusMinutes: 0, blocked: 0, limitedMinutes: 0 }; };
+    var total = zero(), rows = [];
+    (devices || []).forEach(function (d) {
+      var r = zero(), any = false;
+      Object.keys(d.days || {}).forEach(function (k) {
+        if (!keys[k]) return;
+        any = true;
+        ["focusMinutes", "blocked", "limitedMinutes"].forEach(function (f) { r[f] += d.days[k][f] || 0; total[f] += d.days[k][f] || 0; });
+      });
+      if (any) rows.push({ id: d.id, name: d.name, kind: d.kind, focusMinutes: r.focusMinutes, blocked: r.blocked, limitedMinutes: r.limitedMinutes });
+    });
+    return { total: total, rows: rows };
+  }
+
+  // ---------- status at a glance (SUITE-SPEC.md §8): free (muted), locked (red), waiting (orange) ----------
+  // The Today hero card and the toolbar badge both use this. Each input is an end time (ms), Infinity for "on with
+  // no known end", or 0/null for off. Locked beats waiting; time left is to the latest lock end.
+  function glance(s, nowMs) {
+    var on = function (t) { return typeof t === "number" && t > nowMs; };
+    var locks = [s.lockUntil, s.ruleLockUntil, s.downtimeUntil, s.sessionUntil].filter(on);
+    if (locks.length) {
+      var u = Math.max.apply(null, locks);
+      return { state: "locked", word: "Locked", tone: "red", until: isFinite(u) ? u : null, left: isFinite(u) ? u - nowMs : null };
+    }
+    if (on(s.waitingUntil) || s.waiting) {
+      var w = on(s.waitingUntil) && isFinite(s.waitingUntil) ? s.waitingUntil : null;
+      return { state: "waiting", word: "Waiting", tone: "orange", until: w, left: w ? w - nowMs : null };
+    }
+    return { state: "free", word: "Free", tone: "muted", until: null, left: null };
+  }
+  // the first moment (stepping by stepMs, up to horizonMs ahead) when isOn(t) is false; Infinity if never
+  function firstOff(isOn, nowMs, horizonMs, stepMs) {
+    if (!isOn(nowMs)) return 0;
+    for (var t = Math.floor(nowMs / stepMs) * stepMs + stepMs; t <= nowMs + horizonMs; t += stepMs) if (!isOn(t)) return t;
+    return Infinity;
   }
   function parseDevice(text) {
     var j;
@@ -175,16 +259,17 @@
       kind: KINDS.indexOf(j.kind) !== -1 ? j.kind : "other", app: typeof j.app === "string" ? j.app.slice(0, 60) : "",
       at: at, locked: j.locked === true, lockUntil: parseTime(j.lockUntil), reason: typeof j.reason === "string" ? j.reason.slice(0, 200) : "",
       downtime: j.downtime === true, protection: ["ok", "warn", "off"].indexOf(j.protection) !== -1 ? j.protection : "ok",
-      focusSession: parseTime(j.focusSession)
+      focusSession: parseTime(j.focusSession),
+      days: cleanDays(j.days)
     };
   }
+  // "16 m", "3 h", "2 d 4 h": the suite's duration words (FFSFormat in clock.js), to the minute
   function ago(ms) {
     var m = Math.max(0, Math.round(ms / 60000));
     if (m < 1) return "just now";
-    if (m < 60) return m + " min";
-    var h = Math.round(m / 60);
-    if (h < 48) return h + " h";
-    return Math.round(h / 24) + " days";
+    var F = root.FFSFormat;
+    if (F) return F.mins(m);
+    return m < 60 ? m + " m" : Math.floor(m / 60) + " h";
   }
   // What one row of Today > All devices says. state: "locked" (red), "downtime" (orange), "fine" (green), "stale" (grey)
   function deviceRow(d, nowMs, selfId) {
@@ -216,7 +301,6 @@
   var SETTING_RULES = {
     theme: { kind: "lww" },
     accent: { kind: "lww" },
-    toolbar: { kind: "lww" },
     quickActions: { kind: "lww" },
     notify: { kind: "protect", weakens: notifyWeakens },
     partner: { kind: "tighten", weakens: partnerWeakens }
@@ -272,6 +356,7 @@
     parseSettingsFile: parseSettingsFile, settingsFile: settingsFile, mergeDelays: mergeDelays, mergeSettings: mergeSettings,
     parseLock: parseLock, lockFile: lockFile, applyLock: applyLock, lockedUntil: lockedUntil, newLock: newLock, uuid: uuid,
     deviceFileName: deviceFileName, deviceFile: deviceFile, parseDevice: parseDevice, deviceRow: deviceRow, ago: ago,
+    glance: glance, firstOff: firstOff, myDays: myDays, weekAll: weekAll, cleanDays: cleanDays, dayKeyOf: dayKeyOf,
     notifyWeakens: notifyWeakens, partnerWeakens: partnerWeakens, guardRules: guardRules,
     lockedNow: function (nowMs) { return lockedUntil(cachedLock, typeof nowMs === "number" ? nowMs : Date.now()); },
     _setCachedLock: function (s) { cachedLock = s; }

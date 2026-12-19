@@ -776,19 +776,18 @@ let guardChain = Promise.resolve();
 // kept working, since that lives in the content scripts, not here),
 // that failure must not be able to take this down with it.
 
-// The toolbar button opens a quick panel (popup.html) unless the user chose "settings straight away"
-// (Appearance > Toolbar button). With the popup removed, clicking the button fires onClicked.
+// The toolbar button opens the quick panel (popup.html), which has "Open settings". 2.81 dropped the old
+// "settings straight away" choice (SUITE-SPEC.md §8: Look holds only theme, accent and text size), so a saved
+// choice is ignored. With the popup removed, clicking the button would fire onClicked.
 chrome.action.onClicked.addListener(() => {
   chrome.runtime.openOptionsPage();
 });
 async function applyToolbarMode() {
   try {
-    const ui = ((await chrome.storage.local.get("ffs_ui_v1")).ffs_ui_v1) || {};
-    await chrome.action.setPopup({ popup: ui.toolbar === "settings" ? "" : "popup.html" });
+    await chrome.action.setPopup({ popup: "popup.html" });
   } catch (e) { /* ignore */ }
 }
 applyToolbarMode();
-try { chrome.storage.onChanged.addListener((c, a) => { if (a === "local" && c.ffs_ui_v1) applyToolbarMode(); }); } catch (e) { /* ignore */ }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message) return false;

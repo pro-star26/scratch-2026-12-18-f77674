@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Focus Filter Suite — Settings</title>
 <script src="theme.js"></script>
+<script src="look-core.js"></script>
 <script src="browser.js"></script>
 <style>
   html { color-scheme: light; }
@@ -382,9 +383,9 @@
 <body>
   <div class="ffs-theme" role="group" aria-label="Theme">
     <span>Theme:</span>
-    <button type="button" data-theme-choice="auto">Auto</button>
-    <button type="button" data-theme-choice="light">☀ Light</button>
-    <button type="button" data-theme-choice="dark">☾ Dark</button>
+    <button type="button" data-theme-choice="auto">System</button>
+    <button type="button" data-theme-choice="light">Light</button>
+    <button type="button" data-theme-choice="dark">Dark</button>
   </div>
   <h1>Focus Filter Suite — Settings</h1>
   <p class="intro">Everything is a rule: write what you want blocked, hidden, limited or checked, one line each. <strong>Tightening applies instantly; loosening waits</strong>, and each line can set its own wait with <code>delay</code>.</p>
@@ -446,7 +447,7 @@
       <div class="ffs-toggle-row">
         <label class="ffs-toggle-label"><input type="checkbox" id="toggle-youtube-useTranscripts"><span>Use video transcripts when filtering</span></label>
         <div id="toggle-youtube-useTranscripts-pending"></div>
-        <div class="hint">After the title/channel/description check, the video’s captions are also read and a sample (about 12,000 characters, spread across the whole video) is sent to Claude with your API key, so a video is judged on what it actually says. Needs an API key and a blocked-categories list; videos without captions are judged without one. Turning this on is instant, off is delayed.</div>
+        <div class="hint">Also reads the video’s captions. After the title/channel/description check, the video’s captions are also read and a sample (about 12,000 characters, spread across the whole video) is sent to Claude with your API key, so a video is judged on what it actually says. Needs an API key and a blocked-categories list; videos without captions are judged without one. Turning this on is instant, off is delayed.</div>
       </div>
     </div>
 
@@ -499,7 +500,7 @@
 
   <div class="ffs-tab-panel" data-tab="instagram" hidden>
     <h2>Instagram</h2>
-    <p class="intro">No AI classification here at all — purely structural blocking based on the page you're on, so no API key is needed for this tab to work. Each block is independently toggleable, same instant-on/delayed-off rule as everything else. Home feed is covered with a message in place; Reels, Explore, and Stories are blocked by redirecting away (and muting/stopping any video) the moment you land on one of those pages, so nothing plays even briefly in the background.</p>
+    <p class="intro">These blocks need no AI and no API key. No AI classification here at all — purely structural blocking based on the page you're on, so no API key is needed for this tab to work. Each block is independently toggleable, same instant-on/delayed-off rule as everything else. Home feed is covered with a message in place; Reels, Explore, and Stories are blocked by redirecting away (and muting/stopping any video) the moment you land on one of those pages, so nothing plays even briefly in the background.</p>
 
     <div class="warning">
       Instagram's page markup is deliberately obfuscated and changes often (more so than Reddit or YouTube), specifically to resist this kind of extension. The URL-based redirects above don't depend on that and should hold up well; hiding of nav icons (the Reels/Explore icons, the story tray) is best-effort CSS and more likely to need future adjustment if Instagram changes its layout.
@@ -549,7 +550,7 @@
 
   <div class="ffs-tab-panel" data-tab="snapchat" hidden>
     <h2>Snapchat</h2>
-    <p class="intro">No AI classification here — purely structural blocking based on the page you're on, same approach as Instagram, so no API key is needed for this tab to work. Each block is independently toggleable, same instant-on/delayed-off rule as everything else. Spotlight and Stories are blocked by redirecting away (and muting/stopping any video) the moment you land on one of those pages.</p>
+    <p class="intro">These blocks need no AI and no API key. No AI classification here — purely structural blocking based on the page you're on, same approach as Instagram, so no API key is needed for this tab to work. Each block is independently toggleable, same instant-on/delayed-off rule as everything else. Spotlight and Stories are blocked by redirecting away (and muting/stopping any video) the moment you land on one of those pages.</p>
 
     <div class="warning" data-b-only="chromium"><span data-b="snapchat">Edge is accepted by Snapchat on the web as it is, so nothing extra is needed to open it.</span></div>
     <div class="warning" data-b-only="firefox">
@@ -620,7 +621,7 @@
       <div class="ffs-toggle-row">
         <label class="ffs-toggle-label"><input type="checkbox" id="toggle-web-useContext"><span>Include URL path and page text in checks</span></label>
         <div id="toggle-web-useContext-pending"></div>
-        <div class="hint">Besides the site and title, each check also sends the URL path (plus search terms such as <code>q=…</code>, never other query values) and a short excerpt of the page’s text (meta description, headings, or the first ~300 characters; up to 500) to Claude with your API key, so vaguely titled pages and searches are still recognised. Skipped on pages with a password field. Allowlist a domain to exempt it entirely. Turning this on is instant, off is delayed.</div>
+        <div class="hint">Checks read a little more than the title. Besides the site and title, each check also sends the URL path (plus search terms such as <code>q=…</code>, never other query values) and a short excerpt of the page’s text (meta description, headings, or the first ~300 characters; up to 500) to Claude with your API key, so vaguely titled pages and searches are still recognised. Skipped on pages with a password field. Allowlist a domain to exempt it entirely. Turning this on is instant, off is delayed.</div>
       </div>
     </div>
 
@@ -707,7 +708,7 @@
     <div class="ffs-list-editor" id="editor-sleep-webAllowlist"><h3>Sleep allowlist (filter mode, allowlist-only)</h3></div>
 
     <div class="ffs-list-editor" id="editor-sleep-schedules"><h3>Schedules and downtimes</h3></div>
-    <div class="hint" style="margin-top:-12px;margin-bottom:20px">To change a schedule, add the new one (instant) and remove the old one (delayed) — there's deliberately no edit-in-place, since an edit could quietly shorten a downtime without the delay noticing.</div>
+    <div class="hint" style="margin-top:-12px;margin-bottom:20px">To change a schedule, add the new one and remove the old one. Adding is instant and removing is delayed: there's deliberately no edit-in-place, since an edit could quietly shorten a downtime without the delay noticing.</div>
 
     <div class="ffs-list-editor" id="sleep-oneoff">
       <h3>Start downtime now</h3>
@@ -1239,7 +1240,7 @@ use exams priority 2                  # groups don't take a priority</pre>
 
     <div class="ffs-shared" id="selftest-box">
       <label>Self-test</label>
-      <div class="hint" style="margin-top:0">Checks that your rules parse, a dummy block fires, sync has room, the AI is reachable (free local model only) and <span data-b="private">InPrivate windows</span> are allowed.</div>
+      <div class="hint" style="margin-top:0">Checks that everything is working. It tests that your rules parse, a dummy block fires, sync has room, the AI is reachable (free local model only) and <span data-b="private">InPrivate windows</span> are allowed.</div>
       <div style="margin-top:6px"><button type="button" id="selftest-run">Run self-test</button></div>
       <div id="selftest-out" style="margin-top:6px"></div>
     </div>
@@ -1260,7 +1261,7 @@ use exams priority 2                  # groups don't take a priority</pre>
     <div class="ffs-shared" id="partner-box">
       <label>Partner lock</label>
       <div class="hint" style="margin-top:0">
-        With this on, every loosening change (removing a block, raising a limit, shortening a delay, syncing a looser rule from another device) still needs <strong>a code that only your partner knows</strong>, after its normal delay. Your partner should type the code themselves, here, while you look away. Only a scrambled version is stored, never the code. Five wrong tries lock the box for 15 minutes.
+        Loosening also needs a code only your partner knows. With this on, every loosening change (removing a block, raising a limit, shortening a delay, syncing a looser rule from another device) still needs <strong>a code that only your partner knows</strong>, after its normal delay. Your partner should type the code themselves, here, while you look away. Only a scrambled version is stored, never the code. Five wrong tries lock the box for 15 minutes.
       </div>
       <div id="partner-off" style="margin-top:6px">
         <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -1303,7 +1304,7 @@ use exams priority 2                  # groups don't take a priority</pre>
     <div class="ffs-shared" id="notify-box">
       <label>Accountability messages</label>
       <div class="hint" style="margin-top:0">
-        Your partner gets a message on their phone when you queue a loosening change (with your reason), when it takes effect, when the partner lock or these settings change, when block screens pile up, and a summary once a week. Easiest: install the free <strong>ntfy</strong> app on your partner's phone, subscribe to the topic below, and press Use this topic. <strong>Anyone who knows the topic name can read the messages, so keep it long and private</strong> (the one made for you is random). You can also paste any https address that accepts a web request (Slack, Discord and IFTTT webhooks work).
+        Your partner hears about loosening changes. Your partner gets a message on their phone when you queue a loosening change (with your reason), when it takes effect, when the partner lock or these settings change, when block screens pile up, and a summary once a week. Easiest: install the free <strong>ntfy</strong> app on your partner's phone, subscribe to the topic below, and press Use this topic. <strong>Anyone who knows the topic name can read the messages, so keep it long and private</strong> (the one made for you is random). You can also paste any https address that accepts a web request (Slack, Discord and IFTTT webhooks work).
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">
         <select id="notify-kind" aria-label="How to send the message"><option value="ntfy">ntfy topic</option><option value="webhook">Web address (webhook)</option></select>
@@ -1348,14 +1349,14 @@ use exams priority 2                  # groups don't take a priority</pre>
           <button type="button" id="device-name-save" class="secondary">Save name</button>
         </div>
         <div class="hint" id="suite-status" style="margin-top:6px"></div>
-        <div class="hint">Also synced: your delay (longer wins at once, shorter waits), theme, accent, quick actions, messages to your partner (switching them off waits) and the partner lock (on only). Your GitHub token, the gist id, your AI key and AI setup stay on this device.</div>
+        <div class="hint">Sync also shares some settings. Also synced: your delay (longer wins at once, shorter waits), theme, accent, quick actions, messages to your partner (switching them off waits) and the partner lock (on only). Your GitHub token, the gist id, your AI key and AI setup stay on this device.</div>
       </div>
     </div>
 
   <div class="ffs-shared ffs-quiet" hidden>
     <label>Quiet hours</label>
     <div class="hint" style="margin-top:0">
-      During this window of the day you can't <em>start</em> any loosening change (removing a block, pausing, allowlisting, turning a block off, shortening a delay, clearing the key, importing a looser file) on any tab (Sleep is exempt by default — see the option below). Changes you started earlier still come due as normal, and tightening changes and cancelling are always allowed.
+      Loosening can't be started during this window. During this window of the day you can't <em>start</em> any loosening change (removing a block, pausing, allowlisting, turning a block off, shortening a delay, clearing the key, importing a looser file) on any tab (Sleep is exempt by default — see the option below). Changes you started earlier still come due as normal, and tightening changes and cancelling are always allowed.
     </div>
     <label class="ffs-toggle-label"><input type="checkbox" id="quiet-enabled"><span>Enable quiet hours</span></label>
     <label class="ffs-toggle-label"><input type="checkbox" id="quiet-block-start"><span>Don't allow starting loosening changes in this window</span></label>
@@ -1457,7 +1458,7 @@ use exams priority 2                  # groups don't take a priority</pre>
       <input type="file" id="importFile" accept=".txt,.json,text/plain,application/json" style="display:none;">
     </div>
     <div class="hint">
-      Exports your blocklists, allowlist, toggle states, and each site's delay setting to a plain text (JSON) file — <strong>your API key is never included</strong>, so the file is safe to store or share. Importing does <strong>not</strong> bypass the delay mechanism: it's diffed against your current settings and applies exactly like manual edits — tightening changes (including turning a block on) apply instantly, loosening changes (including turning a block off) are queued and delayed the same as if you'd typed them in by hand.
+      Saves your settings to a file, without your API key. Exports your blocklists, allowlist, toggle states, and each site's delay setting to a plain text (JSON) file — <strong>your API key is never included</strong>, so the file is safe to store or share. Importing does <strong>not</strong> bypass the delay mechanism: it's diffed against your current settings and applies exactly like manual edits — tightening changes (including turning a block on) apply instantly, loosening changes (including turning a block off) are queued and delayed the same as if you'd typed them in by hand.
     </div>
     <div id="import-export-status" class="hint"></div>
   </div>

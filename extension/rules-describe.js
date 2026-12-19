@@ -25,7 +25,7 @@
     list.forEach(function (c) { var d = lev(w, c); if (d < bd) { bd = d; best = c; } });
     return bd <= (w.length <= 4 ? 1 : 2) && bd < w.length ? best : null;
   }
-  function mins(n) { return n >= 60 && n % 60 === 0 ? (n / 60) + " hour" + (n === 60 ? "" : "s") : n + " minutes"; }
+  function mins(n) { return FFSFormat.mins(n); }
   function sitesOf(r) {
     if (!r.targets || !r.targets.length) return "";
     return r.targets.map(function (t) { return t.domain + (t.path || ""); }).join(", ");
@@ -51,7 +51,7 @@
     }
     var r = p.rule, s = sitesOf(r), a = r.action, t = "";
     var when = r.when ? " Only when its condition is true." : "";
-    var d = r.delayMin != null ? r.delayMin + " minutes" : (delaySeconds ? Math.round(delaySeconds / 60) + " minutes (your default)" : null);
+    var d = r.delayMin != null ? FFSFormat.mins(r.delayMin) : (delaySeconds ? FFSFormat.dur(delaySeconds) + " (your default)" : null);
     var del = d ? " Taking this line out waits " + d + "." : " Taking this line out is allowed straight away, because your delay is 0.";
     if (a === "block") t = r.terms ? "Blocks searches containing certain words." : "Blocks " + (s || "everything it names") + "." + (r.dry ? " Dry run: only counted in the Report." : del);
     else if (a === "allow") t = "Lets " + s + " through even if a block covers it. Adding this line waits out the delay, because it loosens things.";

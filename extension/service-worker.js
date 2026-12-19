@@ -2,6 +2,7 @@
 importScripts(
   "browser.js",
   "clock.js",
+  "look-core.js",
   "quiet-core.js",
   "limits-core.js",
   "rules-core.js",
