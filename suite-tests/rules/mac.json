@@ -40,5 +40,10 @@
   {"line": "define plugged = onpower and weekdays", "ok": true, "means": "a name built on a name from another device"},
   {"line": "lock when plugged", "ok": true, "means": "a lock that uses a name from another device"},
   {"line": "downtime onpower", "ok": true, "means": "downtime that follows a name from another device"},
-  {"line": "block reddit.com when unplugged", "ok": false, "means": "a name that is defined nowhere"}
+  {"line": "block reddit.com when unplugged", "ok": false, "means": "a name that is defined nowhere"},
+  {"line": "session deep 50m break 5m every 25m block reddit.com", "ok": true, "means": "a session whose blocks pause for 5 minutes after every 25"},
+  {"line": "session deep 50m strict break 5m every 25m block reddit.com", "ok": true, "means": "a strict session with regular breaks (loosening still refused during one)"},
+  {"line": "session study when calendar \"Study\" block reddit.com", "ok": true, "means": "a session that runs while a calendar event titled with Study runs"},
+  {"line": "session meetings 2h when calendar", "ok": true, "means": "a session during any calendar event, at most 2 hours"},
+  {"line": "session deep 50m break every 25m", "ok": false, "means": "a break with no length"}
 ]

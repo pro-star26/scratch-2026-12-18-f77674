@@ -165,14 +165,19 @@ public enum SuiteGrammar {
         }
     }
 
-    /// `session NAME DUR [strict] [start HH:MM DAYS] [break DUR] [only|block TARGETS]`: the only form the Mac
-    /// doesn't run is `only` (block everything except some apps).
+    /// `session NAME [DUR] [strict] [start HH:MM DAYS] [break DUR [every DUR]] [when calendar "word"] [only|block TARGETS]`:
+    /// the only form the Mac doesn't run is `only` (block everything except some apps).
     static func sessionWhy(_ tokens: [String]) -> String? {
-        guard tokens.count >= 3, RuleParser.isSessionName(tokens[1].lowercased()),
-              let minutes = RuleParser.parseDuration(tokens[2], max: 24 * 60 + 1), (1...(24 * 60)).contains(minutes) else { return nil }
-        var rest = Array(tokens[3...]).map { $0 }
-        var hasOnly = false
-        var strict = false, hasBreak = false
+        guard tokens.count >= 3, RuleParser.isSessionName(tokens[1].lowercased()) else { return nil }
+        var rest = Array(tokens[2...])
+        var hasLength = false
+        if let first = rest.first?.lowercased(), !["strict", "start", "break", "when", "only", "block"].contains(first) {
+            guard let minutes = RuleParser.parseDuration(first, max: 24 * 60 + 1), (1...(24 * 60)).contains(minutes) else { return nil }
+            hasLength = true
+            rest.removeFirst()
+        }
+        var hasOnly = false, hasCalendar = false
+        var strict = false, hasBreak = false, hasEvery = false
         while let next = rest.first?.lowercased() {
             switch next {
             case "strict": strict = true; rest.removeFirst()
@@ -181,9 +186,21 @@ public enum SuiteGrammar {
                 rest.removeFirst(2)
                 if let days = rest.first?.lowercased(), isDays(days) { rest.removeFirst() }
             case "break":
-                guard rest.count >= 2, let m = RuleParser.parseDuration(rest[1]), m <= 15 else { return nil }
+                if rest.count >= 4, rest[2].lowercased() == "every" {
+                    guard let b = RuleParser.parseDuration(rest[1]), (1...60).contains(b),
+                          let e = RuleParser.parseDuration(rest[3], max: 24 * 60), e >= 5 else { return nil }
+                    hasEvery = true
+                    rest.removeFirst(4)
+                } else {
+                    guard rest.count >= 2, let m = RuleParser.parseDuration(rest[1]), m <= 15 else { return nil }
+                    rest.removeFirst(2)
+                }
                 hasBreak = true
+            case "when":
+                guard rest.count >= 2, rest[1].lowercased() == "calendar" else { return nil }
                 rest.removeFirst(2)
+                if let w = rest.first, w.hasPrefix("\"") { guard w.count >= 3, w.hasSuffix("\"") else { return nil }; rest.removeFirst() }
+                hasCalendar = true
             case "only", "block":
                 hasOnly = next == "only"
                 if rest.last?.lowercased() == "strict" { strict = true; rest.removeLast() }
@@ -193,7 +210,8 @@ public enum SuiteGrammar {
                 return nil
             }
         }
-        if hasBreak && !strict { return nil }      // a break only goes in a strict session
+        guard hasLength || hasCalendar else { return nil }
+        if hasBreak && !hasEvery && !strict { return nil }      // the one break a day only goes in a strict session
         return hasOnly ? "A session that allows only some apps is for Android." : "Written for another device."
     }
 

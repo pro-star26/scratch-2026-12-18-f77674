@@ -94,4 +94,75 @@ final class SuitePart3Tests: XCTestCase {
         XCTAssertTrue(mids.contains { abs($0.y - 21) < 1e-6 && abs($0.x - 12) < 1e-6 }, "\(mids)")
         XCTAssertNil(SVGPath.parse("M3,12 q"))
     }
+
+    // MARK: Sessions: breaks and calendar
+
+    private func ready() throws -> Rig {
+        let r = try Rig(delay: 600)
+        r.engine.resyncClock()
+        return r
+    }
+
+    func testBreakEveryParsesAndPausesTheSessionsBlocks() throws {
+        guard case .rule(let rule) = RuleParser.parseLine("session deep 50m break 5m every 20m block reddit.com") else { return XCTFail("refused") }
+        XCTAssertEqual(rule.session?.breakMinutes, 5)
+        XCTAssertEqual(rule.session?.breakEvery, 20)
+        XCTAssertEqual(rule.session?.strict, false)
+        if case .error = RuleParser.parseLine("session deep 50m break 90m every 20m") {} else { XCTFail("a 90 m break") }
+        if case .error = RuleParser.parseLine("session deep 50m break 5m every 2m") {} else { XCTFail("every 2 m") }
+        if case .error = RuleParser.parseLine("session deep 50m break 5m") {} else { XCTFail("the one break a day still needs strict") }
+
+        let r = try ready()
+        _ = try r.engine.updateRules(RulesUpdate(add: ["session deep 50m strict break 5m every 20m block reddit.com"]))
+        try r.engine.startFocusSession("deep")
+        XCTAssertEqual(Set(r.engine.activeSessionsLocked().keys), ["deep"])
+        r.time.advance(21 * 60)
+        // On a break: its blocks pause, the session still runs, and the strict lock still refuses loosening.
+        XCTAssertTrue(r.engine.activeSessionsLocked().isEmpty)
+        let view = try XCTUnwrap(r.engine.status().focusSessions?.first)
+        XCTAssertNotNil(view.endsAt)
+        XCTAssertNotNil(view.breakUntil)
+        XCTAssertThrowsError(try r.engine.endFocusSession("deep"))
+        XCTAssertNotNil(r.engine.strictSessionEndsLocked())
+        r.time.advance(5 * 60)
+        XCTAssertEqual(Set(r.engine.activeSessionsLocked().keys), ["deep"])
+    }
+
+    func testACalendarSessionRunsWithItsEvent() throws {
+        if case .rule(let rule) = RuleParser.parseLine("session study when calendar \"Study\" block reddit.com") {
+            XCTAssertEqual(rule.session?.calendar, CalendarMatch(word: "Study"))
+            XCTAssertEqual(rule.session?.lengthGiven, false)
+        } else { XCTFail("refused") }
+        let r = try ready()
+        _ = try r.engine.updateRules(RulesUpdate(add: ["session study when calendar \"Study\" block reddit.com"]))
+        let now = r.engine.status().now ?? r.time.real
+        let event = CalendarEventInfo(title: "Maths study group", start: now.addingTimeInterval(-60), end: now.addingTimeInterval(3600))
+        r.engine.reportEnvironment(EnvironmentReport(events: [event, CalendarEventInfo(title: "Lunch", start: now, end: now.addingTimeInterval(600))]))
+        var view = try XCTUnwrap(r.engine.status().focusSessions?.first)
+        XCTAssertEqual(view.fromCalendar, true)
+        XCTAssertEqual(view.endsAt.map { Int($0.timeIntervalSince(now)) }, 3600)
+        // The event is cut short: the session ends with it.
+        r.time.advance(600)
+        r.engine.reportEnvironment(EnvironmentReport(events: []))
+        view = try XCTUnwrap(r.engine.status().focusSessions?.first)
+        XCTAssertNil(view.endsAt)
+        // It doesn't start again for the same event, and can't be started by hand without a length.
+        r.engine.reportEnvironment(EnvironmentReport(events: [event]))
+        XCTAssertNil(r.engine.status().focusSessions?.first?.endsAt)
+        XCTAssertThrowsError(try r.engine.startFocusSession("study"))
+    }
+
+    func testACalendarEventNeverShortensASessionStartedByHand() throws {
+        let r = try ready()
+        _ = try r.engine.updateRules(RulesUpdate(add: ["session deep 50m when calendar block reddit.com"]))
+        let now = r.engine.status().now ?? r.time.real
+        r.engine.reportEnvironment(EnvironmentReport(events: [CalendarEventInfo(title: "Anything", start: now, end: now.addingTimeInterval(1200))]))
+        XCTAssertEqual(r.engine.status().focusSessions?.first?.endsAt.map { Int($0.timeIntervalSince(now)) }, 1200)  // event shorter than 50 m
+        try r.engine.startFocusSession("deep")                     // by hand: the full 50 m, kept even if the event ends
+        r.engine.reportEnvironment(EnvironmentReport(events: []))
+        XCTAssertEqual(r.engine.status().focusSessions?.first?.endsAt.map { Int($0.timeIntervalSince(now)) }, 3000)
+        // No calendar report (no access): a running session keeps its end.
+        r.engine.reportEnvironment(EnvironmentReport(events: nil))
+        XCTAssertNotNil(r.engine.status().focusSessions?.first?.endsAt)
+    }
 }

@@ -732,6 +732,7 @@ public final class LockEngine {
         reconcileTimeZoneLocked()
         expireSessionsLocked()
         autoStartSessionsLocked()
+        calendarSessionsLocked()
     }
 
     private func applyElapsed(_ elapsed: TimeInterval) {

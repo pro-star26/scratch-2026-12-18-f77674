@@ -452,7 +452,7 @@ extension LockEngine {
         guard !rules.isEmpty else { return [] }
         var ctx = RuleContext(target: .app("downloads"), now: clock.now(), calendar: pinnedCalendarLocked(), downtimeActive: running)
         ctx.lockActive = lockRunningLocked()
-        ctx.focusSessions = runningSessionsLocked()
+        ctx.focusSessions = activeSessionsLocked()
             applyEnvironmentLocked(&ctx)
         func applies(_ rule: ParsedRule) -> Bool { rule.when.map { RuleEngine.matches($0, ctx) } ?? true }
         let excused = Set(rules.filter { $0.action == .uncheck && applies($0) }.flatMap { $0.categories.map { $0.lowercased() } })
@@ -669,7 +669,7 @@ extension LockEngine {
             guard case .app(let app)? = rule.targets?.first, let spec = rule.cover else { continue }
             var ctx = RuleContext(target: .app(app), now: now, calendar: pinnedCalendarLocked(), downtimeActive: running)
             ctx.lockActive = lockRunningLocked()
-            ctx.focusSessions = runningSessionsLocked()
+            ctx.focusSessions = activeSessionsLocked()
             applyEnvironmentLocked(&ctx)
             if let when = rule.when, !RuleEngine.matches(when, ctx) { continue }
             let view = CoverView(app: app, spec: spec)
@@ -693,7 +693,7 @@ extension LockEngine {
                               usageMinutes: { [unowned self] in self.usageMinutesLocked(for: $0) })
         ctx.aliases = aliases
         ctx.lockActive = lockRunningLocked()
-        ctx.focusSessions = runningSessionsLocked()
+        ctx.focusSessions = activeSessionsLocked()
         applyEnvironmentLocked(&ctx)
         if case .app(let spec) = target {
             let key = spec.lowercased()

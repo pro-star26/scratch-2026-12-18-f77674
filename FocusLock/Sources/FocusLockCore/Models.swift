@@ -377,15 +377,29 @@ public struct EnvironmentReport: Codable, Equatable {
     public var wifi: String?
     public var lat: Double?
     public var lon: Double?
+    /// Calendar events running now or starting within the next hour (only sent when a session says `when calendar`;
+    /// nil = the app can't read the calendar).
+    public var events: [CalendarEventInfo]?
     /// Set by the daemon when it receives the report.
     public var at: Date
 
-    public init(wifi: String? = nil, lat: Double? = nil, lon: Double? = nil, at: Date = Date()) {
+    public init(wifi: String? = nil, lat: Double? = nil, lon: Double? = nil, events: [CalendarEventInfo]? = nil, at: Date = Date()) {
         self.wifi = wifi
         self.lat = lat
         self.lon = lon
+        self.events = events
         self.at = at
     }
+}
+
+/// One calendar event, as EventKit gives it to the app.
+public struct CalendarEventInfo: Codable, Equatable {
+    public var title: String
+    public var start: Date
+    public var end: Date
+    public init(title: String, start: Date, end: Date) { self.title = title; self.start = start; self.end = end }
+    /// Same event: same title and start.
+    public var key: String { title + "@" + String(Int(start.timeIntervalSince1970)) }
 }
 
 public struct TamperEvent: Codable, Equatable {

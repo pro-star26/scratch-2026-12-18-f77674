@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var statusMenu = NSMenu()
     private var statusIconState: MenuBarIcon.State?
     private let environment = EnvironmentWatcher()
+    private let calendar = CalendarWatcher()
     private let toast = Toast()
     private lazy var intents = IntentPrompter(client: client, toast: toast)
     private var pollCount = 0
@@ -531,12 +532,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if shownWarnings.count > 300 { shownWarnings.removeAll() }
     }
 
-    /// Only asks for Location (and only reports) when a rule actually mentions a Wi-Fi network or a place.
+    /// Only asks for Location (and only reports) when a rule actually mentions a Wi-Fi network or a place, and only
+    /// asks for the calendar when a session says `when calendar`.
     private func reportEnvironmentIfWanted() {
-        guard let lines = lastStatus?.rules.lines,
-              lines.contains(where: { let l = $0.lowercased(); return l.contains("wifi") || l.contains(" near ") }) else { return }
-        environment.start()
-        client.reportEnvironment(environment.snapshot())
+        guard let lines = lastStatus?.rules.lines else { return }
+        let place = lines.contains { let l = $0.lowercased(); return l.contains("wifi") || l.contains(" near ") }
+        let calendarSessions = RuleParser.parsedRules(lines).contains { $0.session?.calendar != nil }
+        guard place || calendarSessions else { return }
+        if place { environment.start() }
+        var report = place ? environment.snapshot() : EnvironmentReport()
+        if calendarSessions {
+            calendar.requestAccess()
+            report.events = calendar.events()
+        }
+        client.reportEnvironment(report)
     }
 
     @objc private func showWhereAmI() {

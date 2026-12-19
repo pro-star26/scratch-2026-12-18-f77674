@@ -19,11 +19,26 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.3.0</string>
+	<string>0.4.0</string>
 	<key>CFBundleVersion</key>
-	<string>3</string>
+	<string>4</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.focuslock.app.session</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>focusfiltersuite</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Focus Filter Suite reads your calendar only for sessions written with "when calendar", to start them while a matching event runs. Nothing leaves your Mac.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Focus Filter Suite reads your calendar only for sessions written with "when calendar", to start them while a matching event runs. Nothing leaves your Mac.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

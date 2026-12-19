@@ -192,17 +192,60 @@ public struct ParsedRule: Equatable {
 /// A `session` line: its name, how long it runs once started, and whether it can be ended early.
 public struct SessionSpec: Hashable, Codable {
     public var name: String
+    /// How long it runs. A calendar session written without a length runs while its event does, up to 24 h.
     public var minutes: Int
     /// `strict`: can't be ended early, and while it runs nothing that loosens can be started (like a `lock` line).
     public var strict: Bool
     /// `start 09:00 weekdays`: the session starts by itself at this minute of the day (days nil = every day).
     public var start: Int?
     public var startDays: [Int]?
-    /// `break 5m`: one break a day on the Pixel app. The Mac runs the session without it (stricter, never looser).
+    /// `break 5m`: with `breakEvery`, the session's blocks pause this long after every `breakEvery` minutes. Without it,
+    /// the Pixel's one break a day, which the Mac doesn't take (it keeps the session running: stricter, never looser).
     public var breakMinutes: Int?
-    public init(name: String, minutes: Int, strict: Bool, start: Int? = nil, startDays: [Int]? = nil, breakMinutes: Int? = nil) {
+    public var breakEvery: Int?
+    /// `when calendar "Study"`: runs while a calendar event with that word in its title runs.
+    public var calendar: CalendarMatch?
+    /// False for `session study when calendar "Study"` (no length written).
+    public var lengthGiven: Bool?
+    public init(name: String, minutes: Int, strict: Bool, start: Int? = nil, startDays: [Int]? = nil, breakMinutes: Int? = nil,
+                breakEvery: Int? = nil, calendar: CalendarMatch? = nil, lengthGiven: Bool? = nil) {
         self.name = name; self.minutes = minutes; self.strict = strict
         self.start = start; self.startDays = startDays; self.breakMinutes = breakMinutes
+        self.breakEvery = breakEvery; self.calendar = calendar; self.lengthGiven = lengthGiven
+    }
+
+    /// Is a run that started at `started` on a break at `now`? (Only for `break B every E`.)
+    public func onBreak(started: Date, now: Date) -> Bool { breakEnds(started: started, now: now) != nil }
+
+    /// When the current break ends, or nil when not on one.
+    public func breakEnds(started: Date, now: Date) -> Date? {
+        guard let b = breakMinutes, let e = breakEvery, b > 0, e > 0 else { return nil }
+        let elapsed = now.timeIntervalSince(started)
+        guard elapsed >= 0 else { return nil }
+        let cycle = TimeInterval((e + b) * 60)
+        let phase = elapsed.truncatingRemainder(dividingBy: cycle)
+        guard phase >= TimeInterval(e * 60) else { return nil }
+        return now.addingTimeInterval(cycle - phase)
+    }
+
+    /// When the next break starts (nil without `every`).
+    public func nextBreak(started: Date, now: Date) -> Date? {
+        guard let b = breakMinutes, let e = breakEvery, b > 0, e > 0 else { return nil }
+        let elapsed = max(0, now.timeIntervalSince(started))
+        let cycle = TimeInterval((e + b) * 60)
+        let phase = elapsed.truncatingRemainder(dividingBy: cycle)
+        if phase < TimeInterval(e * 60) { return now.addingTimeInterval(TimeInterval(e * 60) - phase) }
+        return now.addingTimeInterval(cycle - phase + TimeInterval(e * 60))
+    }
+}
+
+/// `calendar "word"` in a session: an event whose title contains the word (any case); no word = any event.
+public struct CalendarMatch: Hashable, Codable {
+    public var word: String?
+    public init(word: String?) { self.word = word }
+    public func matches(_ title: String) -> Bool {
+        guard let word = word else { return true }
+        return title.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil
     }
 }
 
@@ -1023,47 +1066,76 @@ public enum RuleParser {
     /// `session NAME DURATION [strict] [block TARGETS]`, the Pixel app's focus sessions. Started by hand (Today, or
     /// `focuslockctl session start NAME`); while it runs it blocks its targets, and `when focus NAME` on any other line
     /// is true. Ending a session early is a loosening (it waits the Rules delay); a strict one can't be ended early.
+    /// SUITE-SPEC.md §10 adds `break 5m every 25m` (the session's blocks pause for 5 m after every 25 m) and
+    /// `when calendar "Study"` (it runs while a calendar event whose title has that word runs; the length is optional).
     static func parseSession(_ tokens: [String], text: String, delayMinutes: Int?) throws -> ParsedRule {
         let usage = "Write it as: session deep 50m   (a name, then how long; then optionally strict, and block app:Steam, reddit.com)"
         guard tokens.count >= 3 else { throw RuleError(usage) }
         let name = tokens[1].lowercased()
         guard isSessionName(name), !reserved.contains(name) else { throw RuleError(usage) }
+        var minutes: Int?
+        var rest = Array(tokens[2...])
         // Same range as the Pixel app: 1 minute to 24 hours, and a longer length is refused rather than cut down.
-        guard let minutes = parseDuration(tokens[2], max: 24 * 60 + 1), (1...(24 * 60)).contains(minutes) else {
-            throw RuleError("\"\(tokens[2])\" isn't a length (use 45m or 2h, up to 24h).")
+        if let first = rest.first, !["strict", "start", "break", "when", "only", "block"].contains(first.lowercased()) {
+            guard let m = parseDuration(first, max: 24 * 60 + 1), (1...(24 * 60)).contains(m) else {
+                throw RuleError("\"\(first)\" isn't a length (use 45m or 2h, up to 24h).")
+            }
+            minutes = m
+            rest.removeFirst()
         }
-        var strict = false, start: Int?, startDays: [Int]?, breakMinutes: Int?
-        var rest = Array(tokens[3...])
-        // Options in any order before `block`: strict, start 09:00 [days], break 5m (as the Pixel app).
+        var strict = false, start: Int?, startDays: [Int]?, breakMinutes: Int?, breakEvery: Int?
+        var calendar: CalendarMatch?
+        // Options in any order before `block`: strict, start 09:00 [days], break 5m [every 25m], when calendar "word".
         optionLoop: while let option = rest.first?.lowercased() {
             switch option {
             case "strict":
                 strict = true; rest.removeFirst()
             case "start":
-                guard rest.count >= 2, let minute = minutesOfDay(rest[1]) else { throw RuleError("Write it as: session \(name) \(tokens[2]) start 09:00 weekdays") }
+                guard rest.count >= 2, let minute = minutesOfDay(rest[1]) else { throw RuleError("Write it as: session \(name) 50m start 09:00 weekdays") }
                 start = minute
                 rest.removeFirst(2)
                 if let days = rest.first.flatMap({ sessionDays($0) }) { startDays = days.isEmpty ? nil : days; rest.removeFirst() }
             case "break":
-                guard rest.count >= 2, let m = parseDuration(rest[1]), m <= 15 else { throw RuleError("A break is up to 15m, e.g. session \(name) \(tokens[2]) strict break 5m") }
-                breakMinutes = m
-                rest.removeFirst(2)
+                if rest.count >= 4, rest[2].lowercased() == "every" {
+                    guard let b = parseDuration(rest[1]), (1...60).contains(b) else { throw RuleError("A break is 1 to 60 minutes, e.g. break 5m every 25m") }
+                    guard let e = parseDuration(rest[3], max: 24 * 60), e >= 5 else { throw RuleError("Breaks come every 5 minutes or more, e.g. break 5m every 25m") }
+                    breakMinutes = b; breakEvery = e
+                    rest.removeFirst(4)
+                } else {
+                    guard rest.count >= 2, let m = parseDuration(rest[1]), m <= 15 else { throw RuleError("A break is up to 15m, e.g. session \(name) 50m strict break 5m (or break 5m every 25m)") }
+                    breakMinutes = m
+                    rest.removeFirst(2)
+                }
             case "when":
-                throw RuleError("A `session` is started by hand or with `start 09:00`, so it takes no `when`. Use `when focus \(name)` on other lines to make them depend on it.")
+                guard rest.count >= 2, rest[1].lowercased() == "calendar" else {
+                    throw RuleError("A `session` is started by hand, with `start 09:00` or with `when calendar \"Study\"`. Use `when focus \(name)` on other lines to make them depend on it.")
+                }
+                rest.removeFirst(2)
+                var word: String?
+                if let next = rest.first, next.hasPrefix("\"") {
+                    let w = unquote(next).trimmingCharacters(in: .whitespaces)
+                    guard !w.isEmpty, w.count <= 40 else { throw RuleError("A calendar word is 1 to 40 characters.") }
+                    word = w
+                    rest.removeFirst()
+                }
+                calendar = CalendarMatch(word: word)
             case "only":
                 throw RuleError("`only` in a session works on the Pixel app only.")
             default:
                 break optionLoop
             }
         }
-        if breakMinutes != nil && !strict { throw RuleError("A break only goes in a strict session, e.g. session \(name) \(tokens[2]) strict break 5m") }
+        guard minutes != nil || calendar != nil else { throw RuleError("\"\(tokens.count > 2 ? tokens[2] : "")\" isn't a length (use 45m or 2h, up to 24h).") }
+        // The Pixel's one break a day needs strict (an ordinary session can be ended without it); a break every so often doesn't.
+        if breakMinutes != nil && breakEvery == nil && !strict { throw RuleError("A break only goes in a strict session, e.g. session \(name) 50m strict break 5m") }
         var targets: [RuleTarget] = []
         if !rest.isEmpty {
             guard rest.first?.lowercased() == "block", rest.count > 1 else { throw RuleError(usage) }
             targets = try parseTargets(Array(rest.dropFirst()), what: "session … block")
         }
         var rule = ParsedRule(text: text, action: .block, targets: targets, when: .focus(name), delayMinutes: delayMinutes)
-        rule.session = SessionSpec(name: name, minutes: minutes, strict: strict, start: start, startDays: startDays, breakMinutes: breakMinutes)
+        rule.session = SessionSpec(name: name, minutes: minutes ?? 24 * 60, strict: strict, start: start, startDays: startDays,
+                                   breakMinutes: breakMinutes, breakEvery: breakEvery, calendar: calendar, lengthGiven: minutes != nil)
         return rule
     }
 
@@ -1383,9 +1455,15 @@ public enum RuleText {
                 let days = session.startDays.map { d in d == [1, 2, 3, 4, 5] ? " on weekdays" : d == [0, 6] ? " at weekends" : " on " + d.map { ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][$0] }.joined(separator: ", ") } ?? " every day"
                 return "starts by itself at \(SuiteFormat.time(minuteOfDay: minute))\(days)"
             } ?? "once you start it"
-            return "Focus session \"\(session.name)\": \(RuleParser.formatDuration(session.minutes)) \(starts), \(blocks)"
-                + (session.strict ? "; strict, so it can't be ended early" : "")
-                + (session.breakMinutes != nil ? " (breaks are on Android only; the Mac keeps it running)" : "")
+            let length = session.lengthGiven == false ? "while the event runs" : RuleParser.formatDuration(session.minutes)
+            let begins = session.calendar.map { c in "starts with a calendar event" + (c.word.map { " titled with \"\($0)\"" } ?? "") } ?? starts
+            var breaks = ""
+            if let b = session.breakMinutes {
+                breaks = session.breakEvery.map { "; a \(RuleParser.formatDuration(b)) break after every \(RuleParser.formatDuration($0)), when its blocks pause" }
+                    ?? " (its one break a day is on Android only; the Mac keeps it running)"
+            }
+            return "Focus session \"\(session.name)\": \(length) \(begins), \(blocks)"
+                + (session.strict ? "; strict, so it can't be ended early" : "") + breaks
         }
         if rule.isProtect { return "Protect \(names) from being deleted or moved, and from updating itself, while this line exists" }
         if rule.isIntent {

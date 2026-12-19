@@ -10,7 +10,7 @@ import Foundation
 
 public enum SuiteInfo {
     public static let appName = "Focus Filter Suite for Mac"
-    public static let version = "0.3.0"
+    public static let version = "0.4.0"
     /// The delay groups of settings.json. All but `protection` are tabs here (LockArea raw values).
     public static let delayGroups = ["schedules", "apps", "websites", "extensions", "curfew", "ai", "downloads", "rules", "protection"]
 }

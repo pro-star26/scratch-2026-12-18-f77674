@@ -16,8 +16,11 @@ public struct FocusSessionRun: Codable, Equatable {
     public var startedAt: Date
     public var endsAt: Date
     public var strict: Bool
-    public init(name: String, startedAt: Date, endsAt: Date, strict: Bool) {
-        self.name = name; self.startedAt = startedAt; self.endsAt = endsAt; self.strict = strict
+    /// Started by this calendar event (`CalendarEventInfo.key`): it ends when the event does, even early. A run that
+    /// was also started by hand has none, so an event ending never shortens it.
+    public var calendarEvent: String?
+    public init(name: String, startedAt: Date, endsAt: Date, strict: Bool, calendarEvent: String? = nil) {
+        self.name = name; self.startedAt = startedAt; self.endsAt = endsAt; self.strict = strict; self.calendarEvent = calendarEvent
     }
 }
 
@@ -30,6 +33,12 @@ public struct FocusSessionView: Codable, Equatable, Identifiable {
     public var blocks: String
     /// When it ends, if it is running.
     public var endsAt: Date?
+    /// On a break (`break 5m every 25m`) until then: its blocks are paused.
+    public var breakUntil: Date?
+    /// The next break starts then.
+    public var nextBreak: Date?
+    /// Started by a calendar event (`when calendar`).
+    public var fromCalendar: Bool?
     /// Ending it early is waiting out the delay.
     public var endingEarly: Bool
     public var id: String { name }
@@ -78,6 +87,59 @@ extension LockEngine {
         return out
     }
 
+    /// Running sessions that aren't on a break: these block, and make `when focus` true.
+    func activeSessionsLocked() -> [String: Date] {
+        let now = clock.now()
+        let specs = Dictionary(sessionRulesLocked().keys.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
+        var out: [String: Date] = [:]
+        for run in state.focusRuns ?? [] where run.endsAt > now {
+            if let spec = specs[run.name], spec.onBreak(started: run.startedAt, now: now) { continue }
+            out[run.name] = max(out[run.name] ?? run.endsAt, run.endsAt)
+        }
+        return out
+    }
+
+    /// `session NAME when calendar "word"`: starts while a matching event runs and ends when it ends, even early, from
+    /// the events the app last reported (within 10 minutes). If the app stops reporting, a running one keeps its end.
+    func calendarSessionsLocked() {
+        let specs = sessionRulesLocked().keys.filter { $0.calendar != nil }
+        guard !specs.isEmpty || (state.focusRuns ?? []).contains(where: { $0.calendarEvent != nil }) else { return }
+        let now = clock.now()
+        guard let env = state.environment, let events = env.events, now.timeIntervalSince(env.at) <= 600 else { return }
+        var runs = state.focusRuns ?? []
+        var changed = false
+        // An event that ended (or was moved or deleted) ends the run it started.
+        for index in runs.indices {
+            guard let key = runs[index].calendarEvent, runs[index].endsAt > now else { continue }
+            let event = events.first { $0.key == key }
+            let spec = specs.first { $0.name == runs[index].name }
+            let ends = event.map { e in min(e.end, spec.map { e.start.addingTimeInterval(TimeInterval($0.minutes * 60)) } ?? e.end) } ?? now
+            if ends < runs[index].endsAt {
+                runs[index].endsAt = max(now, ends)
+                changed = true
+                addEventLocked("focusSession", "Focus session \"\(runs[index].name)\" ended with its calendar event")
+            }
+        }
+        for spec in specs {
+            guard let match = spec.calendar,
+                  let event = events.filter({ $0.start <= now && $0.end > now && match.matches($0.title) }).max(by: { $0.end < $1.end }) else { continue }
+            let ends = min(event.end, event.start.addingTimeInterval(TimeInterval(spec.minutes * 60)), now.addingTimeInterval(24 * 3600))
+            guard ends > now else { continue }
+            if let index = runs.firstIndex(where: { $0.name == spec.name && $0.endsAt > now }) {
+                if runs[index].calendarEvent != nil && runs[index].calendarEvent != event.key && ends > runs[index].endsAt {
+                    runs[index].endsAt = ends; runs[index].calendarEvent = event.key; changed = true
+                }
+                continue
+            }
+            if (state.focusLog ?? []).contains(where: { $0.calendarEvent == event.key && $0.name == spec.name }) { continue }   // already ran
+            runs.append(FocusSessionRun(name: spec.name, startedAt: now, endsAt: ends, strict: spec.strict, calendarEvent: event.key))
+            state.queued = state.queued?.filter { $0.action != .endSession(spec.name) }
+            addEventLocked("focusSession", "Focus session \"\(spec.name)\" started with the calendar event \"\(event.title)\"")
+            changed = true
+        }
+        if changed { state.focusRuns = runs; expireSessionsLocked(); persistLocked(force: true) }
+    }
+
     /// When the last strict session that is running ends (nil when none is).
     func strictSessionEndsLocked() -> Date? {
         let now = clock.now()
@@ -111,6 +173,7 @@ extension LockEngine {
         if let index = runs.firstIndex(where: { $0.name == key }) {
             runs[index].endsAt = max(runs[index].endsAt, ends)
             runs[index].strict = runs[index].strict || spec.strict
+            runs[index].calendarEvent = nil          // started by hand too: an event ending no longer shortens it
         } else {
             runs.append(FocusSessionRun(name: key, startedAt: now, endsAt: ends, strict: spec.strict))
         }
@@ -162,11 +225,16 @@ extension LockEngine {
             if case .endSession(let name) = change.action { return name }
             return nil
         })
+        let now = clock.now()
         return sessionRulesLocked().map { spec, rule in
-            FocusSessionView(name: spec.name, minutes: spec.minutes,
-                             strict: (state.focusRuns ?? []).first { $0.name == spec.name && $0.endsAt > clock.now() }?.strict ?? spec.strict,
-                             blocks: (rule.targets ?? []).map { $0.label }.joined(separator: ", "),
-                             endsAt: running[spec.name], endingEarly: ending.contains(spec.name))
+            let run = (state.focusRuns ?? []).first { $0.name == spec.name && $0.endsAt > now }
+            return FocusSessionView(name: spec.name, minutes: spec.minutes,
+                                    strict: run?.strict ?? spec.strict,
+                                    blocks: (rule.targets ?? []).map { $0.label }.joined(separator: ", "),
+                                    endsAt: running[spec.name],
+                                    breakUntil: run.flatMap { spec.breakEnds(started: $0.startedAt, now: now) },
+                                    nextBreak: run.flatMap { r in spec.nextBreak(started: r.startedAt, now: now).flatMap { $0 < r.endsAt ? $0 : nil } },
+                                    fromCalendar: run.map { $0.calendarEvent != nil }, endingEarly: ending.contains(spec.name))
         }.sorted { $0.name < $1.name }
     }
 
@@ -179,6 +247,9 @@ extension LockEngine {
             let key = name.lowercased().trimmingCharacters(in: .whitespaces)
             guard let spec = sessionRulesLocked().keys.first(where: { $0.name == key }) else {
                 throw EngineError.badRule("There is no `session \(key) …` line. Write one under Rules first, e.g. session \(key.isEmpty ? "deep" : key) 50m")
+            }
+            guard spec.lengthGiven != false else {
+                throw EngineError.badRule("\"\(key)\" runs with its calendar event, so it has no length of its own. Give it one (session \(key) 50m when calendar …) to start it by hand.")
             }
             startSessionLocked(spec)
             addEventLocked("focusSession", "Started focus session \"\(key)\" for \(RuleParser.formatDuration(spec.minutes))")
