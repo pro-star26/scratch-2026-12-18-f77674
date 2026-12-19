@@ -391,6 +391,7 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
         else foreign("counting tries for anything but one whole website");
       }
       if (r.kind === "rule" && r.rule.quietNote && !FOREIGN.length) r.note = r.rule.quietNote;
+      if (r.kind === "rule" && r.rule.session) { if (FOREIGN.length) r.note = "Apps in this session are for your other devices: " + FOREIGN.join(", ") + "."; return r; }
       if (!FOREIGN.length || r.kind === "error") return r;
       var note = "Not on this device: " + FOREIGN.join(", ") + ".";
       if (r.kind === "define") { r.note = note; return r; }
@@ -576,9 +577,14 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
           when = when ? { all: [when, notEx] } : notEx;
         }
       }
+      if (action === "session" && !when) {
+        // named sessions run here too (session-core.js); the apps they name are only noted
+        var ses = pixelOnly(action, head, when);
+        return { kind: "rule", rule: { text: trimmed, action: "session", targets: null, when: null, delayMin: delayMin, friction: frictionMin, session: ses } };
+      }
       if (PX_ONLY_ACTIONS[action]) {
         pixelOnly(action, head, when);
-        foreign(PX_ONLY_ACTIONS[action]);
+        foreign(action === "session" ? "sessions started by a condition" : PX_ONLY_ACTIONS[action]);
         return { kind: "rule", rule: { text: trimmed, action: action, targets: null, when: when, delayMin: delayMin, friction: frictionMin } };
       }
       var whenRaw = when;
@@ -779,7 +785,7 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
   }
 
   // The Pixel's own actions: read with its rules so a typo is still an error, though nothing here enforces them.
-  function pxTargets(list, what) {
+  function pxTargets(list, what, webOut) {
     var n = 0;
     list.forEach(function (tok) {
       var low = tok.toLowerCase();
@@ -787,7 +793,9 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
       if (/^".*"$/.test(tok)) { if (!unquote(tok).trim()) fail(what + ": a category name can't be empty."); n++; return; }
       tok.split(",").forEach(function (piece) {
         if (!piece) return;
-        if (!normTarget(piece)) fail('"' + piece + '" isn\'t an app, section or website.');
+        var nt = normTarget(piece);
+        if (!nt) fail('"' + piece + '" isn\'t an app, section or website.');
+        if (webOut && JSON.stringify(nt).indexOf(FOREIGN_SITE) === -1) webOut.push(nt);
         n++;
       });
     });
@@ -796,23 +804,29 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
   function pixelOnly(action, head, when) {
     var low = head.map(function (h) { return h.toLowerCase(); });
     if (action === "session") {
-      if (when) fail("A `session` is started by hand, so it takes no `when`.");
+      // SUITE-SPEC §10: session NAME DUR [strict] [break B [every E]] [start HH:MM days] [block … | only …].
+      // A session started by a condition (`when calendar "Study"`) is kept as "not on this device" here.
       if (!/^[a-z][a-z0-9_-]*$/.test(low[0] || "") || RESERVED.indexOf(low[0]) !== -1) fail("Write it as: session study 45m   (a name, then how long).");
       var len = parseDelayDuration(low[1]);
       if (!len || len > 1440) fail('"' + (head[1] || "") + '" isn\'t a session length (use 45m or 2h, up to 24h).');
-      var mode = "", bt = [], ot = [], strict = false, brk = 0;
+      var mode = "", bt = [], ot = [], strict = false, brk = 0, every = 0, start = null;
       for (var i = 2; i < head.length; i++) {
         var w = low[i];
         if (w === "strict") { strict = true; mode = ""; }
         else if (w === "start") {
           if (!/^\d{1,2}:\d{2}$/.test(low[i + 1] || "")) fail("`start` needs a time, e.g. start 09:00 weekdays.");
-          i++;
-          if (/^(weekdays|weekends|daily|(sun|mon|tue|wed|thu|fri|sat)(,(sun|mon|tue|wed|thu|fri|sat))*)$/.test(low[i + 1] || "")) i++;
+          i++; start = { at: low[i], days: null };
+          if (/^(weekdays|weekends|daily|(sun|mon|tue|wed|thu|fri|sat)(,(sun|mon|tue|wed|thu|fri|sat))*)$/.test(low[i + 1] || "")) { i++; start.days = low[i]; }
           mode = "";
         } else if (w === "break") {
           brk = parseDelayDuration(low[i + 1]);
           if (!brk || brk > 15) fail('"' + (head[i + 1] || "") + '" isn\'t a break length (use 5m, up to 15m).');
           i++; mode = "";
+          if (low[i + 1] === "every") {
+            every = parseDelayDuration(low[i + 2]);
+            if (!every || every < 5 || every >= len) fail('"' + (head[i + 2] || "") + '" isn\'t how often to break (use 25m: at least 5m, shorter than the session).');
+            i += 2;
+          }
         } else if (w === "block" || w === "only") mode = w;
         else if (mode === "block") bt.push(head[i]);
         else if (mode === "only") ot.push(head[i]);
@@ -820,8 +834,10 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
       }
       if (brk && !strict) fail("`break` only goes in a strict session.");
       if (bt.length && ot.length) fail("Use either `block …` or `only …`, not both.");
-      if (bt.length) pxTargets(bt, "session … block");
-      if (ot.length) pxTargets(ot, "session … only");
+      var bw = [], ow = [];
+      if (bt.length) pxTargets(bt, "session … block", bw);
+      if (ot.length) pxTargets(ot, "session … only", ow);
+      return { name: head[0], minutes: len, strict: strict, breakMin: brk, everyMin: every, start: start, block: bw, only: ow, apps: bt.length + ot.length > bw.length + ow.length };
     } else if (action === "pause") {
       var h = head.slice(), fi = low.indexOf("for");
       if (fi !== -1) {
