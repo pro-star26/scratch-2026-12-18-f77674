@@ -43,7 +43,7 @@
 
   // ---------- small helpers
   // durations and times: the one formatter (FFSFormat in clock.js, SUITE-SPEC.md §8)
-  function money(secs) { return FFSFormat.mins(Math.round(secs / 60)); }
+  function money(secs) { return FFSFormat.dur(secs); }
   function when(ms, now) {
     const d = new Date(ms), n = new Date(now);
     const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 86400000);

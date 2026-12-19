@@ -290,7 +290,7 @@ function formatDuration(sec) { return FFSFormat.dur(sec); }
 let reportOffset = 0;
 let reportLast = null;
 
-function fmtDur(sec) { return sec > 0 && sec < 60 ? "1 m" : FFSFormat.mins(Math.round(sec / 60)); }
+function fmtDur(sec) { return FFSFormat.dur(sec); }
 function fmtHour(h) { return (h < 10 ? "0" : "") + h + ":00"; }
 
 function statCard(value, label, delta, worseWhenUp) {
@@ -847,8 +847,7 @@ function goalsInto(parent, lines, history, now) {
     if (g.kind === "clean") {
       todayMeter(sec, g.label, g.used, g.target, g.detail + (g.state === "met" ? " ✓" : ""));
     } else {
-      const used = Math.round(g.used / 60), tgt = Math.round(g.target / 60);
-      todayMeter(sec, g.label, g.used, g.target, used + " of " + tgt + " min" + (g.state === "over" ? " (over)" : g.state === "near" ? " (nearly there)" : ""));
+      todayMeter(sec, g.label, g.used, g.target, FFSFormat.dur(g.used) + " of " + FFSFormat.dur(g.target) + (g.state === "over" ? " (over)" : g.state === "near" ? " (nearly there)" : ""));
     }
   });
   return goals.length;
@@ -956,14 +955,14 @@ async function renderToday() {
       if (!seen[label]) {
         seen[label] = 1;
         if (used >= r.minutes) reached++;
-        meters.push([label, used, r.minutes, used + " of " + r.minutes + " min used" + (used >= r.minutes ? " (reached)" : "")]);
+        meters.push([label, used, r.minutes, FFSFormat.dur(secs[key] || 0) + " of " + FFSFormat.mins(r.minutes) + " used" + (used >= r.minutes ? " (reached)" : "")]);
       }
     }
   });
   FFSRulesText.limitsFromLines(lines).filter((l) => l.minutes >= 100000 && !/^\s*goal\b/i.test(l.text || "")).forEach((l) => {
     const key = FFSLimits.keyOf(l);
     const label = FFSLimits.labelOf(l);
-    if (!seen[label]) { seen[label] = 1; meters.push([label + " (time tracked)", 0, 0, Math.floor((secs[key] || 0) / 60) + " min " + (l.period === "week" ? "this week" : "today")]); }
+    if (!seen[label]) { seen[label] = 1; meters.push([label + " (time tracked)", 0, 0, FFSFormat.dur(secs[key] || 0) + " " + (l.period === "week" ? "this week" : "today")]); }
   });
   if (meters.length) {
     meters.forEach((m) => limitsCard.appendChild(todayLimitRow(m[0], m[1], m[2], m[3])));

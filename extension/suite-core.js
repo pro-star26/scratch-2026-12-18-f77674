@@ -306,7 +306,7 @@
   }
   // "16 m", "3 h", "2 d 4 h": the suite's duration words (FFSFormat in clock.js), to the minute
   function ago(ms) {
-    var m = Math.max(0, Math.round(ms / 60000));
+    var m = Math.max(0, ms / 60000);
     if (m < 1) return "just now";
     var F = root.FFSFormat;
     if (F) return F.mins(m);

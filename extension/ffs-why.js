@@ -68,8 +68,8 @@ async function ffsBlockDetails(inner, ruleNote, beforeEl, leftEl) {
       const clean = note.split("  |  ")[0];
       const mine = (st.pending || []).filter((p) => p && p.list === "rulesLine" && String(p.value || "").trim() === clean.trim() && p.action === "remove");
       if (mine.length && mine[0].applyAt) {
-        const left = Math.max(0, Math.round((mine[0].applyAt - Date.now()) / 60000));
-        lines.push("You asked to take this rule out. It goes in " + (left > 0 ? left + " minute" + (left === 1 ? "" : "s") : "a moment") + ".");
+        const leftMs = mine[0].applyAt - Date.now();
+        lines.push("You asked to take this rule out. It goes in " + (leftMs > 0 ? FFSFormat.left(leftMs) : "a moment") + ".");
       } else lines.push(secs > 0 ? "To get in, the rule has to be taken out, and that waits " + fmt(secs) + ". Adding a rule is instant." : "Your delay is 0, so the rule can be taken out straight away in settings.");
     }
     const rl = Array.isArray(rules.lines) ? rules.lines : [];

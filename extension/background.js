@@ -1360,8 +1360,8 @@ async function goalNudge(host, settings, now) {
     const level = p.used > p.target ? 2 : p.pct >= 80 ? 1 : 0;
     if (level > (mem[key] || 0)) {
       mem[key] = level; changed = true;
-      const mins = Math.round(p.used / 60), tgt = Math.round(p.target / 60), per = g.per === "week" ? "this week" : "today";
-      text = level === 2 ? "You're past your goal: " + mins + " min " + per + " (goal " + tgt + "). Time to stop for now?" : "Nearly at your goal: " + mins + " of " + tgt + " min " + per + ".";
+      const used = FFSFormat.dur(p.used), tgt = FFSFormat.dur(p.target), per = g.per === "week" ? "this week" : "today";
+      text = level === 2 ? "You're past your goal: " + used + " " + per + " (goal " + tgt + "). Time to stop for now?" : "Nearly at your goal: " + used + " of " + tgt + " " + per + ".";
     }
   });
   if (changed) await chrome.storage.local.set({ [NUDGED_KEY]: { levels: mem } });
