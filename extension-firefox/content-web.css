@@ -1,43 +1,37 @@
-/* Web Focus Filter — block overlay only; nothing else is hidden by default. */
+/* Focus Filter Suite — the block screen (SUITE-SPEC.md §8); nothing else is hidden by default.
+   Dark #111113 (pure black if chosen under Look), centred: icon, "X is blocked" (headline 17), the reason (body 15,
+   muted), the time left (title 28, tabular digits), Go back (primary) and Why (secondary), one quiet link. */
 
 #wff-block-overlay {
   position: fixed;
   inset: 0;
-  background: #000;
-  color: #fff;
+  background: #111113;
+  color: #f4f4f6;
   z-index: 2147483647;
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
   padding: 24px;
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
-.wff-block-inner {
-  max-width: 440px;
-}
-.wff-block-title {
-  font-size: 28px;
-  font-weight: 500;
-  margin-bottom: 8px;
-}
-.wff-block-sub {
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.6);
-  margin-bottom: 16px;
-  line-height: 1.4;
-}
-#wff-block-overlay #wff-block-back {
-  background: #1f1f22;
-  color: #fff;
-  border: none;
-  padding: 9px 18px;
-  border-radius: 6px;
-  font-size: 13px;
-  cursor: pointer;
-}
-#wff-block-overlay #wff-block-back:hover {
-  background: #35353a;
-}
+#wff-block-overlay .wff-block-inner { max-width: 440px; display: flex; flex-direction: column; align-items: center; }
+#wff-block-overlay .wff-block-icon { width: 56px; height: 56px; border-radius: 14px; background: #1f1f22; color: #f4f4f6; display: grid; place-items: center; font-size: 26px; font-weight: 600; margin-bottom: 16px; overflow: hidden; }
+#wff-block-overlay .wff-block-icon img { width: 40px; height: 40px; }
+#wff-block-overlay .wff-block-title { font-size: 17px; font-weight: 600; margin-bottom: 6px; overflow-wrap: anywhere; }
+#wff-block-overlay .wff-block-sub { font-size: 15px; color: #a4a4ab; line-height: 1.45; margin-bottom: 8px; }
+#wff-block-overlay .wff-block-left { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; margin: 6px 0 4px; }
+#wff-block-overlay .wff-block-left[hidden], #wff-block-overlay .wff-block-why[hidden] { display: none; }
+#wff-block-overlay .wff-block-row { display: flex; gap: 10px; justify-content: center; margin: 18px 0 14px; }
+#wff-block-overlay button { font: inherit; font-size: 15px; min-height: 40px; padding: 8px 18px; border-radius: 10px; border: 0; cursor: pointer; }
+#wff-block-overlay .wff-primary { background: var(--ffs-accent, #4a9cff); color: var(--ffs-on-accent, #000); font-weight: 600; }
+#wff-block-overlay .wff-secondary { background: #1f1f22; color: #f4f4f6; }
+#wff-block-overlay .wff-secondary:hover { background: #35353a; }
+#wff-block-overlay .wff-block-why { text-align: left; margin-bottom: 10px; }
+#wff-block-overlay .wff-block-rule { font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; color: #a4a4ab; margin: 0 0 10px; overflow-wrap: anywhere; }
+#wff-block-overlay .wff-block-ask { background: none; min-height: 0; padding: 4px; color: #a4a4ab; font-size: 13px; text-decoration: underline; }
+#wff-block-overlay .wff-block-ask:disabled { cursor: default; text-decoration: none; }
+#wff-block-overlay .wff-block-asknote { font-size: 13px; color: #a4a4ab; max-width: 360px; margin-top: 4px; }
 
 /* While a block screen is up, the page underneath is not rendered at all (also keeps Reader View empty). */
 html.wff-blocked > body > :not(#wff-block-overlay) { display: none !important; }

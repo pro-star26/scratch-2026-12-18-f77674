@@ -303,9 +303,13 @@ function genId() {
   return "id-" + Date.now() + "-" + Math.random().toString(36).slice(2);
 }
 
-function formatWhen(ts) {
-  const d = new Date(ts);
-  return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+function formatWhen(ts) { return FFSFormat.when(ts); }
+// What a waiting row says, the same words on every app (SUITE-SPEC.md §8): "Applies in 12 m" or "Waiting for partner"
+function waitWords(item, nowMs) {
+  const now = nowMs || Date.now();
+  try { if (typeof partnerCfg !== "undefined" && partnerCfg && FFSPartner.holdingReason(item, now, partnerCfg)) return "Waiting for partner"; } catch (e) { /* ignore */ }
+  const due = effDue(item);
+  return due > now ? "Applies in " + FFSFormat.left(due - now) : "Applies now";
 }
 
 const LIST_CONFIGS = [
@@ -454,7 +458,7 @@ function reductionWaitSeconds(oldDelaySeconds, site) {
 async function queuePending(item, delaySeconds) {
   // "Lock everywhere" is running: no loosening can be started until it ends (like a `lock` rule).
   const lockedTo = typeof FFSSuite !== "undefined" ? FFSSuite.lockedNow() : 0;
-  if (lockedTo) { flashStatus("Locked everywhere until " + new Date(lockedTo).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ". Loosening can't be started until then.", 6000, true); return false; }
+  if (lockedTo) { flashStatus("Locked everywhere until " + FFSFormat.when(lockedTo) + ". Loosening can't be started until then.", 6000, true); return false; }
   if (typeof FFSRulesText !== "undefined" && FFSRulesText.delaysOff()) { delaySeconds = 0; item = Object.assign({}, item, { bypassQuiet: true }); }
   if (!item.bypassQuiet && !FFSQuiet.exemptsItem(currentSettings && currentSettings.quietHours, item)) {
     const q = quietLockedNow();
@@ -490,13 +494,22 @@ async function cancelPending(id) {
   await refresh();
 }
 
-function flashStatus(text, ms, force) {
+// The one status bar (SUITE-SPEC.md §8): bottom of the window, one message, at most one action (Undo or Cancel).
+// force = an error or a refusal (shown even right after a quiet-hours refusal, with a red dot).
+function flashStatus(text, ms, force, action) {
   if (!force && Date.now() - quietRefusedAt < 1500) return;
   const el = document.getElementById("status");
-  el.textContent = text;
-  setTimeout(() => {
-    if (el.textContent === text) el.textContent = "";
-  }, ms || 2000);
+  el.textContent = "";
+  el.setAttribute("role", "status");
+  el.classList.toggle("err", !!force);
+  const t = document.createElement("span"); t.className = "ffs-status-t"; t.textContent = text; el.appendChild(t);
+  if (action && action.label && typeof action.run === "function") {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = action.label;
+    b.addEventListener("click", () => { el.textContent = ""; action.run(); });
+    el.appendChild(b);
+  }
+  const token = {}; el._ffsTok = token;
+  setTimeout(() => { if (el._ffsTok === token) el.textContent = ""; }, ms || (action ? 8000 : 2500));
 }
 
 // ---------- Quiet hours settings ----------

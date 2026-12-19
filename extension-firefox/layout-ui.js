@@ -22,9 +22,9 @@
     friend: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 8h5"/>', send: '<path d="M21 3L3 10l7 3 3 7zM10 13l5-5"/>',
     phone: '<rect x="7" y="2" width="10" height="20" rx="3"/><path d="M11 18h2"/>', wand: '<path d="M4 20L15 9M14 4v4M12 6h4M19 11v4M17 13h4"/>'
   };
-  // Look keeps only theme (theme.js + "theme" here, so it can sync), accent colour and the toolbar button; reduced motion
-  // follows the system. Older keys in saved prefs are left alone and ignored.
-  const DEFAULTS = { toolbar: "popup", accent: "blue", custom: "#7a5cff" };
+  // Look (SUITE-SPEC.md §8): theme (theme.js + "theme" here, so it can sync), accent, text size and a pure-black block
+  // screen; reduced motion follows the system. Other keys in the saved prefs (quick actions …) are kept as they are.
+  const DEFAULTS = { accent: "blue", text: "default", blackBlock: false };
   let prefs = Object.assign({}, DEFAULTS), active = "rules", built = false, pushed = 0;
   const rows = [];
 
@@ -35,6 +35,10 @@
 
   async function load() {
     try { prefs = Object.assign({}, DEFAULTS, (await chrome.storage.local.get(KEY))[KEY] || {}); } catch (e) { /* defaults */ }
+    // 2.81: an accent that is no longer offered (pink, red, orange, green, your own colour) moves to the nearest choice
+    const was = prefs.accent;
+    prefs.accent = FFSLook.nearestAccent(prefs.accent, prefs.custom);
+    if (was !== prefs.accent || "custom" in prefs || "toolbar" in prefs) { delete prefs.custom; delete prefs.toolbar; save(); }
     applyTheme();
   }
   // The theme lives in localStorage too (theme.js reads it before the page paints); a theme synced from another
@@ -58,7 +62,7 @@
   } catch (e) { /* ignore */ }
   async function save() { try { await chrome.storage.local.set({ [KEY]: prefs }); } catch (e) { /* ignore */ } }
   function look() {
-    if (window.ffsLook) window.ffsLook(prefs);
+    FFSLook.apply(prefs);
     if (window.ffsHighlight) window.ffsHighlight();
   }
 
@@ -166,7 +170,7 @@
     // ---- Today: the same sections, in the same order, as the Pixel app's Today (drawn by today-ui.js)
     const todayView = makeView("today", "Today", SUBTITLES.today);
     const todayBlocks = {};
-    ["devices", "status", "stats", "waiting", "time", "quick", "weekly"].forEach((id) => { todayBlocks[id] = block(todayView, id); });
+    ["hero", "devices", "status", "stats", "waiting", "time", "quick", "weekly"].forEach((id) => { todayBlocks[id] = block(todayView, id); });
 
     // ---- Rules
     const rules = makeView("rules", "Rules", SUBTITLES.rules);
@@ -181,8 +185,7 @@
     group(block(rules, "tools"), "Tools", [
       { go: "rules/import", icon: "box", title: "Import a blocklist", sub: "From another blocker" },
       { go: "rules/session", icon: "clock", title: "Focus session", sub: "Only pages on your topic" },
-      { go: "rules/test", icon: "help", title: "Test an address", sub: "Which rule wins, and why" },
-      { go: "rules/guide", icon: "wand", title: "Setup guide", sub: "Writes starter rules for you", then: () => $("guide-open").click() }
+      { go: "rules/test", icon: "help", title: "Test an address", sub: "Which rule wins, and why" }
     ]);
     page("rules/session", "Focus session", "", [dropLabel("rules-session")]);
     page("rules/import", "Import a blocklist", "Nothing applies until you save your rules", [importBox]);
@@ -208,7 +211,7 @@
     page("accountability/checks", "Checks", "", [dropLabel("selftest-box")]);
     const devPage = page("accountability/device", "This device", "", [dropLabel("pixel-box")]);
     const macNote = el("div", "ffs-shared"); macNote.id = "ffs-mac-link";
-    macNote.appendChild(el("div", "hint", "On a Mac, the Focus Filter Suite app checks once a minute that this extension is running. If it is removed or switched off, the app closes the browser."));
+    macNote.appendChild(el("div", "hint", "On a Mac, the Focus Filter Suite app checks once a minute that this extension is running."));
     const macState = el("div", "ffs-td-sub"); macState.id = "ffs-mac-state"; macNote.appendChild(macState);
     devPage.insertBefore(macNote, devPage.querySelector(".ffs-how"));
     const brPage = page("accountability/browsers", "Browsers", "", []);
@@ -233,11 +236,11 @@
     const set = makeView("settings", "Settings", SUBTITLES.settings);
     const slot = el("div"); slot.id = "ffs-search-slot"; set.appendChild(slot);
     group(block(set, "pages"), "", [
-      { go: "settings/look", icon: "eye", title: "Look", sub: "Theme and accent colour" },
+      { go: "settings/look", icon: "eye", title: "Look", sub: "Theme, accent and text size" },
       { go: "settings/sync", icon: "share", title: "Sync", sub: "Rules, delays and your devices", value: () => state.sync },
       { go: "settings/ai", icon: "spark", title: "AI", sub: "Model and key", value: () => { const p = $("ai-provider"); return p ? ({ anthropic: "Anthropic", localfirst: "Local first", local: "Local" })[p.value] || "" : ""; } },
       { go: "settings/data", icon: "box", title: "Data", sub: "Rules file, backup and restore" },
-      { go: "settings/help", icon: "help", title: "Help", sub: "Manual and setup guide" }
+      { go: "settings/help", icon: "help", title: "Help", sub: "Manual" }
     ]);
     const ver = $("ffs-version"); if (ver) set.appendChild(ver);
     const api = $("apiKey");
@@ -252,8 +255,7 @@
     });
     const helpPage = page("settings/help", "Help", "", []);
     group(helpPage, "", [
-      { go: "settings/manual", icon: "help", title: "Manual", sub: "Every rule, with examples" },
-      { go: "rules/guide", icon: "wand", title: "Setup guide", sub: "Writes starter rules for you", then: () => $("guide-open").click() }
+      { go: "settings/manual", icon: "help", title: "Manual", sub: "Every rule, with examples" }
     ]);
     buildLook(makeView("settings/look", "Look", "Only this browser, unless Sync is on"));
     const ref = $("rules-reference");
@@ -279,10 +281,7 @@
     const s = Number(v);
     if (!v && s !== 0) return "";
     if (!s) return "None";
-    if (s % 86400 === 0) return s / 86400 + " d";
-    if (s % 3600 === 0) return s / 3600 + " h";
-    if (s % 60 === 0) return s / 60 + " min";
-    return s + " s";
+    return FFSFormat.dur(s);
   }
 
   // ---------- Appearance
@@ -293,14 +292,12 @@
     options.forEach(([v, text]) => { const b = el("button", "", text); b.type = "button"; b.dataset.v = v; b.addEventListener("click", () => { set(v); paint(); }); s.appendChild(b); });
     paint(); d.appendChild(s); return d;
   }
+  // Theme, Accent, Text size, and the block screen's pure black: nothing else (SUITE-SPEC.md §8)
   function buildLook(v) {
     const set = (k, val) => { prefs[k] = val; save(); look(); };
-    
     const theme = document.querySelector(".ffs-theme");
     if (theme) { v.appendChild(el("h3", "ffs-group-h", "Theme")); v.appendChild(theme); }
     if (window.ffsLookControls) window.ffsLookControls(v, prefs, set, choice);
-    v.appendChild(choice("Toolbar button opens", [["popup", "Quick panel"], ["settings", "These settings"]], () => prefs.toolbar, (x) => set("toolbar", x)));
-    v.appendChild(el("p", "hint", "Animations follow your device's reduced-motion setting."));
   }
 
   // ---------- every drop-down becomes buttons (short choices) or a short list; the <select> stays underneath
@@ -349,7 +346,7 @@
     const pixelShown = !!($("pixel-box") && !$("pixel-box").hidden);
     state.device = pixelShown ? state.pixel : !mb ? "Not linked" : macOk ? "Mac app linked" : "Mac app not answering";
     const ms = $("ffs-mac-state");
-    if (ms) { ms.textContent = !mb ? "Not linked to the Mac app on this browser." : macOk ? "Linked: the Mac app heard from this browser at " + new Date(mb.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + "." : "The Mac app hasn't answered since " + new Date(mb.at).toLocaleString() + "."; ms.parentNode.hidden = pixelShown && !mb; }
+    if (ms) { ms.textContent = !mb ? "Not linked to the Mac app on this browser." : macOk ? "Linked: the Mac app heard from this browser at " + FFSFormat.time(mb.at) + "." : "The Mac app hasn't answered since " + new Date(mb.at).toLocaleString() + "."; ms.parentNode.hidden = pixelShown && !mb; }
     try {
       const d = typeof currentSettings !== "undefined" && currentSettings && currentSettings.sites && currentSettings.sites.rules ? currentSettings.sites.rules.delaySeconds : null;
       state.delay = d === null ? "" : duration(d || 0);

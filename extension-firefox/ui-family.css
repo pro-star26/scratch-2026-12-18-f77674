@@ -351,3 +351,71 @@ html[data-theme] body.ffs-ui .ffs-td-dev.is-stale .ffs-td-title2, html[data-them
 html[data-theme] body.ffs-ui .ffs-td-foot.red { color: var(--red); }
 html[data-theme] body.ffs-ui .ffs-lock-ask { margin-top: 8px; }
 html[data-theme] body.ffs-ui .ffs-lock-ask select { min-height: 36px; }
+
+/* ---- 2.81: look part 2 (SUITE-SPEC.md §8) ------------------------------------------------------------------ */
+/* Text size (Settings > Look): Small, Default, Large */
+html[data-text="small"] body.ffs-ui { zoom: .9; }
+html[data-text="large"] body.ffs-ui { zoom: 1.15; }
+/* Type scale: title 28 semibold, headline 17 semibold, body 15, caption 13, mono 13 with tabular digits */
+html[data-theme] body.ffs-ui .ffs-sec-title { font-size: 28px; font-weight: 600; letter-spacing: 0; }
+html[data-theme] body.ffs-ui .ffs-sec-sub, html[data-theme] body.ffs-ui .ffs-row-sub, html[data-theme] body.ffs-ui .ffs-row-value, html[data-theme] body.ffs-ui .ffs-td-sub,
+html[data-theme] body.ffs-ui .ffs-td-stat-l, html[data-theme] body.ffs-ui .ffs-td-stat-s, html[data-theme] body.ffs-ui .ffs-limit-sub, html[data-theme] body.ffs-ui .ffs-tile span,
+html[data-theme] body.ffs-ui .ffs-note, html[data-theme] body.ffs-ui .ffs-delay-k, html[data-theme] body.ffs-ui .ffs-version, html[data-theme] body.ffs-ui .ffs-ex-note,
+html[data-theme] body.ffs-ui .ffs-td-foot, html[data-theme] body.ffs-ui .hint, html[data-theme] body.ffs-ui .ffs-hint, html[data-theme] body.ffs-ui .ffs-muted { font-size: 13px; }
+html[data-theme] body.ffs-ui .ffs-view h3, html[data-theme] body.ffs-ui .ffs-view .ffs-card h3, html[data-theme] body.ffs-ui .ffs-hero-h, html[data-theme] body.ffs-ui .ffs-now-h,
+html[data-theme] body.ffs-ui .ffs-td-status .ffs-td-title, html[data-theme] body.ffs-ui .ffs-td-empty .ffs-td-title2, html[data-theme] body.ffs-ui .ffs-firstrun h3 { font-size: 17px; font-weight: 600; }
+html[data-theme] body.ffs-ui button, html[data-theme] body.ffs-ui .ffs-nav-btn, html[data-theme] body.ffs-ui .ffs-hero-s, html[data-theme] body.ffs-ui .ffs-td-val, html[data-theme] body.ffs-ui .ffs-td-title2 { font-size: 15px; }
+html[data-theme] body.ffs-ui code, html[data-theme] body.ffs-ui .ffs-topic-k, html[data-theme] body.ffs-ui pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+html[data-theme] body.ffs-ui .ffs-td-val, html[data-theme] body.ffs-ui .ffs-td-stat-v, html[data-theme] body.ffs-ui .ffs-delay-v, html[data-theme] body.ffs-ui .ffs-limit-left, html[data-theme] body.ffs-ui .ffs-ring i,
+html[data-theme] body.ffs-ui .ffs-tile b, html[data-theme] body.ffs-ui .ffs-hero-left, html[data-theme] body.ffs-ui .ffs-wait-when { font-variant-numeric: tabular-nums; }
+/* Section headers: sentence case, caption size, muted. Never all caps. */
+html[data-theme] body.ffs-ui .ffs-group-h, html[data-theme] body.ffs-ui .ffs-td-head, html[data-theme] body.ffs-ui .ffs-waiting-list h3, html[data-theme] body.ffs-ui .ffs-today-h,
+html[data-theme] body.ffs-ui .ffs-simple-h, html[data-theme] body.ffs-ui .ffs-preview-h { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: 0; }
+/* Radii: cards 14, controls 10 (buttons, fields, rows), chips fully round */
+html[data-theme] body.ffs-ui .ffs-week, html[data-theme] body.ffs-ui button.ffs-ex, html[data-theme] body.ffs-ui .ffs-list > button, html[data-theme] body.ffs-ui .ffs-seg > button,
+html[data-theme] body.ffs-ui .ffs-theme button, html[data-theme] body.ffs-ui .ffs-nav-btn, html[data-theme] body.ffs-ui .ffs-view pre { border-radius: 10px; }
+html[data-theme] body.ffs-ui .ffs-seg, html[data-theme] body.ffs-ui .ffs-theme { border-radius: 12px; }
+html[data-theme] body.ffs-ui .ffs-search-results, html[data-theme] body.ffs-ui .ffs-empty, html[data-theme] body.ffs-ui .ffs-preview, html[data-theme] body.ffs-ui .ffs-waiting-list { border-radius: 14px; }
+html[data-theme] body.ffs-ui .ffs-editor .ffs-gutter { border-radius: 10px 0 0 10px; }
+html[data-theme] body.ffs-ui .ffs-editor .ffs-stack::before { border-radius: 0 10px 10px 0; }
+html[data-theme] body.ffs-ui .ffs-topic-k, html[data-theme] body.ffs-ui .ffs-badge, html[data-theme] body.ffs-ui .ffs-nav-count { border-radius: 999px; }
+/* Sub-pages: a row of plain text tabs, the selected one in the accent with a 2 px underline, a 1 px line below */
+html[data-theme] body.ffs-ui .ffs-subtabs { display: flex; gap: 20px; padding: 0; margin: 0 0 12px; background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+html[data-theme] body.ffs-ui .ffs-subtab-btn { flex: none; min-width: 0; min-height: 40px; padding: 8px 0; margin: 0 0 -1px; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none; color: var(--muted); font-weight: 500; }
+html[data-theme] body.ffs-ui .ffs-subtab-btn:hover { background: transparent; color: var(--text); }
+html[data-theme] body.ffs-ui .ffs-subtab-btn.active, html[data-theme="dark"] body.ffs-ui .ffs-subtab-btn.active { background: transparent; color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; box-shadow: none; }
+html[data-theme] body.ffs-ui .ffs-weeks { display: flex; gap: 20px; border-bottom: 1px solid var(--line); background: transparent; padding: 0; border-radius: 0; }
+html[data-theme] body.ffs-ui .ffs-week, html[data-theme] body.ffs-ui .ffs-week.active, html[data-theme="dark"] body.ffs-ui .ffs-week.active { flex: none; background: transparent; box-shadow: none; border-radius: 0; padding: 8px 0; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); }
+html[data-theme] body.ffs-ui .ffs-week.active, html[data-theme="dark"] body.ffs-ui .ffs-week.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+/* Accent choices: five named swatches */
+html[data-theme] body.ffs-ui .ffs-swatches { gap: 4px; padding: 8px; }
+html[data-theme] body.ffs-ui .ffs-sw-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1 1 0; min-width: 64px; background: transparent; color: var(--text); padding: 8px 4px; }
+html[data-theme] body.ffs-ui .ffs-sw-pick:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+html[data-theme] body.ffs-ui .ffs-sw { display: block; width: 30px; height: 30px; border-radius: 50%; background: var(--swl); }
+html[data-theme="dark"] body.ffs-ui .ffs-sw { background: var(--swd); }
+html[data-theme] body.ffs-ui .ffs-sw-pick.on .ffs-sw { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
+html[data-theme] body.ffs-ui .ffs-sw-name { font-size: 13px; }
+html[data-theme] body.ffs-ui .ffs-sw-pick.on .ffs-sw-name { font-weight: 600; }
+/* Status: one bar at the bottom of the window, with at most one action (Undo or Cancel) */
+html[data-theme] body.ffs-ui #status:not(:empty) { position: fixed; left: 0; right: 0; bottom: 0; transform: none; max-width: none; z-index: 80; display: flex; align-items: center; gap: 12px;
+  background: var(--text); color: var(--bg) !important; border-radius: 0; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); font-size: 15px; box-shadow: none; }
+html[data-theme] body.ffs-ui #status .ffs-status-t { flex: 1; min-width: 0; }
+html[data-theme] body.ffs-ui #status.err .ffs-status-t::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--red); margin-right: 8px; vertical-align: middle; }
+html[data-theme] body.ffs-ui #status button { min-height: 32px; padding: 4px 12px; background: transparent; color: var(--bg); font-weight: 600; border: 1px solid color-mix(in srgb, var(--bg) 45%, transparent); }
+html[data-theme] body.ffs-ui #status button:hover { background: color-mix(in srgb, var(--bg) 14%, transparent); }
+@media (max-width: 760px) { html[data-theme] body.ffs-ui #status:not(:empty) { bottom: calc(62px + env(safe-area-inset-bottom)); padding-bottom: 12px; } }
+/* Empty states: one sentence and one button */
+html[data-theme] body.ffs-ui .ffs-empty { border: 0; background: var(--surface); color: var(--text); padding: 18px 16px; }
+html[data-theme] body.ffs-ui .ffs-empty .ffs-empty-row { margin-top: 10px; }
+/* Waiting rows: "Applies in 12 m" in orange, "Waiting for partner", and Cancel */
+html[data-theme] body.ffs-ui .ffs-wait-when { color: var(--orange); }
+/* Today hero: status word in its colour, time left, one primary button */
+html[data-theme] body.ffs-ui .ffs-hero2 { --tone: var(--muted); background: var(--surface); border-radius: 14px; padding: 18px 16px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+html[data-theme] body.ffs-ui .ffs-hero2.red { --tone: var(--red); } html[data-theme] body.ffs-ui .ffs-hero2.orange { --tone: var(--orange); }
+html[data-theme] body.ffs-ui .ffs-hero2-mid { flex: 1; min-width: 160px; }
+html[data-theme] body.ffs-ui .ffs-hero2-word { font-size: 17px; font-weight: 600; color: var(--tone); }
+html[data-theme] body.ffs-ui .ffs-hero-left { font-size: 28px; font-weight: 600; line-height: 1.2; }
+html[data-theme] body.ffs-ui .ffs-hero2-sub { font-size: 13px; color: var(--muted); }
+html[data-theme] body.ffs-ui .ffs-hero2 > button { flex: none; }
+/* History: this week, all devices */
+html[data-theme] body.ffs-ui .ffs-weekall .ffs-td-stats { grid-template-columns: repeat(3, 1fr); margin-top: 0; }

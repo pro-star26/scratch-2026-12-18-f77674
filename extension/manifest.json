@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "2.80.0",
+  "version": "2.81.0",
   "description": "__MSG_extDescription__",
   "permissions": [
     "storage",
@@ -126,6 +126,7 @@
       ],
       "js": [
         "clock.js",
+        "look-core.js",
         "limits-core.js",
         "quiet-core.js",
         "sleep-core.js",
@@ -147,6 +148,7 @@
       ],
       "js": [
         "clock.js",
+        "look-core.js",
         "sleep-core.js",
         "suite-core.js",
         "content-sleep.js"
@@ -159,6 +161,7 @@
       ],
       "js": [
         "clock.js",
+        "look-core.js",
         "limits-core.js",
         "quiet-core.js",
         "rules-core.js",

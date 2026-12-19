@@ -60,3 +60,39 @@
     }, 5000);
   } catch (e) { /* ignore */ }
 })();
+
+// FFSFormat — the one way the extension writes durations and times (SUITE-SPEC.md §8):
+//   45 s · 12 m · 1 h 5 m · 2 d 3 h (the largest two units) and 24-hour times like 21:30.
+// Lives here because clock.js is loaded first in every extension context. tests/look-test.js checks the strings.
+var FFSFormat = (typeof FFSFormat !== "undefined" && FFSFormat) || (function () {
+  "use strict";
+  var UNITS = [[86400, "d"], [3600, "h"], [60, "m"], [1, "s"]];
+  function dur(seconds) {
+    var s = Math.max(0, Math.round(Number(seconds) || 0));
+    if (s === 0) return "0 m";
+    for (var i = 0; i < UNITS.length; i++) {
+      if (s < UNITS[i][0]) continue;
+      var a = Math.floor(s / UNITS[i][0]), out = a + " " + UNITS[i][1];
+      var next = UNITS[i + 1];
+      if (next) { var b = Math.floor((s % UNITS[i][0]) / next[0]); if (b) out += " " + b + " " + next[1]; }
+      return out;
+    }
+    return "0 m";
+  }
+  // minutes -> the same words, never below a minute ("1 m" for anything under one)
+  function mins(m) { var n = Number(m) || 0; return n > 0 && n < 1 ? "1 m" : dur(Math.round(n) * 60); }
+  // milliseconds left -> whole minutes rounded up once past a minute, so a countdown never shows 0 too early
+  function left(ms) { var s = Math.max(0, Math.ceil((Number(ms) || 0) / 1000)); return s < 60 ? dur(s) : dur(Math.ceil(s / 60) * 60); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function time(ms) { var d = new Date(ms); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  // a moment later today -> "21:30"; another day -> "Sat 20 Dec 21:30"
+  function when(ms, nowMs) {
+    var d = new Date(ms), n = new Date(nowMs == null ? Date.now() : nowMs);
+    if (d.toDateString() === n.toDateString()) return time(ms);
+    var days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return days[d.getDay()] + " " + d.getDate() + " " + mon[d.getMonth()] + " " + time(ms);
+  }
+  var api = { dur: dur, mins: mins, left: left, time: time, when: when };
+  try { if (typeof self !== "undefined") self.FFSFormat = api; } catch (e) { /* ignore */ }
+  return api;
+})();

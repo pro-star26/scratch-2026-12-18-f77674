@@ -3,7 +3,7 @@
   "use strict";
   var AIKEYS = { anthropic: "AI checks (Anthropic)", local: "AI checks (local model)", cache: "answered from memory", prefilter: "skipped by prefilter", budget: "stopped by AI budget" };
 
-  function dur(s) { s = Math.round(s || 0); var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? h + "h " + m + "m" : m ? m + "m" : s + "s"; }
+  function dur(s) { return FFSFormat.dur(s >= 60 ? Math.floor(s / 60) * 60 : s); }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function csvCell(v) { var s = String(v === undefined || v === null ? "" : v); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
 
@@ -25,7 +25,7 @@
     var max = Math.max(1, Math.max.apply(null, rep.days.map(function (d) { return d.strikes; })));
     var h = [];
     h.push("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>" + esc(title) + "</title><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">");
-    h.push("<style>body{font:16px/1.5 system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#1c1c1e}h1{font-size:1.5rem}h2{font-size:1.1rem;margin-top:1.6em}table{border-collapse:collapse;width:100%}td,th{padding:4px 8px;border-bottom:1px solid #ddd;text-align:left}.bar{display:inline-block;height:10px;background:#c0392b;border-radius:3px;vertical-align:middle}.muted{color:#666}.cards{display:flex;gap:12px;flex-wrap:wrap}.card{flex:1;min-width:150px;border:1px solid #ddd;border-radius:8px;padding:10px}.card b{font-size:1.5rem;display:block}</style></head><body>");
+    h.push("<style>body{font:16px/1.5 system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#1c1c1e}h1{font-size:1.5rem}h2{font-size:1.1rem;margin-top:1.6em}table{border-collapse:collapse;width:100%}td,th{padding:4px 8px;border-bottom:1px solid #ddd;text-align:left}.bar{display:inline-block;height:10px;background:#c4231a;border-radius:3px;vertical-align:middle}.muted{color:#666}.cards{display:flex;gap:12px;flex-wrap:wrap}.card{flex:1;min-width:150px;border:1px solid #ddd;border-radius:8px;padding:10px}.card b{font-size:1.5rem;display:block}</style></head><body>");
     h.push("<h1>" + esc(title) + "</h1><p class=\"muted\">" + esc((meta && meta.by) || "Focus Filter Suite") + " &middot; made " + esc(new Date(Date.now()).toLocaleString()) + "</p>");
     h.push("<div class=\"cards\"><div class=\"card\"><b>" + rep.totalStrikes + "</b>block screens shown</div><div class=\"card\"><b>" + esc(dur(rep.totalSecs)) + "</b>on watched sites</div><div class=\"card\"><b>" + rep.cleanDays + " of " + rep.elapsedDays + "</b>days with no block screen</div></div>");
     h.push("<h2>Day by day</h2><table><tr><th>Day</th><th>Block screens</th><th></th><th>Time</th></tr>");

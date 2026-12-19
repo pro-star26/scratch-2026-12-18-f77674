@@ -39,7 +39,7 @@
   }
   async function myState(now) {
     var settings = await getSettings();
-    var L = await local([S.LOCK_KEY, "ffs_intent", "ffs_protection_v1"]);
+    var L = await local([S.LOCK_KEY, "ffs_intent", "ffs_protection_v1", "ffs_history_v1", S.FOCUS_LOG_KEY]);
     var until = S.lockedUntil(L[S.LOCK_KEY], now);
     var lines = (settings.sites && settings.sites.rules && settings.sites.rules.lines) || [];
     var downtime = false;
@@ -50,7 +50,8 @@
     return {
       id: await deviceId(), name: await deviceName(), kind: (root.FFS_BROWSER && root.FFS_BROWSER.words.kind) || "chrome",
       app: "Focus Filter Suite " + v, locked: !!until, lockUntil: until || null, reason: until ? (L[S.LOCK_KEY].reason || "") : "",
-      downtime: !!downtime, protection: prot, focusSession: sess && sess.topic && end > now ? end : null
+      downtime: !!downtime, protection: prot, focusSession: sess && sess.topic && end > now ? end : null,
+      days: S.myDays(L.ffs_history_v1 || {}, L[S.FOCUS_LOG_KEY] || [], now)
     };
   }
 
@@ -61,8 +62,7 @@
     var ui = L.ffs_ui_v1 || {};
     var out = {
       theme: ui.theme === "light" || ui.theme === "dark" ? ui.theme : "system",
-      accent: ui.accent === "custom" && /^#[0-9a-f]{6}$/i.test(ui.custom || "") ? ui.custom.toLowerCase() : (ui.accent || "blue"),
-      toolbar: ui.toolbar === "settings" ? "settings" : "popup"
+      accent: FFSLook.nearestAccent(ui.accent, ui.custom)
     };
     if (Array.isArray(L.ffs_quick_v1)) out.quickActions = L.ffs_quick_v1.slice(0, 20);
     var n = Y.notify;
@@ -72,16 +72,12 @@
   }
   async function applySetting(k, v) {
     applying = Date.now() + 3000;
-    if (k === "theme" || k === "accent" || k === "toolbar") {
+    if (k === "theme" || k === "accent") {
       var ui = (await local("ffs_ui_v1")).ffs_ui_v1 || {};
       if (k === "theme") ui.theme = v === "light" || v === "dark" ? v : "system";
-      if (k === "toolbar") ui.toolbar = v === "settings" ? "settings" : "popup";
-      if (k === "accent") {
-        if (/^#[0-9a-f]{6}$/i.test(String(v))) { ui.accent = "custom"; ui.custom = String(v); }
-        else if (typeof v === "string" && /^[a-z]{1,20}$/.test(v)) ui.accent = v;
-      }
+      // an accent from another device (an older one may send a colour of its own) becomes one of the five choices
+      if (k === "accent") { ui.accent = FFSLook.nearestAccent(v); delete ui.custom; }
       await chrome.storage.local.set({ ffs_ui_v1: ui });
-      if (k === "toolbar") try { await chrome.action.setPopup({ popup: ui.toolbar === "settings" ? "" : "popup.html" }); } catch (e) { /* ignore */ }
     } else if (k === "quickActions") {
       if (Array.isArray(v)) await chrome.storage.local.set({ ffs_quick_v1: v.filter(function (x) { return typeof x === "string"; }).slice(0, 20) });
     } else if (k === "notify") {
@@ -123,8 +119,8 @@
       var t = {};
       if (area === "local" && ch.ffs_ui_v1) {
         var o = ch.ffs_ui_v1.oldValue || {}, n = ch.ffs_ui_v1.newValue || {};
-        ["theme", "toolbar"].forEach(function (k) { if (o[k] !== n[k]) t[k] = 1; });
-        if (o.accent !== n.accent || o.custom !== n.custom) t.accent = 1;
+        if (o.theme !== n.theme) t.theme = 1;
+        if (o.accent !== n.accent) t.accent = 1;
       }
       if (area === "local" && ch.ffs_quick_v1) t.quickActions = 1;
       if (area === "sync" && ch.notify) t.notify = 1;
@@ -182,7 +178,7 @@
       if (nextLock) {
         lockState = nextLock;
         await chrome.storage.local.set({ [S.LOCK_KEY]: nextLock });
-        notes.push("locked until " + new Date(nextLock.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " by another device");
+        notes.push("locked until " + FFSFormat.when(nextLock.until) + " by another device");
         try { FFSNotify.notify("settings", "Locked everywhere", "Locked until " + new Date(nextLock.until).toLocaleString() + (nextLock.reason ? " (" + nextLock.reason + ")" : "") + "."); } catch (e) { /* courtesy */ }
       }
       var out = st[OUT_LOCK_KEY];

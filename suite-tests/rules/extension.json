@@ -1,0 +1,402 @@
+[
+ {
+  "line": "block instagram/reels when weekdays",
+  "ok": true,
+  "means": "Instagram Reels blocked on weekdays"
+ },
+ {
+  "line": "open instagram messages",
+  "ok": true,
+  "means": "Instagram opens on Messages (Pixel only)"
+ },
+ {
+  "line": "lock 22:00-07:00",
+  "ok": true,
+  "means": "nothing that loosens can start from 22:00 to 07:00"
+ },
+ {
+  "line": "lock 22:00-07:00 pause",
+  "ok": true,
+  "means": "the same, and waiting timers stop meanwhile"
+ },
+ {
+  "line": "lock when downtime",
+  "ok": true,
+  "means": "nothing that loosens can start during downtime"
+ },
+ {
+  "line": "lock until 2026-12-20",
+  "ok": true,
+  "means": "nothing that loosens can start until 20 Dec 2026"
+ },
+ {
+  "line": "block everything when downtime strict",
+  "ok": true,
+  "means": "everything blocked during downtime, allowed list included"
+ },
+ {
+  "line": "block app:com.reddit.frontpage",
+  "ok": true,
+  "means": "the Reddit app blocked (apps only)"
+ },
+ {
+  "line": "open instagram messages when weekdays",
+  "ok": true,
+  "means": "Instagram opens on Messages on weekdays (Pixel only)"
+ },
+ {
+  "line": "limit instagram/reels 30m",
+  "ok": true,
+  "means": "30 minutes of Instagram Reels a day"
+ },
+ {
+  "line": "block instagram when usage instagram/reels over 20m",
+  "ok": true,
+  "means": "Instagram blocked after 20 minutes of Reels today"
+ },
+ {
+  "line": "hide public-stories",
+  "ok": true,
+  "means": "Snapchat public stories hidden (Pixel only)"
+ },
+ {
+  "line": "block everything when downtime",
+  "ok": true,
+  "means": "everything blocked during downtime"
+ },
+ {
+  "line": "allow com.google.android.apps.maps when downtime",
+  "ok": true,
+  "means": "Maps app allowed during downtime (apps only)"
+ },
+ {
+  "line": "allow com.google.android.deskclock when downtime",
+  "ok": true,
+  "means": "Clock app allowed during downtime (apps only)"
+ },
+ {
+  "line": "downtime 23:00-07:00 daily",
+  "ok": true,
+  "means": "downtime from 23:00 to 07:00 every day"
+ },
+ {
+  "line": "unblock instagram when sat 15:00-17:00",
+  "ok": true,
+  "means": "Instagram's block lifted on Saturdays 15:00 to 17:00"
+ },
+ {
+  "line": "define work = 09:00-17:00 weekdays",
+  "ok": true,
+  "means": "names weekdays 09:00 to 17:00 as work"
+ },
+ {
+  "line": "block snapchat when work",
+  "ok": true,
+  "means": "Snapchat blocked during work"
+ },
+ {
+  "line": "check gambling, \"adult content\"",
+  "ok": true,
+  "means": "the AI check blocks gambling and adult content"
+ },
+ {
+  "line": "uncheck gambling on com.example.casino",
+  "ok": true,
+  "means": "one app exempt from the gambling check (apps only)"
+ },
+ {
+  "line": "block com.reddit.frontpage when 22:00-06:00 delay 6h",
+  "ok": true,
+  "means": "the Reddit app blocked at night, removing it waits 6 h (apps only)"
+ },
+ {
+  "line": "limit snapchat 1h when weekdays",
+  "ok": true,
+  "means": "1 hour of Snapchat a day on weekdays"
+ },
+ {
+  "line": "limit \"games\" 5h per week",
+  "ok": true,
+  "means": "5 hours of games a week (app categories)"
+ },
+ {
+  "line": "block \"games\" when usage \"games\" over 6h per week",
+  "ok": true,
+  "means": "games blocked after 6 hours this week (app categories)"
+ },
+ {
+  "line": "block \"games\" when sat 15:00-16:00",
+  "ok": true,
+  "means": "games blocked Saturdays 15:00 to 16:00 (app categories)"
+ },
+ {
+  "line": "block \"games\" when usage \"games\" over 1h",
+  "ok": true,
+  "means": "games blocked after 1 hour today (app categories)"
+ },
+ {
+  "line": "limit \"games\" 90m",
+  "ok": true,
+  "means": "90 minutes of games a day (app categories)"
+ },
+ {
+  "line": "allow com.example.studygame when app \"games\"",
+  "ok": true,
+  "means": "one study game always allowed (apps only)"
+ },
+ {
+  "line": "# block instagram/reels",
+  "ok": true,
+  "means": "a switched-off line"
+ },
+ {
+  "line": "intent instagram",
+  "ok": true,
+  "means": "asks what you're here for before Instagram opens"
+ },
+ {
+  "line": "intent instagram/reels",
+  "ok": true,
+  "means": "asks before Instagram Reels opens"
+ },
+ {
+  "line": "intent \"games\" when weekdays",
+  "ok": true,
+  "means": "asks before games on weekdays (app categories)"
+ },
+ {
+  "line": "protect com.google.android.apps.maps",
+  "ok": true,
+  "means": "Maps can't be uninstalled (Pixel only)"
+ },
+ {
+  "line": "block \"games\" trial until 2026-12-21T17:46",
+  "ok": true,
+  "means": "games blocked until 21 Dec 17:46 (app categories)"
+ },
+ {
+  "line": "block \"games\" trial 7d",
+  "ok": true,
+  "means": "games blocked for a week as a trial (app categories)"
+ },
+ {
+  "line": "block \"social media\" when wifi \"Library\"",
+  "ok": true,
+  "means": "social media blocked on the Library Wi-Fi (Pixel only)"
+ },
+ {
+  "line": "block \"games\" when near 51.5007,-0.1246 200m",
+  "ok": true,
+  "means": "games blocked near a place (Pixel only)"
+ },
+ {
+  "line": "session study 45m only com.android.calculator2 strict",
+  "ok": true,
+  "means": "a 45-minute strict session with only the calculator (Pixel only)"
+ },
+ {
+  "line": "session deep 50m block \"social media\" \"games\"",
+  "ok": true,
+  "means": "a 50-minute session blocking social media and games (Pixel only)"
+ },
+ {
+  "line": "session morning 90m start 09:00 weekdays block com.instagram.android",
+  "ok": true,
+  "means": "a session that starts at 09:00 on weekdays (Pixel only)"
+ },
+ {
+  "line": "session deep 50m strict break 5m block com.instagram.android",
+  "ok": true,
+  "means": "a strict session with one 5-minute break (Pixel only)"
+ },
+ {
+  "line": "mute com.instagram.android when driving",
+  "ok": true,
+  "means": "Instagram notifications muted while driving (Pixel only)"
+ },
+ {
+  "line": "require extension firefox-nightly",
+  "ok": true,
+  "means": "Firefox Nightly only runs with the extension (Pixel only)"
+ },
+ {
+  "line": "require browser firefox-nightly",
+  "ok": true,
+  "means": "Firefox Nightly is the only browser (Pixel only)"
+ },
+ {
+  "line": "require browser edge except com.example.bank",
+  "ok": true,
+  "means": "Edge is the only browser, a bank app excepted (Pixel only)"
+ },
+ {
+  "line": "block com.snapchat.android when charging",
+  "ok": true,
+  "means": "the Snapchat app blocked while charging (Pixel only)"
+ },
+ {
+  "line": "block \"social media\" when focus",
+  "ok": true,
+  "means": "social media blocked during any focus session (Pixel only)"
+ },
+ {
+  "line": "pause instagram 10s",
+  "ok": true,
+  "means": "a 10-second wait before Instagram opens (Pixel only)"
+ },
+ {
+  "line": "pause \"social media\" 15s for 10m when weekdays",
+  "ok": true,
+  "means": "a 15-second wait, then 10 minutes open, on weekdays (Pixel only)"
+ },
+ {
+  "line": "allow \"Subway Surfers\" when weekends priority 10",
+  "ok": true,
+  "means": "one game allowed at weekends, winning clashes (app categories)"
+ },
+ {
+  "line": "block instagram when strikes instagram over 5",
+  "ok": true,
+  "means": "Instagram blocked after 5 block screens today"
+ },
+ {
+  "line": "block \"social media\" when strikes \"social media\" over 15 per week",
+  "ok": true,
+  "means": "social media blocked after 15 block screens this week (app categories)"
+ },
+ {
+  "line": "block reddit.com",
+  "ok": true,
+  "means": "reddit.com blocked"
+ },
+ {
+  "line": "allow reddit.com/r/learnmath",
+  "ok": true,
+  "means": "one subreddit let through"
+ },
+ {
+  "line": "limit youtube.com 30m when weekdays",
+  "ok": true,
+  "means": "30 minutes of YouTube a day on weekdays"
+ },
+ {
+  "line": "block youtube.com except khanacademy.org",
+  "ok": true,
+  "means": "YouTube blocked, Khan Academy not"
+ },
+ {
+  "line": "block search football, \"premier league\"",
+  "ok": true,
+  "means": "searches for those words blocked"
+ },
+ {
+  "line": "ask reddit.com pause 10s every 30m",
+  "ok": true,
+  "means": "asks what you're here for before Reddit"
+ },
+ {
+  "line": "hide shorts",
+  "ok": true,
+  "means": "YouTube Shorts hidden"
+ },
+ {
+  "line": "block x.com when strikes x.com 3",
+  "ok": true,
+  "means": "x.com blocked after 3 block screens today"
+ },
+ {
+  "line": "block x.com when weekdays and not 12:00-13:00",
+  "ok": true,
+  "means": "x.com blocked on weekdays except at lunch"
+ },
+ {
+  "line": "block \"games\" when wifi \"Home\" delay 2h",
+  "ok": true,
+  "means": "games blocked on home Wi-Fi, removing waits 2 h (Pixel only)"
+ },
+ {
+  "line": "lock until 2026-12-20T18:00",
+  "ok": true,
+  "means": "nothing that loosens can start until 20 Dec 2026 18:00"
+ },
+ {
+  "line": "block reddit.com trial 2d",
+  "ok": true,
+  "means": "reddit.com blocked for two days as a trial"
+ },
+ {
+  "line": "block app:instagram",
+  "ok": true,
+  "means": "Instagram blocked"
+ },
+ {
+  "line": "block",
+  "ok": false,
+  "means": "block what? nothing named"
+ },
+ {
+  "line": "frobnicate reddit.com",
+  "ok": false,
+  "means": "not a rule word"
+ },
+ {
+  "line": "limit instagram 30x",
+  "ok": false,
+  "means": "30x isn't a time"
+ },
+ {
+  "line": "lock 22:00-22:00",
+  "ok": false,
+  "means": "starts and ends at the same time"
+ },
+ {
+  "line": "block reddit.com when wifi",
+  "ok": false,
+  "means": "wifi needs a network name"
+ },
+ {
+  "line": "block reddit.com when near 51.5,-0.12",
+  "ok": false,
+  "means": "near needs a distance"
+ },
+ {
+  "line": "session 45m",
+  "ok": false,
+  "means": "a session needs a name"
+ },
+ {
+  "line": "session deep 50m break 5m",
+  "ok": false,
+  "means": "a break only goes in a strict session"
+ },
+ {
+  "line": "pause instagram 500s",
+  "ok": false,
+  "means": "a wait is 3 to 120 seconds"
+ },
+ {
+  "line": "require phone firefox",
+  "ok": false,
+  "means": "require takes extension or browser"
+ },
+ {
+  "line": "open instagram reels",
+  "ok": false,
+  "means": "only open instagram messages exists"
+ },
+ {
+  "line": "protect com.example.app when weekdays",
+  "ok": false,
+  "means": "protect always applies"
+ },
+ {
+  "line": "block reddit.com when blorp",
+  "ok": false,
+  "means": "unknown condition"
+ },
+ {
+  "line": "block x.com, app:com.foo.bar",
+  "ok": true,
+  "means": "x.com blocked; the app only on the Pixel"
+ }
+]

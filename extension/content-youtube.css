@@ -109,7 +109,7 @@ html.yff-toggle-shorts [data-yff-hide] {
 .yff-watch-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.94);
+  background: #111113;
   color: #fff;
   display: flex;
   align-items: center;
@@ -137,16 +137,17 @@ html.yff-toggle-shorts [data-yff-hide] {
   line-height: 1.4;
 }
 .yff-watch-overlay #yff-watch-back {
-  background: #cc0000;
-  color: #fff;
+  background: #4a9cff;
+  color: #000;
+  font-weight: 600;
   border: none;
   padding: 11px 20px;
-  border-radius: 6px;
+  border-radius: 10px;
   font-size: 14px;
   cursor: pointer;
 }
 .yff-watch-overlay #yff-watch-back:hover {
-  background: #a80000;
+  background: #3a8cef;
 }
 
 /* ---------- Debug report (open any page with #yff-debug) ---------- */

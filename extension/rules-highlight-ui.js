@@ -94,7 +94,7 @@
     try {
       FFSRulesText.parseAll(v.split("\n")).forEach((p, i) => {
         if (p.error) probs[i] = { bad: true, text: "Line " + (i + 1) + ": " + p.error };
-        else if (p.warning) probs[i] = { bad: false, text: "Line " + (i + 1) + ": " + p.warning };
+        else if (p.warning || p.note) probs[i] = { bad: false, text: "Line " + (i + 1) + ": " + (p.warning || p.note) };
       });
     } catch (e) { probs = {}; }
   }

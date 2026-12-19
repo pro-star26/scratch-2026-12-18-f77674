@@ -348,14 +348,14 @@ function showAsk(a, again, previous) {
   const el = mk("div", "position:fixed !important;inset:0 !important;z-index:2147483647 !important;display:flex !important;opacity:1 !important;visibility:visible !important;pointer-events:auto !important;align-items:center;justify-content:center;background:#111113 !important;color:#fff;font:16px/1.5 system-ui,sans-serif;");
   el.id = "ffs-ask-overlay";
   const box = mk("div", "max-width:460px;width:calc(100% - 40px);text-align:center;");
-  box.appendChild(mk("div", "font-size:13px;opacity:.7;letter-spacing:.04em;text-transform:uppercase;margin-bottom:8px", a.site));
+  box.appendChild(mk("div", "font-size:13px;color:#a4a4ab;margin-bottom:8px", a.site));
   box.appendChild(mk("div", "font-size:22px;font-weight:600;margin-bottom:6px", again ? "Still here? What are you doing now?" : "What are you here to do?"));
   if (again && previous) box.appendChild(mk("div", "font-size:14px;opacity:.75;margin-bottom:10px", "Last time you said: \u201c" + previous + "\u201d"));
-  const inp = mk("input", "box-sizing:border-box;width:100%;padding:11px 12px;border-radius:8px;border:1px solid #35353a;background:#1f1f22;color:#fff;font:inherit;margin:10px 0");
+  const inp = mk("input", "box-sizing:border-box;width:100%;padding:11px 12px;border-radius:10px;border:1px solid #35353a;background:#1f1f22;color:#fff;font:inherit;margin:10px 0");
   inp.type = "text"; inp.maxLength = 140; inp.placeholder = "e.g. watch the lecture on integration, check one message";
   box.appendChild(inp);
-  const go = mk("button", "padding:10px 18px;border-radius:8px;border:0;background:#4a9cff;color:#000;font:inherit;cursor:pointer;margin:4px");
-  const leave = mk("button", "padding:10px 18px;border-radius:8px;border:1px solid #35353a;background:transparent;color:#fff;font:inherit;cursor:pointer;margin:4px", "Actually, leave");
+  const go = mk("button", "padding:10px 18px;border-radius:10px;border:0;background:#4a9cff;color:#000;font:inherit;cursor:pointer;margin:4px");
+  const leave = mk("button", "padding:10px 18px;border-radius:10px;border:1px solid #35353a;background:transparent;color:#fff;font:inherit;cursor:pointer;margin:4px", "Actually, leave");
   const hint = mk("div", "font-size:13px;opacity:.65;margin-top:8px");
   box.appendChild(go); box.appendChild(leave); box.appendChild(hint);
   el.appendChild(box);
@@ -464,6 +464,9 @@ function overlayIntact() {
   } catch (e) { return true; }
 }
 
+// The block screen (SUITE-SPEC.md §8), the same on all three apps: the suite's dark background (pure black if chosen
+// under Look), centred: the site's icon, "X is blocked", the reason, the time left, Go back (primary) and Why, and one
+// quiet link "Ask for more time", a loosening request that waits the delay like any other (background.js).
 function showBlockOverlay(message, ruleNote) {
   document.documentElement.classList.add("wff-blocked");
   pauseMedia();
@@ -471,37 +474,49 @@ function showBlockOverlay(message, ruleNote) {
   if (blockOverlayEl) return;
   reportStrike();
 
+  const host = (typeof EFF_HOST === "string" && EFF_HOST ? EFF_HOST : location.hostname).replace(/^www\./, "");
   const overlay = document.createElement("div");
   overlay.id = "wff-block-overlay";
-  overlay.style.cssText = "position:fixed !important;inset:0 !important;z-index:2147483647 !important;display:flex !important;opacity:1 !important;visibility:visible !important;pointer-events:auto !important;background:rgba(10,10,10,0.97) !important;color:#fff;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box;";
-  const inner = document.createElement("div");
-  inner.className = "wff-block-inner";
-  const title = document.createElement("div");
-  title.className = "wff-block-title";
-  title.textContent = (typeof EFF_HOST === "string" && EFF_HOST ? EFF_HOST : location.hostname) + " is blocked";
-  const sub = document.createElement("div");
-  sub.className = "wff-block-sub";
-  sub.textContent = message;
-  const backBtn = document.createElement("button");
-  backBtn.id = "wff-block-back";
-  backBtn.type = "button";
-  backBtn.textContent = "Go back";
-  inner.append(title, sub);
+  overlay.style.cssText = "position:fixed !important;inset:0 !important;z-index:2147483647 !important;display:flex !important;opacity:1 !important;visibility:visible !important;pointer-events:auto !important;background:#111113 !important;color:#f4f4f6;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box;";
+  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+  const inner = mk("div", "wff-block-inner");
+  const icon = mk("div", "wff-block-icon", (host.charAt(0) || "?").toUpperCase());
+  try {
+    const img = document.createElement("img");
+    img.alt = ""; img.referrerPolicy = "no-referrer";
+    img.addEventListener("load", () => { if (img.naturalWidth > 1) { icon.textContent = ""; icon.appendChild(img); } });
+    img.src = "https://" + host + "/favicon.ico";
+  } catch (e) { /* the letter stays */ }
+  const title = mk("div", "wff-block-title", host + " is blocked");
+  const sub = mk("div", "wff-block-sub", message);
+  const left = mk("div", "wff-block-left");
+  left.hidden = true;
+  const row = mk("div", "wff-block-row");
+  const backBtn = mk("button", "wff-primary", "Go back"); backBtn.id = "wff-block-back"; backBtn.type = "button";
+  const whyBtn = mk("button", "wff-secondary", "Why"); whyBtn.type = "button"; whyBtn.setAttribute("aria-expanded", "false");
+  row.append(backBtn, whyBtn);
+  const why = mk("div", "wff-block-why"); why.hidden = true;
   if (ruleNote) {
-    const note = document.createElement("div");
-    note.className = "wff-block-sub wff-block-rule";
-    note.textContent = "The rule that did this: " + ruleNote;
-    note.style.fontFamily = "ui-monospace,Menlo,Consolas,monospace";
-    inner.append(note);
+    const note = mk("div", "wff-block-rule", "The rule: " + ruleNote);
+    why.append(note);
   }
-  inner.append(backBtn);
-  if (typeof ffsBlockDetails === "function") ffsBlockDetails(inner, ruleNote, backBtn);
+  const ask = mk("button", "wff-block-ask", "Ask for more time"); ask.type = "button";
+  const askNote = mk("div", "wff-block-asknote");
+  inner.append(icon, title, sub, left, row, why, ask, askNote);
   overlay.appendChild(inner);
   (document.body || document.documentElement).appendChild(overlay);
   blockOverlayEl = overlay;
+  try { FFSLook.blockLook((k) => { overlay.style.setProperty("background", k.bg, "important"); overlay.style.setProperty("--ffs-accent", k.accent); overlay.style.setProperty("--ffs-on-accent", k.onAccent); }); } catch (e) { /* defaults */ }
+  if (typeof ffsBlockDetails === "function") ffsBlockDetails(why, ruleNote, null, left);
 
-  overlay.querySelector("#wff-block-back").addEventListener("click", () => {
-    history.back();
+  backBtn.addEventListener("click", () => { history.back(); });
+  whyBtn.addEventListener("click", () => { why.hidden = !why.hidden; whyBtn.setAttribute("aria-expanded", String(!why.hidden)); });
+  ask.addEventListener("click", () => {
+    ask.disabled = true;
+    safeSendMessage({ type: "ffs-more-time" }, (r) => {
+      askNote.textContent = (r && r.msg) || "Couldn't ask. Open the settings to change your rules.";
+      if (!(r && r.ok)) ask.disabled = false;
+    });
   });
 }
 
