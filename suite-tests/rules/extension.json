@@ -393,5 +393,10 @@
   "line": "block reddit.com when blorp",
   "ok": false,
   "means": "unknown condition"
+ },
+ {
+  "line": "block x.com, app:com.foo.bar",
+  "ok": true,
+  "means": "x.com blocked; the app only on the Pixel"
  }
 ]

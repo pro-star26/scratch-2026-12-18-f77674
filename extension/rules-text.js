@@ -84,17 +84,19 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
       /^(com|org|net|io|app|de|me|tv|co|dev|uk|fr|ch|nl|se|au|br|jp|cn|ru|in|it|es|ai|us|ca|eu|info)$/.test(parts[0]) && !WEB_END.test(parts[parts.length - 1]);
   }
   var FOREIGN = null; // the "not on this device" notes of the line being read
-  function foreign(note) { if (FOREIGN && FOREIGN.indexOf(note) === -1) FOREIGN.push(note); }
+  // FOREIGN_T: the notes that came from a target word only (an app in a list of sites), not a condition or action
+  var FOREIGN_T = null;
+  function foreign(note, fromTarget) { if (FOREIGN && FOREIGN.indexOf(note) === -1) { FOREIGN.push(note); if (fromTarget && FOREIGN_T) FOREIGN_T.push(note); } }
   var FOREIGN_SITE = "app.not-on-this-device.invalid";
   // a target word -> the website text to read (the Pixel's words mapped), or FOREIGN_SITE with a note
   function toWeb(piece) {
     var t = String(piece), low = t.toLowerCase();
-    if (/^".*"$/.test(t)) { foreign("app categories (" + t + ")"); return FOREIGN_SITE; }
-    if (low.indexOf("app:") === 0 && t.length > 4) { var inner = low.slice(4); if (PX_APPS[inner]) return PX_APPS[inner]; foreign("apps (" + t + ")"); return FOREIGN_SITE; }
+    if (/^".*"$/.test(t)) { foreign("app categories (" + t + ")", true); return FOREIGN_SITE; }
+    if (low.indexOf("app:") === 0 && t.length > 4) { var inner = low.slice(4); if (PX_APPS[inner]) return PX_APPS[inner]; foreign("apps (" + t + ")", true); return FOREIGN_SITE; }
     if (PX_SECTIONS[low]) return PX_SECTIONS[low];
     if (PX_APPS[low]) return PX_APPS[low];
-    if (PX_ONLY_SECTIONS[low]) { foreign("the " + low + " section of the app"); return FOREIGN_SITE; }
-    if (isPackageName(low)) { foreign("apps (" + t + ")"); return FOREIGN_SITE; }
+    if (PX_ONLY_SECTIONS[low]) { foreign("the " + low + " section of the app", true); return FOREIGN_SITE; }
+    if (isPackageName(low)) { foreign("apps (" + t + ")", true); return FOREIGN_SITE; }
     return t;
   }
   function normTarget(piece) { return L.normalizeTarget(toWeb(piece)); }
@@ -348,17 +350,22 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
   // defs: { name: [condition, …] } from buildDefs(), or null.
   // -> { kind:"blank"|"comment" } | { kind:"rule", rule } | { kind:"define", name, when } | { kind:"error", error }
   function parseLine(text, defs) {
-    var outer = FOREIGN;
-    FOREIGN = [];
+    var outer = FOREIGN, outerT = FOREIGN_T;
+    FOREIGN = []; FOREIGN_T = [];
     try {
       var r = parseOne(text, defs);
       if (!FOREIGN.length || r.kind === "error") return r;
       var note = "Not on this device: " + FOREIGN.join(", ") + ".";
       if (r.kind === "define") { r.note = note; return r; }
+      // `block x.com, app:com.foo`: the websites are enforced here, the apps are only noted
+      if (r.kind === "rule" && FOREIGN_T.length === FOREIGN.length && Array.isArray(r.rule.targets)) {
+        var web = r.rule.targets.filter(function (t) { return JSON.stringify(t).indexOf(FOREIGN_SITE) === -1; });
+        if (web.length && web.length < r.rule.targets.length) { r.rule.targets = web; r.note = note; return r; }
+      }
       var rl = r.rule || {};
       // kept, shown, never enforced here; it still waits like any line when it loosens (rules-edits.js)
       return { kind: "foreign", text: String(text).trim(), action: rl.originalAction || rl.action || r.kind, delayMin: rl.delayMin != null ? rl.delayMin : (r.delayMin != null ? r.delayMin : null), friction: rl.friction || 0, note: note };
-    } finally { FOREIGN = outer; }
+    } finally { FOREIGN = outer; FOREIGN_T = outerT; }
   }
   function parseOne(text, defs) {
     var trimmed = String(text == null ? "" : text).trim();

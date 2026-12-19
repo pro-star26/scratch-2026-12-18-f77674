@@ -31,6 +31,8 @@ eq("strikes … over N", T.parseLine("block instagram when strikes instagram ove
 eq("trial in days", T.parseLine("block reddit.com trial 7d", {}).rule.trialMin, 7 * 1440);
 eq("lock until a time: the whole day here", T.parseLine("lock until 2026-12-20T18:00", {}).rule.when, { date: { to: "2026-12-20" } });
 eq("a package is an app, not a website", [kind("block com.reddit.frontpage"), kind("block app.slack.com"), kind("block de.wikipedia.org")], ["foreign", "rule", "rule"]);
+var mixed = T.parseLine("block x.com, app:com.foo.bar", {});
+eq("a site with an app: the site is blocked here, the app noted", [mixed.kind, mixed.rule.targets.length, !!mixed.note], ["rule", 1, true]);
 eq("categories, Pixel actions and conditions are kept", ["block \"games\"", "session deep 50m", "mute instagram", "block reddit.com when charging", "hide public-stories", "block instagram/home"].map(kind), ["foreign", "foreign", "foreign", "foreign", "foreign", "foreign"]);
 eq("the note says why", T.parseLine("block reddit.com when wifi \"Home\"", {}).note, "Not on this device: Wi-Fi conditions.");
 eq("a define with a Pixel condition marks the lines that use it", (function () {
