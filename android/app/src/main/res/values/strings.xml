@@ -51,4 +51,8 @@
     <string name="tile_tap_to_start">Tap to start</string>
     <string name="tile_running">%1$s left</string>
     <string name="widget_label">Focus session</string>
+
+    <!-- Accessibility (SUITE-SPEC §10). -->
+    <string name="a11y_selected">selected</string>
+    <string name="a11y_needs_attention">needs attention</string>
 </resources>

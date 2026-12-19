@@ -122,6 +122,7 @@ fun main() {
     sessionTests()
     monthGridTests()
     setupTests()
+    contrastTests()
     glanceTests()
     ruleCaseTests()
     syncTests()

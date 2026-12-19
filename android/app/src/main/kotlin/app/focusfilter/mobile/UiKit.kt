@@ -412,6 +412,8 @@ internal fun MainActivity.switchRow(title: String, on: Boolean, subtitle: String
         thumbTintList = ColorStateList(states, intArrayOf(SuiteColors.ON_ACCENT, SuiteColors.ON_ACCENT))
         scaleX = 1.1f
         scaleY = 1.1f
+        // TalkBack: "Block Reels, switch, on" rather than an unnamed switch.
+        contentDescription = title
         setOnClickListener {
             val want = isChecked
             isChecked = !want // the switch only moves when the change really applies
@@ -636,6 +638,7 @@ internal fun MainActivity.header(text: String, action: String? = null, actionCol
 }
 
 internal fun MainActivity.tintedIcon(res: Int, tint: Int): View = android.widget.FrameLayout(this).apply {
+    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     background = fill((tint and 0x00FFFFFF) or 0x1F000000, 8)
     addView(android.widget.ImageView(this@tintedIcon).apply { setImageResource(res); setColorFilter(tint) },
         android.widget.FrameLayout.LayoutParams(dp(18), dp(18)).apply { gravity = Gravity.CENTER })

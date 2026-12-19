@@ -58,3 +58,18 @@ fun glanceTests() {
     check("waiting rows: Applies in 12 m", Glance.appliesIn(now + 12 * 60_000L, now) == "Applies in 12 m")
     check("waiting rows: partner words", Glance.WAITING_FOR_PARTNER == "Waiting for partner")
 }
+
+/** SUITE-SPEC §10: muted text is at least 4.5:1 on cards, in both themes (WCAG contrast). */
+fun contrastTests() {
+    fun lum(c: Int): Double {
+        fun ch(v: Int): Double { val x = v / 255.0; return if (x <= 0.03928) x / 12.92 else Math.pow((x + 0.055) / 1.055, 2.4) }
+        return 0.2126 * ch((c shr 16) and 255) + 0.7152 * ch((c shr 8) and 255) + 0.0722 * ch(c and 255)
+    }
+    fun ratio(a: Int, b: Int): Double { val la = lum(a); val lb = lum(b); return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05) }
+    for ((name, p) in listOf("light" to SuiteColors.LIGHT, "dark" to SuiteColors.DARK)) {
+        check("contrast: muted text on cards, $name (${"%.2f".format(ratio(p.muted, p.surface))}:1)", ratio(p.muted, p.surface) >= 4.5)
+        check("contrast: muted text on the page, $name", ratio(p.muted, p.background) >= 4.5)
+        check("contrast: body text on cards, $name", ratio(p.text, p.surface) >= 7.0)
+        check("contrast: state colours on cards, $name", listOf(p.red, p.orange, p.green, p.accent).all { ratio(it, p.surface) >= 4.5 })
+    }
+}

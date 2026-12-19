@@ -300,8 +300,28 @@ class MainActivity : Activity() {
         return super.dispatchTouchEvent(ev)
     }
 
+    /** The system's text size, for text drawn by hand (TextViews follow it by themselves); capped so it still fits. */
+    internal val drawnTextScale get() = resources.configuration.fontScale.coerceIn(0.85f, 1.3f)
+
+    /** "Remove animations" (Accessibility) or animations off in Developer options: nothing slides, bounces or breathes. */
+    internal val reducedMotion get() = try { AndroidSettings.Global.getFloat(contentResolver, AndroidSettings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f } catch (e: Throwable) { false }
+
+    /**
+     * After each render (SUITE-SPEC §10, accessibility): pictures with no words of their own are hidden from TalkBack
+     * (the row's text says it all), and so are the "›" and "●" marks.
+     */
+    internal fun a11yPass(v: View) {
+        when (v) {
+            is android.widget.ImageView -> if (v.contentDescription.isNullOrEmpty()) v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            is android.widget.TextView -> if (v.text.toString().trim() in setOf("›", "●", "·")) v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            is android.view.ViewGroup -> for (i in 0 until v.childCount) a11yPass(v.getChildAt(i))
+        }
+    }
+
     internal inner class CountdownView(val arcColor: Int, val trackColor: Int, val textColor: Int, val subColor: Int) : View(this@MainActivity) {
-        var frac = 0f; var big = ""; var small = ""
+        var frac = 0f
+        var big = ""; set(x) { field = x; contentDescription = "$x $small".trim() }
+        var small = ""; set(x) { field = x; contentDescription = "$big $x".trim() }
         private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         override fun onMeasure(w: Int, h: Int) { setMeasuredDimension(dp(260), dp(260)) }
         override fun onDraw(c: android.graphics.Canvas) {
@@ -311,9 +331,9 @@ class MainActivity : Activity() {
             paint.color = trackColor; c.drawArc(r, 0f, 360f, false, paint)
             paint.color = arcColor; c.drawArc(r, -90f, 360f * frac.coerceIn(0f, 1f), false, paint)
             paint.style = android.graphics.Paint.Style.FILL; paint.textAlign = android.graphics.Paint.Align.CENTER
-            paint.typeface = Typeface.DEFAULT_BOLD; paint.color = textColor; paint.textSize = dp(46).toFloat()
+            paint.typeface = Typeface.DEFAULT_BOLD; paint.color = textColor; paint.textSize = dp(46) * drawnTextScale
             c.drawText(big, width / 2f, height / 2f + dp(8), paint)
-            paint.typeface = Typeface.DEFAULT; paint.color = subColor; paint.textSize = dp(14).toFloat()
+            paint.typeface = Typeface.DEFAULT; paint.color = subColor; paint.textSize = dp(14) * drawnTextScale
             c.drawText(small, width / 2f, height / 2f + dp(38), paint)
         }
     }
@@ -332,6 +352,7 @@ class MainActivity : Activity() {
 
     internal inner class RingView(val done: Int, val total: Int, val arcColor: Int, val trackColor: Int, val txt: String, val textColor: Int) : View(this@MainActivity) {
         private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        init { contentDescription = "$done of $total" }
         override fun onMeasure(w: Int, h: Int) { setMeasuredDimension(dp(64), dp(64)) }
         override fun onDraw(c: android.graphics.Canvas) {
             val sw = dp(7).toFloat()
@@ -339,7 +360,7 @@ class MainActivity : Activity() {
             paint.style = android.graphics.Paint.Style.STROKE; paint.strokeWidth = sw; paint.strokeCap = android.graphics.Paint.Cap.ROUND
             paint.color = trackColor; c.drawArc(r, 0f, 360f, false, paint)
             paint.color = arcColor; c.drawArc(r, -90f, if (total <= 0) 0f else 360f * done / total, false, paint)
-            paint.style = android.graphics.Paint.Style.FILL; paint.color = textColor; paint.textSize = dp(15).toFloat()
+            paint.style = android.graphics.Paint.Style.FILL; paint.color = textColor; paint.textSize = dp(15) * drawnTextScale
             paint.textAlign = android.graphics.Paint.Align.CENTER; paint.typeface = Typeface.DEFAULT_BOLD
             c.drawText(txt, width / 2f, height / 2f + dp(5), paint)
         }
@@ -359,7 +380,7 @@ class MainActivity : Activity() {
                 setPadding(dp(2), dp(6), dp(2), dp(6))
                 minimumHeight = dp(52)
                 isClickable = true
-                contentDescription = name
+                contentDescription = name + (if (on) ", " + getString(R.string.a11y_selected) else "") + (if (attention) ", " + getString(R.string.a11y_needs_attention) else "")
                 if (on) background = fill((cBlue and 0x00FFFFFF) or 0x26000000, 16)
                 addView(android.widget.ImageView(this@MainActivity).apply {
                     setImageResource(icons.getValue(key))
@@ -378,7 +399,7 @@ class MainActivity : Activity() {
                     render()
                 }
             }
-            if (on && bounceNext) {
+            if (on && bounceNext && !reducedMotion) {
                 item.scaleX = 0.85f; item.scaleY = 0.85f
                 item.animate().scaleX(1f).scaleY(1f).setDuration(240).setInterpolator(android.view.animation.OvershootInterpolator(3f)).start()
             }
@@ -395,6 +416,12 @@ class MainActivity : Activity() {
     /** Blocks per day as bars, with the day's initial under each. */
     internal inner class BarsView(val data: List<Pair<String, Int>>, val barColor: Int, val textColor: Int) : View(this@MainActivity) {
         private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        init {
+            // TalkBack reads the numbers behind the bars: "Fri 3, Sat 0, …".
+            contentDescription = data.joinToString(", ") { (d, v) ->
+                (try { java.time.LocalDate.parse(d).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()) } catch (e: Throwable) { d }) + " " + v
+            }
+        }
         override fun onMeasure(w: Int, h: Int) { setMeasuredDimension(View.MeasureSpec.getSize(w), dp(130)) }
         override fun onDraw(c: android.graphics.Canvas) {
             val n = data.size.coerceAtLeast(1)
@@ -402,7 +429,7 @@ class MainActivity : Activity() {
             val padL = dp(16).toFloat(); val gap = dp(8).toFloat()
             val bw = (width - 2 * padL - gap * (n - 1)) / n
             val base = height - dp(24).toFloat(); val top = dp(18).toFloat()
-            paint.textSize = dp(11).toFloat(); paint.textAlign = android.graphics.Paint.Align.CENTER
+            paint.textSize = dp(11) * drawnTextScale; paint.textAlign = android.graphics.Paint.Align.CENTER
             data.forEachIndexed { i, (d, v) ->
                 val x = padL + i * (bw + gap)
                 val hh = maxOf(dp(2).toFloat(), (base - top) * v / max)
@@ -610,6 +637,7 @@ class MainActivity : Activity() {
         loadLook()
         try {
             renderFull()
+            a11yPass(root); a11yPass(bottomBar); a11yPass(dockBar)
         } catch (e: Throwable) {
             try { CrashLog.record(this, e) } catch (x: Throwable) { }
             renderSafe(e)
@@ -714,7 +742,7 @@ class MainActivity : Activity() {
         } else buildTab(s)
 
         val key = page + ":" + openScreen + ":" + rulesTab()
-        if (shownScreen != null && shownScreen != key) {
+        if (shownScreen != null && shownScreen != key && !reducedMotion) {
             root.alpha = 0f; root.translationX = dp(28) * slideDir.toFloat()
             root.animate().alpha(1f).translationX(0f).setDuration(180).start()
         } else { root.alpha = 1f; root.translationX = 0f }
@@ -827,7 +855,7 @@ class MainActivity : Activity() {
         fun close() {
             if (closing) return
             closing = true
-            outer.animate().translationY(dp(56).toFloat()).alpha(0f).setDuration(160).withEndAction { try { dlg.dismiss() } catch (e: Throwable) { } }.start()
+            outer.animate().translationY(dp(56).toFloat()).alpha(0f).setDuration(if (reducedMotion) 0L else 160L).withEndAction { try { dlg.dismiss() } catch (e: Throwable) { } }.start()
         }
         val back: () -> Unit = onBack ?: { close() }
         fun barButton(text: String, strong: Boolean, end: Boolean, run: () -> Unit) = label(text, 16f, cBlue, strong).apply {
@@ -865,7 +893,7 @@ class MainActivity : Activity() {
             val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
             dlg.window?.insetsController?.setSystemBarsAppearance(if (dark) 0 else mask, mask)
         }
-        outer.animate().translationY(0f).alpha(1f).setDuration(220).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        outer.animate().translationY(0f).alpha(1f).setDuration(if (reducedMotion) 0L else 220L).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
         return Page(dlg, body) { close() }
     }
 
