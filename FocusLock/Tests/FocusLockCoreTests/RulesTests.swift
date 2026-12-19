@@ -15,6 +15,15 @@ final class RulesTests: XCTestCase {
         return nil
     }
 
+    /// Refused, or kept as "not on this device" (correct for another device, so never refused): either way the Mac
+    /// doesn't run it (SUITE-SPEC.md §9).
+    private func notRun(_ text: String) -> Bool {
+        switch RuleParser.parseLine(text) {
+        case .error, .elsewhere: return true
+        default: return false
+        }
+    }
+
     private func ctx(_ target: RuleTarget, hour: Int = 12, minute: Int = 0, weekday: Int = 5, downtime: Bool = false,
                      usage: Double = 0) -> RuleContext {
         var calendar = Calendar(identifier: .gregorian)
@@ -62,14 +71,14 @@ final class RulesTests: XCTestCase {
 
     func testThingsThatDontMakeSenseOnAMacAreExplained() {
         XCTAssertNotNil(error("block reddit.com/r/all"))          // paths
-        XCTAssertNotNil(error("limit reddit.com 30m"))            // websites can't be timed
+        XCTAssertTrue(notRun("limit reddit.com 30m"))            // websites can't be timed
         XCTAssertNotNil(error("hide shorts"))                     // browser feature
         XCTAssertNil(error("check gaming"))                       // no app named = every installed app
-        XCTAssertNotNil(error("check gaming on reddit.com"))      // AI judges apps
-        XCTAssertNotNil(error("block everything"))
+        XCTAssertTrue(notRun("check gaming on reddit.com"))      // AI judges apps
+        XCTAssertTrue(notRun("block everything"))
         XCTAssertNotNil(error("fly app:Steam"))
         XCTAssertNotNil(error("block app:Steam when 25:00-26:00"))
-        XCTAssertNotNil(error("block app:Steam when usage reddit.com over 20m"))
+        XCTAssertTrue(notRun("block app:Steam when usage reddit.com over 20m"))
         XCTAssertNotNil(error("define when = 09:00-17:00"))
     }
 
@@ -380,10 +389,10 @@ final class RulesTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(rule(line)).isLock)
         XCTAssertFalse(RuleChange.addWaits(line, existing: []))                // locking is stricter
         XCTAssertTrue(RuleChange.removeWaits(line, existing: [line]))          // removing one waits
-        XCTAssertNotNil(error("block everything when usage app:Steam over 1h")) // clock and downtime only
-        XCTAssertNotNil(error("block everything"))
+        XCTAssertTrue(notRun("block everything when usage app:Steam over 1h")) // clock and downtime only
+        XCTAssertTrue(notRun("block everything"))
         XCTAssertNotNil(error("lock"))
-        XCTAssertNotNil(error("lock daily"))                                   // would never open again
+        XCTAssertTrue(notRun("lock daily"))                                   // would never open again
         let freeze = try XCTUnwrap(rule("lock 22:00-07:00"))
         XCTAssertFalse(freeze.isLock)
         XCTAssertEqual(freeze.quiet, QuietSpec(blocksLoosening: true, pausesDelays: false))
@@ -489,7 +498,7 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(outcome(lines, c).decision, .block)                         // 65 minutes between them
         c.usageMinutes = { $0 == "Steam" ? 40 : 10 }
         XCTAssertNil(outcome(lines, c).decision)                                   // 50 minutes
-        XCTAssertNotNil(error("limit app:Steam, reddit.com 1h"))                   // websites can't be timed
+        XCTAssertTrue(notRun("limit app:Steam, reddit.com 1h"))                   // websites can't be timed
     }
 
     func testWifiAndPlaceConditions() {
@@ -661,7 +670,7 @@ final class RulesTests: XCTestCase {
 
     func testIntentAsksFirstThenOpensASessionThatEnds() throws {
         XCTAssertEqual(rule("intent app:Discord")?.isIntent, true)
-        XCTAssertNotNil(error("intent reddit.com"))
+        XCTAssertTrue(notRun("intent reddit.com"))
         XCTAssertNotNil(error("intent"))
         XCTAssertFalse(RuleChange.addWaits("intent app:Discord", existing: []))      // stricter, so instant
         XCTAssertTrue(RuleChange.removeWaits("intent app:Discord", existing: ["intent app:Discord"]))
@@ -707,8 +716,8 @@ final class RulesTests: XCTestCase {
 
     func testProtectLinesNameAppsAndBlockNothing() throws {
         XCTAssertEqual(rule("protect app:Firefox")?.isProtect, true)
-        XCTAssertNotNil(error("protect reddit.com"))
-        XCTAssertNotNil(error("protect app:FocusLock"))
+        XCTAssertTrue(notRun("protect reddit.com"))
+        XCTAssertTrue(notRun("protect app:FocusLock"))
         XCTAssertNotNil(error("protect app:Firefox when weekdays"))
         XCTAssertNotNil(error("protect"))
         XCTAssertNil(outcome(["protect app:Firefox"], ctx(.app("Firefox"))).decision)

@@ -547,6 +547,10 @@ public struct PersistedState: Codable, Equatable {
     /// Streaks: the local days ("2026-12-18") on which a loosening went through, and the first day counted.
     public var loosenedDays: [String]?
     public var streakSince: String?
+    /// How many times something was blocked, per local day ("2026-12-19"), for the device file's `days` (last 14 kept).
+    public var blockedDays: [String: Int]?
+    /// `session … start 09:00`: the day (of its start) each session last started by itself.
+    public var sessionAutoStarts: [String: String]?
     /// Gist sync (SUITE-SPEC.md §5). The token and gist id are kept in the Keychain, not here.
     public var sync: SyncState?
     /// Delay reductions: lowering a delay waits this percent (100...1000, nil = 100) of that delay, and

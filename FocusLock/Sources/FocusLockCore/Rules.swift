@@ -195,7 +195,15 @@ public struct SessionSpec: Hashable, Codable {
     public var minutes: Int
     /// `strict`: can't be ended early, and while it runs nothing that loosens can be started (like a `lock` line).
     public var strict: Bool
-    public init(name: String, minutes: Int, strict: Bool) { self.name = name; self.minutes = minutes; self.strict = strict }
+    /// `start 09:00 weekdays`: the session starts by itself at this minute of the day (days nil = every day).
+    public var start: Int?
+    public var startDays: [Int]?
+    /// `break 5m`: one break a day on the Pixel app. The Mac runs the session without it (stricter, never looser).
+    public var breakMinutes: Int?
+    public init(name: String, minutes: Int, strict: Bool, start: Int? = nil, startDays: [Int]? = nil, breakMinutes: Int? = nil) {
+        self.name = name; self.minutes = minutes; self.strict = strict
+        self.start = start; self.startDays = startDays; self.breakMinutes = breakMinutes
+    }
 }
 
 public enum RuleLine: Equatable {
@@ -203,6 +211,8 @@ public enum RuleLine: Equatable {
     case comment
     case rule(ParsedRule)
     case define(name: String, when: RuleCondition)
+    /// Correct in the suite's language but not something this Mac can do: kept and shown as "not on this device".
+    case elsewhere(ElsewhereLine)
     case error(String)
 }
 
@@ -719,6 +729,7 @@ public enum RuleParser {
         do {
             return try parseLineThrowing(trimmed, defs: defs)
         } catch let error as RuleError {
+            if let other = SuiteGrammar.elsewhere(trimmed, defs: defs) { return .elsewhere(other) }
             return .error(error.message)
         } catch {
             return .error("That line can't be read.")
@@ -1021,13 +1032,28 @@ public enum RuleParser {
         guard let minutes = parseDuration(tokens[2], max: 24 * 60 + 1), (1...(24 * 60)).contains(minutes) else {
             throw RuleError("\"\(tokens[2])\" isn't a length (use 45m or 2h, up to 24h).")
         }
-        var strict = false
+        var strict = false, start: Int?, startDays: [Int]?, breakMinutes: Int?
         var rest = Array(tokens[3...])
-        if rest.first?.lowercased() == "strict" { strict = true; rest.removeFirst() }
-        if let word = rest.first?.lowercased(), ["only", "start", "break", "when"].contains(word) {
-            switch word {
-            case "when": throw RuleError("A `session` is started by hand, so it takes no `when`. Use `when focus \(name)` on other lines to make them depend on it.")
-            default: throw RuleError("`\(word)` in a session works on the Pixel app only. On the Mac a session can block apps and websites: session \(name) \(tokens[2]) block app:Steam, reddit.com")
+        // Options in any order before `block`: strict, start 09:00 [days], break 5m (as the Pixel app).
+        optionLoop: while let option = rest.first?.lowercased() {
+            switch option {
+            case "strict":
+                strict = true; rest.removeFirst()
+            case "start":
+                guard rest.count >= 2, let minute = minutesOfDay(rest[1]) else { throw RuleError("Write it as: session \(name) \(tokens[2]) start 09:00 weekdays") }
+                start = minute
+                rest.removeFirst(2)
+                if let days = rest.first.flatMap({ sessionDays($0) }) { startDays = days.isEmpty ? nil : days; rest.removeFirst() }
+            case "break":
+                guard rest.count >= 2, let m = parseDuration(rest[1]), m <= 15 else { throw RuleError("A break is up to 15m, e.g. session \(name) \(tokens[2]) strict break 5m") }
+                breakMinutes = m
+                rest.removeFirst(2)
+            case "when":
+                throw RuleError("A `session` is started by hand or with `start 09:00`, so it takes no `when`. Use `when focus \(name)` on other lines to make them depend on it.")
+            case "only":
+                throw RuleError("`only` in a session works on the Pixel app only.")
+            default:
+                break optionLoop
             }
         }
         var targets: [RuleTarget] = []
@@ -1036,8 +1062,21 @@ public enum RuleParser {
             targets = try parseTargets(Array(rest.dropFirst()), what: "session … block")
         }
         var rule = ParsedRule(text: text, action: .block, targets: targets, when: .focus(name), delayMinutes: delayMinutes)
-        rule.session = SessionSpec(name: name, minutes: minutes, strict: strict)
+        rule.session = SessionSpec(name: name, minutes: minutes, strict: strict, start: start, startDays: startDays, breakMinutes: breakMinutes)
         return rule
+    }
+
+    /// weekdays, weekends, daily (empty = every day) or mon,wed,fri; nil when the token isn't days.
+    static func sessionDays(_ token: String) -> [Int]? {
+        switch token.lowercased() {
+        case "daily": return []
+        case "weekdays": return [1, 2, 3, 4, 5]
+        case "weekends": return [0, 6]
+        default:
+            let days = token.lowercased().split(separator: ",").map { dayWords[String($0)] }
+            guard !days.isEmpty, days.allSatisfy({ $0 != nil }) else { return nil }
+            return days.compactMap { $0 }
+        }
     }
 
     /// Named conditions from `define` lines, in order. A name defined twice means "either".
@@ -1327,8 +1366,13 @@ public enum RuleText {
         let names = (rule.targets ?? []).map { $0.label }.joined(separator: ", ")
         if let session = rule.session {
             let blocks = names.isEmpty ? "blocks nothing by itself (use `when focus \(session.name)` on other lines)" : "blocks \(names)"
-            return "Focus session \"\(session.name)\": \(RuleParser.formatDuration(session.minutes)) once you start it, \(blocks)"
+            let starts = session.start.map { minute in
+                let days = session.startDays.map { d in d == [1, 2, 3, 4, 5] ? " on weekdays" : d == [0, 6] ? " at weekends" : " on " + d.map { ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][$0] }.joined(separator: ", ") } ?? " every day"
+                return "starts by itself at \(SuiteFormat.time(minuteOfDay: minute))\(days)"
+            } ?? "once you start it"
+            return "Focus session \"\(session.name)\": \(RuleParser.formatDuration(session.minutes)) \(starts), \(blocks)"
                 + (session.strict ? "; strict, so it can't be ended early" : "")
+                + (session.breakMinutes != nil ? " (breaks are on Android only; the Mac keeps it running)" : "")
         }
         if rule.isProtect { return "Protect \(names) from being deleted or moved, and from updating itself, while this line exists" }
         if rule.isIntent {
@@ -1394,6 +1438,7 @@ public enum RuleChange {
         switch RuleParser.parseLine(line, defs: defs) {
         case .blank, .comment: return (.blank, nil)
         case .define(let name, _): return (.define(name), nil)
+        case .elsewhere(let other): return (other.loosening ? .loosening : .restricting, nil)
         case .error(let message): return (.invalid(message), nil)
         case .rule(let rule):
             if rule.goalMinutes != nil { return (.blank, rule) }      // a goal blocks nothing, so it is instant both ways

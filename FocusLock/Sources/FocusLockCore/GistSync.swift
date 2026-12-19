@@ -52,15 +52,18 @@ public struct DeviceRecord: Codable, Equatable, Identifiable {
     /// ok, warn or off.
     public var protection: String
     public var focusSession: String?
+    /// The last 7 days, by local date (SUITE-SPEC.md §9). Missing in files from older apps.
+    public var days: [String: DayStats]?
 
     public init(id: String, name: String, kind: String, app: String, at: String, locked: Bool, lockUntil: String?,
-                reason: String, downtime: Bool, protection: String, focusSession: String?) {
+                reason: String, downtime: Bool, protection: String, focusSession: String?, days: [String: DayStats]? = nil) {
+        self.days = days
         self.id = id; self.name = name; self.kind = kind; self.app = app; self.at = at; self.locked = locked
         self.lockUntil = lockUntil; self.reason = reason; self.downtime = downtime; self.protection = protection
         self.focusSession = focusSession
     }
 
-    enum CodingKeys: String, CodingKey { case format, version, id, name, kind, app, at, locked, lockUntil, reason, downtime, protection, focusSession }
+    enum CodingKeys: String, CodingKey { case format, version, id, name, kind, app, at, locked, lockUntil, reason, downtime, protection, focusSession, days }
 
     // Lenient: a device file from a newer or older app with a field missing still shows up.
     public init(from decoder: Decoder) throws {
@@ -78,12 +81,74 @@ public struct DeviceRecord: Codable, Equatable, Identifiable {
         downtime = (try? c.decode(Bool.self, forKey: .downtime)) ?? false
         protection = (try? c.decode(String.self, forKey: .protection)) ?? "ok"
         focusSession = try? c.decodeIfPresent(String.self, forKey: .focusSession)
+        days = try? c.decodeIfPresent([String: DayStats].self, forKey: .days)
     }
 
     /// The same record without the time it was written (to tell whether anything changed).
     public var withoutTime: DeviceRecord { var copy = self; copy.at = ""; return copy }
 
     public static func fileName(_ id: String) -> String { "device-\(id).json" }
+}
+
+/// One day in a device file's `days`.
+public struct DayStats: Codable, Equatable {
+    public var focusMinutes: Int
+    public var blocked: Int
+    public var limitedMinutes: Int
+    public init(focusMinutes: Int = 0, blocked: Int = 0, limitedMinutes: Int = 0) {
+        self.focusMinutes = focusMinutes; self.blocked = blocked; self.limitedMinutes = limitedMinutes
+    }
+    enum CodingKeys: String, CodingKey { case focusMinutes, blocked, limitedMinutes }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        focusMinutes = (try? c.decode(Int.self, forKey: .focusMinutes)) ?? 0
+        blocked = (try? c.decode(Int.self, forKey: .blocked)) ?? 0
+        limitedMinutes = (try? c.decode(Int.self, forKey: .limitedMinutes)) ?? 0
+    }
+    public static func + (a: DayStats, b: DayStats) -> DayStats {
+        DayStats(focusMinutes: a.focusMinutes + b.focusMinutes, blocked: a.blocked + b.blocked, limitedMinutes: a.limitedMinutes + b.limitedMinutes)
+    }
+}
+
+/// History's "This week, all devices" card: every device file's `days` added up (SUITE-SPEC.md §9).
+public struct WeekAcrossDevices: Equatable {
+    public struct Row: Equatable, Identifiable {
+        public var id: String
+        public var name: String
+        public var kind: String
+        public var total: DayStats
+    }
+    public var total: DayStats
+    public var rows: [Row]
+
+    /// Only the 7 days ending `today` (a local date key) count, so a stale file doesn't add old days.
+    public static func build(_ devices: [DeviceRecord], today: String) -> WeekAcrossDevices {
+        let keys = Set(lastSevenDays(endingOn: today))
+        var rows: [Row] = []
+        for device in devices {
+            let sum = (device.days ?? [:]).filter { keys.contains($0.key) }.values.reduce(DayStats(), +)
+            rows.append(Row(id: device.id, name: device.name, kind: device.kind, total: sum))
+        }
+        return WeekAcrossDevices(total: rows.map { $0.total }.reduce(DayStats(), +), rows: rows)
+    }
+
+    public static func lastSevenDays(endingOn today: String) -> [String] {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        guard let day = f.date(from: today) else { return [today] }
+        return (0..<7).reversed().map { f.string(from: day.addingTimeInterval(TimeInterval(-$0 * 86_400))) }
+    }
+}
+
+/// The `session` part of `lock.json`.
+public struct LockSession: Codable, Equatable {
+    public var name: String
+    public var minutes: Int
+    public var strict: Bool
+    public init(name: String, minutes: Int, strict: Bool) { self.name = name; self.minutes = minutes; self.strict = strict }
 }
 
 /// `lock.json`: "lock everywhere".
@@ -94,9 +159,12 @@ public struct LockRecord: Codable, Equatable {
     public var from: String
     public var until: String
     public var reason: String
+    /// Optional (SUITE-SPEC.md §9): a focus session to start everywhere. A device that has a session of this name
+    /// starts it; one that doesn't applies a lock until `until` with the name as the reason. Tightening only.
+    public var session: LockSession?
 
-    public init(id: String, from: String, until: String, reason: String) {
-        self.id = id; self.from = from; self.until = until; self.reason = reason
+    public init(id: String, from: String, until: String, reason: String, session: LockSession? = nil) {
+        self.id = id; self.from = from; self.until = until; self.reason = reason; self.session = session
     }
 
     public static let fileName = "lock.json"

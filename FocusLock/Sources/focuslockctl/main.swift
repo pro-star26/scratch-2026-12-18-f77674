@@ -323,6 +323,7 @@ case "rules":
             switch line {
             case .rule(let rule): print("ok     \(original)\n         -> \(RuleText.describe(rule))")
             case .define(let name, _): print("ok     \(original)\n         -> defines \(name)")
+            case .elsewhere(let other): print("kept   \(original)\n         -> \(other.label)")
             case .error(let message): print("ERROR  \(original)\n         -> \(message)")
             case .blank, .comment: break
             }

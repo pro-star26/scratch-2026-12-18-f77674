@@ -103,7 +103,44 @@ extension LockEngine {
                             at: SuiteTime.string(now), locked: status.isLocked,
                             lockUntil: status.isLocked ? remaining.map { SuiteTime.string(now.addingTimeInterval($0)) } : nil,
                             reason: reason, downtime: downtime, protection: protection,
-                            focusSession: runningSessionsLocked().values.max().map(SuiteTime.string))
+                            focusSession: runningSessionsLocked().values.max().map(SuiteTime.string),
+                            days: lastSevenDaysLocked())
+    }
+
+    /// The device file's `days`: focus minutes, things blocked and minutes on limited apps, per local day.
+    func lastSevenDaysLocked() -> [String: DayStats] {
+        let now = clock.now()
+        let calendar = pinnedCalendarLocked()
+        let today = usageDayKey(now)
+        let keys = WeekAcrossDevices.lastSevenDays(endingOn: today)
+        var out: [String: DayStats] = [:]
+        for key in keys { out[key] = DayStats() }
+        // Focus: every session's minutes, counted on the day each minute fell (running ones up to now).
+        for run in (state.focusLog ?? []) + (state.focusRuns ?? []) {
+            var start = run.startedAt
+            let end = min(run.endsAt, now)
+            while start < end {
+                let dayEnd = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: start)) ?? end
+                let pieceEnd = min(dayEnd, end)
+                let key = usageDayKey(start)
+                if out[key] != nil { out[key]!.focusMinutes += Int((pieceEnd.timeIntervalSince(start) / 60).rounded()) }
+                start = pieceEnd
+            }
+        }
+        for (key, count) in state.blockedDays ?? [:] where out[key] != nil { out[key]!.blocked = count }
+        // Limited: time on apps that have a `limit` line now.
+        let limited = RuleParser.parsedRules(liveRuleLinesLocked()).filter { $0.isLimit }.flatMap { $0.targets ?? [] }
+            .compactMap { target -> String? in if case .app(let name) = target { return name }; return nil }
+        if !limited.isEmpty {
+            var days = state.usageHistory ?? [:]
+            days[today] = state.usage ?? [:]
+            for (key, usage) in days where out[key] != nil {
+                let seconds = usage.filter { entry in limited.contains { Self.spec($0, matches: entry.key, name: entry.value.name) } }
+                    .values.reduce(0) { $0 + $1.seconds }
+                out[key]!.limitedMinutes = Int((seconds / 60).rounded())
+            }
+        }
+        return out
     }
 
     /// Takes in what was read from the gist and returns the files this Mac should write back.
@@ -145,11 +182,21 @@ extension LockEngine {
         if let text = files[LockRecord.fileName], let lock = try? JSONDecoder().decode(LockRecord.self, from: Data(text.utf8)) {
             let (now, applied) = withLock { (clock.now(), state.sync?.appliedLocks ?? []) }
             if let minutes = GistMerge.lockMinutes(lock, now: now, applied: applied) {
-                do { try startTimer(minutes: minutes, mode: .fullLock) }
-                catch EngineError.alreadyLocked { /* a longer lock is already running */ }
-                catch { problems.append("lock.json: \(error)") }
+                // A session this Mac knows starts here too; any other lock (or an unknown session) is a full lock.
+                let known = lock.session.map { session in withLock { sessionRulesLocked().keys.contains { $0.name == session.name.lowercased() } } } ?? false
+                var started = false
+                if known, let session = lock.session {
+                    do { _ = try startFocusSession(session.name.lowercased()); started = true }
+                    catch { problems.append("lock.json session: \(error)") }
+                }
+                if !started {
+                    do { try startTimer(minutes: minutes, mode: .fullLock) }
+                    catch EngineError.alreadyLocked { /* a longer lock is already running */ }
+                    catch { problems.append("lock.json: \(error)") }
+                }
+                let why = lock.session.map { "\($0.name)" } ?? lock.reason
                 withLock {
-                    addEventLocked("lockEverywhere", "Lock from \(lock.from == state.sync?.deviceID ? "this Mac" : "another device") until \(lock.until)" + (lock.reason.isEmpty ? "" : ": \(lock.reason)"))
+                    addEventLocked("lockEverywhere", (started ? "Focus session from " : "Lock from ") + "\(lock.from == state.sync?.deviceID ? "this Mac" : "another device") until \(lock.until)" + (why.isEmpty ? "" : ": \(why)"))
                 }
             }
             if !applied.contains(lock.id) {
@@ -208,14 +255,14 @@ extension LockEngine {
     }
 
     /// "Lock everywhere": locks this Mac at once (the normal lock path) and returns the lock.json to write.
-    public func lockEverywhere(minutes: Int, reason: String) throws -> LockRecord {
+    public func lockEverywhere(minutes: Int, reason: String, session: LockSession? = nil) throws -> LockRecord {
         guard (1...Self.maxTimerMinutes).contains(minutes) else { throw EngineError.invalidDuration }
         do { try startTimer(minutes: minutes, mode: .fullLock) } catch EngineError.alreadyLocked { /* already locked for longer */ }
         return withLock {
             let now = clock.now()
             let record = LockRecord(id: UUID().uuidString.lowercased(), from: deviceIDLocked(),
                                     until: SuiteTime.string(now.addingTimeInterval(TimeInterval(minutes * 60))),
-                                    reason: String(reason.prefix(200)))
+                                    reason: String(reason.prefix(200)), session: session)
             var sync = state.sync ?? SyncState()
             sync.appliedLocks = Array(((sync.appliedLocks ?? []) + [record.id]).suffix(50))
             state.sync = sync

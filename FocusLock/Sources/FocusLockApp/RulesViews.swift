@@ -383,6 +383,7 @@ struct RulesTab: View {
                     case .define(let name, let when): Text("`\(name)` means \(RuleText.describeCondition(when))")
                     case .comment: Text(line).foregroundColor(Theme.muted)
                     case .blank: EmptyView()
+                    case .elsewhere(let other): Text(other.label).foregroundColor(Theme.muted)
                     case .error(let message): Text(message).foregroundColor(Theme.orange)
                     }
                     if let waiting = pendingFor(line) {

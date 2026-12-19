@@ -102,6 +102,52 @@ extension LockEngine {
         }
     }
 
+    /// Runs a session from now (or keeps a longer run going).
+    func startSessionLocked(_ spec: SessionSpec, from start: Date? = nil) {
+        let now = clock.now()
+        let key = spec.name
+        let ends = (start ?? now).addingTimeInterval(TimeInterval(spec.minutes * 60))
+        var runs = state.focusRuns ?? []
+        if let index = runs.firstIndex(where: { $0.name == key }) {
+            runs[index].endsAt = max(runs[index].endsAt, ends)
+            runs[index].strict = runs[index].strict || spec.strict
+        } else {
+            runs.append(FocusSessionRun(name: key, startedAt: now, endsAt: ends, strict: spec.strict))
+        }
+        state.focusRuns = runs
+        // Starting it again also forgets a waiting "end early".
+        state.queued = state.queued?.filter { $0.action != .endSession(key) }
+    }
+
+    /// `session NAME DUR start 09:00 weekdays`: starts by itself once a day, for the rest of its length if the Mac
+    /// was off at the start time. Starting only tightens, so it needs no wait.
+    func autoStartSessionsLocked() {
+        // Cheap check first: this runs on every tick.
+        guard (state.rules?.lines ?? []).contains(where: { $0.lowercased().hasPrefix("session") && $0.lowercased().contains(" start ") }) else { return }
+        let now = clock.now()
+        let calendar = pinnedCalendarLocked()
+        var started = state.sessionAutoStarts ?? [:]
+        var changed = false
+        for spec in sessionRulesLocked().keys {
+            guard let minute = spec.start else { continue }
+            // Today's start, or yesterday's if it runs over midnight.
+            for dayOffset in [0, -1] {
+                guard let day = calendar.date(byAdding: .day, value: dayOffset, to: calendar.startOfDay(for: now)) else { continue }
+                let weekday = calendar.component(.weekday, from: day) - 1
+                if let days = spec.startDays, !days.contains(weekday) { continue }
+                let begins = day.addingTimeInterval(TimeInterval(minute * 60))
+                let ends = begins.addingTimeInterval(TimeInterval(spec.minutes * 60))
+                let key = usageDayKey(day)
+                guard now >= begins, now < ends, started[spec.name] != key else { continue }
+                startSessionLocked(spec, from: begins)
+                started[spec.name] = key
+                changed = true
+                addEventLocked("focusSession", "Focus session \"\(spec.name)\" started by itself at \(SuiteFormat.time(minuteOfDay: minute))")
+            }
+        }
+        if changed { state.sessionAutoStarts = started }
+    }
+
     func sessionRulesLocked() -> [SessionSpec: ParsedRule] {
         var out: [SessionSpec: ParsedRule] = [:]
         for rule in RuleParser.parsedRules(liveRuleLinesLocked()) {
@@ -134,18 +180,7 @@ extension LockEngine {
             guard let spec = sessionRulesLocked().keys.first(where: { $0.name == key }) else {
                 throw EngineError.badRule("There is no `session \(key) …` line. Write one under Rules first, e.g. session \(key.isEmpty ? "deep" : key) 50m")
             }
-            let now = clock.now()
-            let ends = now.addingTimeInterval(TimeInterval(spec.minutes * 60))
-            var runs = state.focusRuns ?? []
-            if let index = runs.firstIndex(where: { $0.name == key }) {
-                runs[index].endsAt = max(runs[index].endsAt, ends)
-                runs[index].strict = runs[index].strict || spec.strict
-            } else {
-                runs.append(FocusSessionRun(name: key, startedAt: now, endsAt: ends, strict: spec.strict))
-            }
-            state.focusRuns = runs
-            // Starting it again also forgets a waiting "end early".
-            state.queued = state.queued?.filter { $0.action != .endSession(key) }
+            startSessionLocked(spec)
             addEventLocked("focusSession", "Started focus session \"\(key)\" for \(RuleParser.formatDuration(spec.minutes))")
             persistLocked(force: true)
             return computeStatus()

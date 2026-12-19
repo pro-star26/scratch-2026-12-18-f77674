@@ -789,6 +789,10 @@ extension LockEngine {
                 persistLocked(force: false)
                 return
             }
+            var counts = state.blockedDays ?? [:]
+            counts[usageDayKey(now), default: 0] += 1
+            for key in counts.keys.sorted().dropLast(14) { counts.removeValue(forKey: key) }
+            state.blockedDays = counts
             log.append(BlockRecord(at: now, name: name, why: explanation.why, rule: explanation.rule,
                                    countsAsStrike: explanation.countsAsStrike))
             let oldest = now.addingTimeInterval(-26 * 3600)            // `strikes` looks back at most 24 hours
