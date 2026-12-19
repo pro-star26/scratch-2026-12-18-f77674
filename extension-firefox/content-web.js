@@ -477,6 +477,9 @@ function showBlockOverlay(message, ruleNote) {
   const host = (typeof EFF_HOST === "string" && EFF_HOST ? EFF_HOST : location.hostname).replace(/^www\./, "");
   const overlay = document.createElement("div");
   overlay.id = "wff-block-overlay";
+  overlay.setAttribute("role", "alertdialog"); // screen readers announce the block screen and its title
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-labelledby", "wff-block-title");
   overlay.style.cssText = "position:fixed !important;inset:0 !important;z-index:2147483647 !important;display:flex !important;opacity:1 !important;visibility:visible !important;pointer-events:auto !important;background:#111113 !important;color:#f4f4f6;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box;";
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const inner = mk("div", "wff-block-inner");
@@ -487,7 +490,7 @@ function showBlockOverlay(message, ruleNote) {
     img.addEventListener("load", () => { if (img.naturalWidth > 1) { icon.textContent = ""; icon.appendChild(img); } });
     img.src = "https://" + host + "/favicon.ico";
   } catch (e) { /* the letter stays */ }
-  const title = mk("div", "wff-block-title", host + " is blocked");
+  const title = mk("div", "wff-block-title", host + " is blocked"); title.id = "wff-block-title";
   const sub = mk("div", "wff-block-sub", message);
   const left = mk("div", "wff-block-left");
   left.hidden = true;
@@ -676,6 +679,23 @@ function classifyIfNeeded(attempt) {
   });
 }
 
+// ---------- Named session (session-core.js): its own blocks, paused during a break ----------
+let sessionSt = null;
+try {
+  chrome.storage.local.get(FFSSession.KEY, (o) => { sessionSt = (o && o[FFSSession.KEY]) || null; if (settingsReady) { lastClassifiedKey = null; onNewPage(); } });
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area !== "local" || !ch[FFSSession.KEY]) return;
+    sessionSt = ch[FFSSession.KEY].newValue || null;
+    if (settingsReady) { lastClassifiedKey = null; clearBlockOverlay(); onNewPage(); }
+  });
+} catch (e) { /* no session here */ }
+function sessionBlock() {
+  try { return sessionSt ? FFSSession.blocks(sessionSt, EFF_HOST, EFF_PATH, Date.now(), FFSLimits) : null; } catch (e) { return null; }
+}
+function sessionSig() {
+  try { const ph = FFSSession.phase(sessionSt, Date.now()); return ph.on + "|" + ph.onBreak; } catch (e) { return ""; }
+}
+
 function classifyBody(attempt) {
   const hostname = EFF_HOST;
 
@@ -684,6 +704,15 @@ function classifyBody(attempt) {
     blockOverlayEl = null;
     lastClassifiedKey = null;
     if (scrollWatch && scrollWatch.recheck) scrollWatch.recheck();
+  }
+
+  const sb = sessionBlock();
+  if (sb) {
+    const key = "session:" + hostname.toLowerCase() + "::" + sb.rule;
+    if (key === lastClassifiedKey) return;
+    lastClassifiedKey = key;
+    showBlockOverlay(sb.message, sb.rule);
+    return;
   }
 
   if (textResult && textResult.decision) {
@@ -776,7 +805,7 @@ let lastSleepFilterOn = null;
 let lastTextSig = null;
 setInterval(() => {
   if (!settingsReady) return;
-  const on = !!sleepFilterState();
+  const on = !!sleepFilterState() + "|" + sessionSig(); // downtime or a session (or its break) starting or ending
   if (lastSleepFilterOn !== null && on !== lastSleepFilterOn) {
     lastClassifiedKey = null;
     clearBlockOverlay();

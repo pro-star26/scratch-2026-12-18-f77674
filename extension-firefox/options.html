@@ -714,8 +714,8 @@
       <h3>Start downtime now</h3>
       <div class="hint">Blocks every website immediately for the length you choose (1 minute to 24 hours). Starting is instant; cancelling it early is delayed like removing a schedule.</div>
       <div class="ffs-add-form">
-        <input type="number" id="sleep-oneoff-amount" min="1" step="1" value="60">
-        <select id="sleep-oneoff-unit">
+        <input type="number" id="sleep-oneoff-amount" aria-label="How long" min="1" step="1" value="60">
+        <select id="sleep-oneoff-unit" aria-label="Unit">
           <option value="min" selected>minutes</option>
           <option value="hour">hours</option>
         </select>
@@ -763,9 +763,9 @@
 
     <div class="ffs-list-editor" id="rules-editor-wrap">
       <h3>Your rules</h3>
-      <input type="search" id="rules-search" placeholder="Search your rules" style="width:100%;box-sizing:border-box;margin-bottom:8px;">
+      <input type="search" id="rules-search" aria-label="Search your rules" placeholder="Search your rules" style="width:100%;box-sizing:border-box;margin-bottom:8px;">
       <div id="rules-search-results" class="hint"></div>
-      <textarea id="rules-text" rows="14" spellcheck="false" style="width:100%;box-sizing:border-box;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;padding:8px 10px;border-radius:6px;border:1px solid #ccc;" placeholder="# one rule per line, for example:
+      <textarea id="rules-text" aria-label="Your rules, one per line" rows="14" spellcheck="false" style="width:100%;box-sizing:border-box;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;padding:8px 10px;border-radius:6px;border:1px solid #ccc;" placeholder="# one rule per line, for example:
 block reddit.com when 09:00-17:00 weekdays delay 2h
 limit instagram.com/reels 30m
 hide shorts
@@ -783,11 +783,16 @@ block everything when downtime"></textarea>
     </div>
 
     <div class="ffs-list-editor" id="rules-session">
+      <h3 class="ffs-group-h" id="named-h">Your sessions</h3>
+      <div class="hint">Sessions written in your rules, e.g. <code>session study 45m strict break 5m every 25m block reddit.com</code>. During a break the session's blocks pause; a strict one still refuses loosening until it ends. Shortcut: <kbd>Alt+Shift+S</kbd> starts the last one.</div>
+      <div id="named-sessions" role="list" aria-labelledby="named-h" style="margin-top:6px;"></div>
+      <div id="named-status" class="ffs-muted" role="status" aria-live="polite" style="margin-top:6px;"></div>
+      <h3 class="ffs-group-h" style="margin-top:14px;">Topic session</h3>
       <div class="ffs-muted"><span id="session-chip" class="ffs-muted"></span></div>
       <div class="hint" style="margin-top:6px;">Say what you're working on and for how long. While it runs, every page you open is checked against that topic and off-topic ones get a block screen. Uses the AI you set under Settings &gt; AI model and key. Ending it early waits out your Rules delay.</div>
       <div id="session-form" class="row" style="margin-top:6px;">
-        <input type="text" id="session-topic" placeholder="e.g. revising calculus integration" maxlength="120" spellcheck="false">
-        <input type="number" id="session-mins" value="45" min="5" max="480" style="width:80px;"> <span class="ffs-muted" style="align-self:center;">min</span>
+        <input type="text" id="session-topic" aria-label="What you're working on" placeholder="e.g. revising calculus integration" maxlength="120" spellcheck="false">
+        <input type="number" id="session-mins" aria-label="Minutes" value="45" min="5" max="480" style="width:80px;"> <span class="ffs-muted" style="align-self:center;">min</span>
         <button type="button" id="session-start">Start</button>
       </div>
       <div id="session-live" hidden>
@@ -798,17 +803,17 @@ block everything when downtime"></textarea>
           <button type="button" id="session-cancel-end" class="secondary" hidden>Keep going</button>
         </div>
       </div>
-      <div id="session-status" class="ffs-muted" style="margin-top:6px;"></div>
+      <div id="session-status" class="ffs-muted" role="status" aria-live="polite" style="margin-top:6px;"></div>
     </div>
 
     <div class="ffs-list-editor" id="rules-why">
       <div class="hint" style="margin-top:6px;">Paste an address. It shows every line that touches it, which one won, and why the others lost. You can test the lines you are still editing before you save them, add search words, and pretend it is a different time.</div>
       <div class="row" style="margin-top:6px;">
-        <input type="text" id="rules-why-url" placeholder="reddit.com/r/memes  or  https://www.youtube.com/watch?v=…" spellcheck="false">
+        <input type="text" id="rules-why-url" aria-label="Address to test" placeholder="reddit.com/r/memes  or  https://www.youtube.com/watch?v=…" spellcheck="false">
         <button type="button" id="rules-why-go">Explain</button>
       </div>
       <div class="row" style="margin-top:6px;gap:8px;flex-wrap:wrap;align-items:center;">
-        <input type="text" id="rules-why-query" placeholder="Search words (optional)" spellcheck="false" style="flex:1;min-width:160px">
+        <input type="text" id="rules-why-query" aria-label="Search words (optional)" placeholder="Search words (optional)" spellcheck="false" style="flex:1;min-width:160px">
         <label style="margin:0">Pretend time <input type="time" id="rules-why-time"></label>
         <label class="ffs-toggle-label" style="margin:0"><input type="checkbox" id="rules-why-draft" checked><span>Use my unsaved edits</span></label>
       </div>
@@ -817,9 +822,9 @@ block everything when downtime"></textarea>
 
     <div class="ffs-list-editor" id="rules-import-box">
       <div class="hint" style="margin-top:6px">Paste the list or choose its file. It becomes <code>block</code> / <code>allow</code> lines in the editor; nothing applies until you press Save rules (and any loosening lines wait their delay as usual). Keywords and patterns that aren't website addresses are listed and left out.</div>
-      <textarea id="import-text" rows="5" spellcheck="false" placeholder="reddit.com&#10;youtube.com/shorts&#10;*.tiktok.com" style="width:100%;margin-top:6px"></textarea>
+      <textarea id="import-text" aria-label="Sites to import, one per line" rows="5" spellcheck="false" placeholder="reddit.com&#10;youtube.com/shorts&#10;*.tiktok.com" style="width:100%;margin-top:6px"></textarea>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">
-        <input type="file" id="import-file" accept=".txt,.json,.csv,.list,.hosts,.ctbbl,text/*,application/json">
+        <input type="file" id="import-file" aria-label="Import a file" accept=".txt,.json,.csv,.list,.hosts,.ctbbl,text/*,application/json">
         <button type="button" id="import-convert">Convert</button>
         <button type="button" id="import-add" disabled>Add to editor</button>
       </div>
@@ -1230,7 +1235,7 @@ use exams priority 2                  # groups don't take a priority</pre>
         Read-only option, for a device that should only receive rules (for two-way syncing use Sync between devices instead). Put your rules text at an https address (for example a secret GitHub gist's "Raw" link), paste it here, and this device will fetch it on start and every ~10 minutes. Fetched rules are treated like an edit: tightening lines apply now, loosening ones wait out their delay, and a lock rule still blocks loosening. This device then follows the address, so lines that aren't in it are removed here (also after a delay). Keep editing on your main device, copy the rules to the address, and the others pick them up.
       </div>
       <div class="row">
-        <input type="url" id="rules-url" placeholder="https://gist.githubusercontent.com/…/raw/rules.txt" style="flex:1;min-width:220px">
+        <input type="url" id="rules-url" aria-label="Rules file address" placeholder="https://gist.githubusercontent.com/…/raw/rules.txt" style="flex:1;min-width:220px">
         <button type="button" id="rules-url-save">Save &amp; sync now</button>
         <button type="button" class="secondary" id="rules-url-clear">Stop following</button>
       </div>
@@ -1252,7 +1257,7 @@ use exams priority 2                  # groups don't take a priority</pre>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">
         <button type="button" id="share-export">Download focus-rules.json</button>
-        <input type="file" id="share-file" accept=".json,application/json">
+        <input type="file" id="share-file" aria-label="Open a shared rules file" accept=".json,application/json">
         <button type="button" id="share-import" disabled>Add its lines to the editor</button>
       </div>
       <div class="hint" id="share-out" style="margin-top:6px"></div>
@@ -1265,8 +1270,8 @@ use exams priority 2                  # groups don't take a priority</pre>
       </div>
       <div id="partner-off" style="margin-top:6px">
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <input type="password" id="partner-code1" placeholder="Partner types a code (6+ characters)" autocomplete="new-password" style="flex:1;min-width:200px">
-          <input type="password" id="partner-code2" placeholder="Same code again" autocomplete="new-password" style="flex:1;min-width:200px">
+          <input type="password" id="partner-code1" aria-label="Partner's code" placeholder="Partner types a code (6+ characters)" autocomplete="new-password" style="flex:1;min-width:200px">
+          <input type="password" id="partner-code2" aria-label="Partner's code again" placeholder="Same code again" autocomplete="new-password" style="flex:1;min-width:200px">
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">
           <label for="partner-fallback" style="margin:0">If the partner never answers:</label>
@@ -1283,19 +1288,22 @@ use exams priority 2                  # groups don't take a priority</pre>
         <div><strong>On.</strong> <span id="partner-fb-text"></span></div>
         <div id="partner-waiting" style="margin-top:6px"></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
-          <input type="password" id="partner-code" placeholder="Partner's code" autocomplete="off" style="flex:1;min-width:200px">
+          <input type="password" id="partner-code" aria-label="Partner's code" placeholder="Partner's code" autocomplete="off" style="flex:1;min-width:200px">
           <button type="button" id="partner-approve">Approve waiting changes</button>
           <button type="button" id="partner-off-btn" class="secondary">Turn off</button>
         </div>
+        <h3 class="ffs-group-h" id="partner-remote-h" style="margin-top:12px">Waiting on your other devices</h3>
+        <div class="hint">Changes on your other devices that need the partner. The partner types the code here to approve one; the code itself is never sent, only a signature made from it. Needs Sync.</div>
+        <div id="partner-remote" role="list" aria-labelledby="partner-remote-h" style="margin-top:6px"></div>
       </div>
-      <div class="hint" id="partner-status" style="margin-top:6px"></div>
+      <div class="hint" id="partner-status" role="status" aria-live="polite" style="margin-top:6px"></div>
     </div>
 
     <div class="ffs-shared" id="pixel-box" hidden>
       <label>Pixel app pairing</label>
       <div class="hint" style="margin-top:0">Pairs this browser with the Focus Filter Suite app on this phone. The app blocks <span data-b="name">Edge</span> unless this extension is running and allowed in <span data-b="private">InPrivate windows</span>, and keeps a backup of your rules so a reinstall brings them back. In the app open Status &gt; Browser extension, tap the token to copy it, and paste it here. There is no off switch on purpose: turning the extension off is what the app notices.</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
-        <input type="text" id="pixel-token" autocomplete="off" style="flex:1;min-width:220px">
+        <input type="text" id="pixel-token" aria-label="Pixel pairing token" autocomplete="off" style="flex:1;min-width:220px">
         <button type="button" id="pixel-save">Save token</button>
       </div>
       <div class="hint" id="pixel-status" style="margin-top:6px"></div>
@@ -1308,12 +1316,12 @@ use exams priority 2                  # groups don't take a priority</pre>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">
         <select id="notify-kind" aria-label="How to send the message"><option value="ntfy">ntfy topic</option><option value="webhook">Web address (webhook)</option></select>
-        <input type="text" id="notify-url" placeholder="https://ntfy.sh/your-private-topic" autocomplete="off" style="flex:1;min-width:240px">
+        <input type="text" id="notify-url" aria-label="Where to send messages" placeholder="https://ntfy.sh/your-private-topic" autocomplete="off" style="flex:1;min-width:240px">
         <button type="button" class="secondary" id="notify-random">Make a private topic</button>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">
         <label style="margin:0"><input type="checkbox" id="notify-weekly" checked> Weekly summary</label>
-        <input type="password" id="notify-code" placeholder="Partner's code (needed to change or switch off)" autocomplete="off" style="flex:1;min-width:200px" hidden>
+        <input type="password" id="notify-code" aria-label="Partner's code" placeholder="Partner's code (needed to change or switch off)" autocomplete="off" style="flex:1;min-width:200px" hidden>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
         <button type="button" id="notify-save">Save and send a test</button>
@@ -1330,8 +1338,8 @@ use exams priority 2                  # groups don't take a priority</pre>
         <br><strong>Every other device:</strong> press <em>Copy sync code</em> on the first device, then paste that one code into the second box here and press Save &amp; sync (no token needed). Or paste the same token and the gist id (or its address). The token and id stay on each device (never synced).
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
-        <input type="password" id="gist-token" placeholder="GitHub token (ghp_…)" autocomplete="off" style="flex:1;min-width:220px">
-        <input type="text" id="gist-id" placeholder="Sync code, or gist id (other devices only)" autocomplete="off" style="flex:1;min-width:220px">
+        <input type="password" id="gist-token" aria-label="GitHub token" placeholder="GitHub token (ghp_…)" autocomplete="off" style="flex:1;min-width:220px">
+        <input type="text" id="gist-id" aria-label="Sync code or gist id" placeholder="Sync code, or gist id (other devices only)" autocomplete="off" style="flex:1;min-width:220px">
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
         <button type="button" id="gist-save">Save &amp; sync now</button>
@@ -1341,7 +1349,7 @@ use exams priority 2                  # groups don't take a priority</pre>
       </div>
       <label class="ffs-toggle-label" style="margin-top:6px"><input type="checkbox" id="gist-auto" checked><span>Sync automatically</span></label>
       <div class="hint" id="gist-status" style="margin-top:6px"></div>
-      <div id="gist-url-row" hidden style="margin-top:6px"><span class="hint">Gist id for your other devices:</span> <input type="text" id="gist-url" readonly style="width:100%"></div>
+      <div id="gist-url-row" hidden style="margin-top:6px"><span class="hint">Gist id for your other devices:</span> <input type="text" id="gist-url" aria-label="Gist address" readonly style="width:100%"></div>
       <div id="suite-box" style="margin-top:10px">
         <label for="device-name">This device's name</label>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
@@ -1364,9 +1372,9 @@ use exams priority 2                  # groups don't take a priority</pre>
     <label class="ffs-toggle-label"><input type="checkbox" id="quiet-exempt-sleep"><span>Sleep (downtime) is an exception: Sleep changes can be made, and their delays keep running, during this window</span></label>
     <div class="hint" style="margin-top:0">Each option can be switched on instantly; switching one off is a loosening change and waits for the quiet-hours delay below. (The Sleep exception is the other way round: turning it <em>off</em> is instant, turning it <em>on</em> waits.)</div>
     <div class="row">
-      <input type="time" id="quiet-start" value="23:00">
+      <input type="time" id="quiet-start" aria-label="Quiet hours start" value="23:00">
       <span style="align-self:center">to</span>
-      <input type="time" id="quiet-end" value="07:00">
+      <input type="time" id="quiet-end" aria-label="Quiet hours end" value="07:00">
       <button type="button" id="quiet-save-window">Save window</button>
     </div>
     <label for="quiet-delay">Delay for changing quiet hours (seconds)</label>
@@ -1426,10 +1434,10 @@ use exams priority 2                  # groups don't take a priority</pre>
     </div>
     <div id="ai-local-box" hidden>
       <div class="row" style="margin-top:8px;">
-        <input type="text" id="ai-url" placeholder="http://127.0.0.1:11434/v1/chat/completions" spellcheck="false">
+        <input type="text" id="ai-url" aria-label="Local model address" placeholder="http://127.0.0.1:11434/v1/chat/completions" spellcheck="false">
       </div>
       <div class="row" style="margin-top:8px;">
-        <input type="text" id="ai-model" placeholder="llama3.2:3b" spellcheck="false">
+        <input type="text" id="ai-model" aria-label="Local model name" placeholder="llama3.2:3b" spellcheck="false">
       </div>
     </div>
     <div class="row" style="margin-top:8px;">
@@ -1455,7 +1463,7 @@ use exams priority 2                  # groups don't take a priority</pre>
     <div class="row">
       <button type="button" id="exportSettings" class="secondary">Export to file</button>
       <button type="button" id="importSettingsBtn" class="secondary">Import from file...</button>
-      <input type="file" id="importFile" accept=".txt,.json,text/plain,application/json" style="display:none;">
+      <input type="file" id="importFile" aria-label="Import a settings file" accept=".txt,.json,text/plain,application/json" style="display:none;">
     </div>
     <div class="hint">
       Saves your settings to a file, without your API key. Exports your blocklists, allowlist, toggle states, and each site's delay setting to a plain text (JSON) file — <strong>your API key is never included</strong>, so the file is safe to store or share. Importing does <strong>not</strong> bypass the delay mechanism: it's diffed against your current settings and applies exactly like manual edits — tightening changes (including turning a block on) apply instantly, loosening changes (including turning a block off) are queued and delayed the same as if you'd typed them in by hand.
@@ -1477,6 +1485,7 @@ use exams priority 2                  # groups don't take a priority</pre>
   <script src="rules-core.js"></script>
   <script src="suite-core.js"></script>
   <script src="rules-text.js"></script>
+  <script src="session-core.js"></script>
   <script src="rules-explain.js"></script>
   <script src="rules-edits.js"></script>
   <script src="rules-sync.js"></script>
@@ -1496,6 +1505,7 @@ use exams priority 2                  # groups don't take a priority</pre>
   <script src="delay-ui.js"></script>
   <script src="look-ui.js"></script>
   <script src="manual-ui.js"></script>
+  <script src="suite-icons.js"></script>
   <script src="today-ui.js"></script>
   <script src="layout-ui.js"></script>
   <script src="extras-ui.js"></script>

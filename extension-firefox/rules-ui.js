@@ -290,7 +290,7 @@ function formatDuration(sec) { return FFSFormat.dur(sec); }
 let reportOffset = 0;
 let reportLast = null;
 
-function fmtDur(sec) { return sec > 0 && sec < 60 ? "1 m" : FFSFormat.mins(Math.round(sec / 60)); }
+function fmtDur(sec) { return FFSFormat.dur(sec); }
 function fmtHour(h) { return (h < 10 ? "0" : "") + h + ":00"; }
 
 function statCard(value, label, delta, worseWhenUp) {
@@ -375,6 +375,7 @@ async function renderReport() {
   if (rep.busiest) grid.appendChild(statCard(rep.busiest.label, "busiest day (" + rep.busiest.strikes + " blocks)", null));
   body.appendChild(grid);
   addStreakCards(grid);
+  body.appendChild(cleanCalendar(history));
 
   // days
   const h1 = document.createElement("div");
@@ -847,8 +848,7 @@ function goalsInto(parent, lines, history, now) {
     if (g.kind === "clean") {
       todayMeter(sec, g.label, g.used, g.target, g.detail + (g.state === "met" ? " ✓" : ""));
     } else {
-      const used = Math.round(g.used / 60), tgt = Math.round(g.target / 60);
-      todayMeter(sec, g.label, g.used, g.target, used + " of " + tgt + " min" + (g.state === "over" ? " (over)" : g.state === "near" ? " (nearly there)" : ""));
+      todayMeter(sec, g.label, g.used, g.target, FFSFormat.dur(g.used) + " of " + FFSFormat.dur(g.target) + (g.state === "over" ? " (over)" : g.state === "near" ? " (nearly there)" : ""));
     }
   });
   return goals.length;
@@ -956,14 +956,14 @@ async function renderToday() {
       if (!seen[label]) {
         seen[label] = 1;
         if (used >= r.minutes) reached++;
-        meters.push([label, used, r.minutes, used + " of " + r.minutes + " min used" + (used >= r.minutes ? " (reached)" : "")]);
+        meters.push([label, used, r.minutes, FFSFormat.dur(secs[key] || 0) + " of " + FFSFormat.mins(r.minutes) + " used" + (used >= r.minutes ? " (reached)" : "")]);
       }
     }
   });
   FFSRulesText.limitsFromLines(lines).filter((l) => l.minutes >= 100000 && !/^\s*goal\b/i.test(l.text || "")).forEach((l) => {
     const key = FFSLimits.keyOf(l);
     const label = FFSLimits.labelOf(l);
-    if (!seen[label]) { seen[label] = 1; meters.push([label + " (time tracked)", 0, 0, Math.floor((secs[key] || 0) / 60) + " min " + (l.period === "week" ? "this week" : "today")]); }
+    if (!seen[label]) { seen[label] = 1; meters.push([label + " (time tracked)", 0, 0, FFSFormat.dur(secs[key] || 0) + " " + (l.period === "week" ? "this week" : "today")]); }
   });
   if (meters.length) {
     meters.forEach((m) => limitsCard.appendChild(todayLimitRow(m[0], m[1], m[2], m[3])));
@@ -1368,6 +1368,73 @@ async function keepIntent() {
   setInterval(renderIntent, 15000);
 })();
 
+
+// ---------- Named sessions (session-core.js; started by the background) ----------
+async function renderNamed() {
+  const box = document.getElementById("named-sessions");
+  if (!box) return;
+  const specs = FFSSession.specs(FFSRulesText, activeRuleLines());
+  const st = (await chrome.storage.local.get(FFSSession.KEY))[FFSSession.KEY] || null;
+  const now = Date.now(), ph = FFSSession.phase(st, now);
+  box.textContent = "";
+  if (!specs.length) { box.appendChild(Object.assign(document.createElement("div"), { className: "ffs-muted", textContent: "No session lines yet." })); return; }
+  const send = (type, name) => new Promise((res) => chrome.runtime.sendMessage({ type, name }, (r) => { void chrome.runtime.lastError; res(r || { ok: false, msg: "Couldn't reach the extension." }); }));
+  const say = (r) => { document.getElementById("named-status").textContent = r.msg || ""; renderNamed(); };
+  specs.forEach((sp) => {
+    const running = ph.on && FFSSession.find([st], sp.name);
+    const row = document.createElement("div"); row.className = "row"; row.setAttribute("role", "listitem"); row.style.alignItems = "center";
+    const label = document.createElement("span"); label.className = "ffs-td-grow";
+    label.textContent = sp.name + " \u00b7 " + FFSFormat.mins(sp.minutes) + (sp.strict ? " \u00b7 strict" : "") + (sp.breakMin ? " \u00b7 break " + FFSFormat.mins(sp.breakMin) + (sp.everyMin ? " every " + FFSFormat.mins(sp.everyMin) : "") : "") +
+      (running ? " \u00b7 " + (ph.onBreak ? "on a break until " + FFSFormat.time(ph.breakEnds) : "running until " + FFSFormat.time(ph.ends)) : "");
+    row.appendChild(label);
+    const btn = (text, aria, fn, secondary) => { const b = document.createElement("button"); b.type = "button"; b.textContent = text; b.setAttribute("aria-label", aria); if (secondary) b.className = "secondary"; b.addEventListener("click", fn); row.appendChild(b); };
+    if (!running) btn("Start", "Start session " + sp.name, async () => say(await send("ffs-session-start", sp.name)), ph.on);
+    else {
+      if (ph.canBreak) btn("Take the break", "Take the break in " + sp.name, async () => say(await send("ffs-session-break")), true);
+      if (!st.strict && !st.endAt) btn("End early", "End " + sp.name + " early (waits your delay)", async () => say(await send("ffs-session-end")), true);
+    }
+    box.appendChild(row);
+  });
+}
+(function wireNamed() {
+  if (!document.getElementById("named-sessions")) return;
+  const safe = () => { try { renderNamed().catch(() => {}); } catch (e) { /* settings not loaded yet */ } };
+  setTimeout(safe, 600); // after options.js has read the settings
+  setInterval(safe, 15000);
+  try { chrome.storage.onChanged.addListener((ch, area) => { if ((area === "local" && ch[FFSSession.KEY]) || (area === "sync" && ch.sites)) setTimeout(safe, 100); }); } catch (e) { /* ignore */ }
+})();
+
+// ---------- Clean-day calendar (SUITE-SPEC §10): a month grid, clean days green, others muted, today outlined ----------
+let calMonth = null; // [year, month] shown; null = this month
+function cleanCalendar(history) {
+  const now = new Date();
+  const [y, m] = calMonth || [now.getFullYear(), now.getMonth()];
+  const g = FFSLimits.monthGrid(history, y, m, Date.now());
+  const box = document.createElement("section"); box.className = "ffs-cal"; box.setAttribute("aria-labelledby", "ffs-cal-h");
+  const head = document.createElement("div"); head.className = "ffs-cal-head";
+  const nav = (text, label, dy) => { const b = document.createElement("button"); b.type = "button"; b.className = "secondary"; b.textContent = text; b.setAttribute("aria-label", label);
+    b.addEventListener("click", () => { const d = new Date(y, m + dy, 1); calMonth = [d.getFullYear(), d.getMonth()]; box.replaceWith(cleanCalendar(history)); }); return b; };
+  const h = document.createElement("h3"); h.id = "ffs-cal-h"; h.textContent = g.title + ": " + g.clean + " clean " + (g.clean === 1 ? "day" : "days");
+  head.append(nav("\u2039", "Previous month", -1), h);
+  if (y < now.getFullYear() || (y === now.getFullYear() && m < now.getMonth())) head.append(nav("\u203a", "Next month", 1));
+  box.appendChild(head);
+  const t = document.createElement("table"); t.className = "ffs-cal-grid"; t.setAttribute("aria-labelledby", "ffs-cal-h");
+  const hr = document.createElement("tr");
+  ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach((d) => { const th = document.createElement("th"); th.scope = "col"; th.textContent = d; hr.appendChild(th); });
+  t.appendChild(hr);
+  const WORD = { clean: "clean", blocked: "had a block screen", untracked: "not tracked", future: "to come" };
+  g.weeks.forEach((wk) => {
+    const tr = document.createElement("tr");
+    wk.forEach((c) => {
+      const td = document.createElement("td");
+      if (c) { td.textContent = String(c.day); td.className = "is-" + c.state + (c.today ? " is-today" : ""); td.setAttribute("aria-label", c.day + " " + g.title.split(" ")[0] + ": " + WORD[c.state] + (c.today ? ", today" : "")); if (c.today) td.setAttribute("aria-current", "date"); }
+      tr.appendChild(td);
+    });
+    t.appendChild(tr);
+  });
+  box.appendChild(t);
+  return box;
+}
 
 // ---------- Streaks (days since a loosening was started) ----------
 function streakFromLog(log, now) {

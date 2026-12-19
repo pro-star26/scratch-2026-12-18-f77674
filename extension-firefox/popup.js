@@ -5,7 +5,7 @@ try { FFSLook.load((p) => FFSLook.apply(p)); } catch (e) { /* defaults */ }
   "use strict";
   const $ = (id) => document.getElementById(id);
   const T = FFSRulesText, L = FFSLimits;
-  const fmt = (s) => FFSFormat.mins(Math.round(s / 60));
+  const fmt = (s) => FFSFormat.dur(s);
   const now = Date.now();
   $("today").textContent = new Date(now).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" });
 

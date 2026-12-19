@@ -1360,8 +1360,8 @@ async function goalNudge(host, settings, now) {
     const level = p.used > p.target ? 2 : p.pct >= 80 ? 1 : 0;
     if (level > (mem[key] || 0)) {
       mem[key] = level; changed = true;
-      const mins = Math.round(p.used / 60), tgt = Math.round(p.target / 60), per = g.per === "week" ? "this week" : "today";
-      text = level === 2 ? "You're past your goal: " + mins + " min " + per + " (goal " + tgt + "). Time to stop for now?" : "Nearly at your goal: " + mins + " of " + tgt + " min " + per + ".";
+      const used = FFSFormat.dur(p.used), tgt = FFSFormat.dur(p.target), per = g.per === "week" ? "this week" : "today";
+      text = level === 2 ? "You're past your goal: " + used + " " + per + " (goal " + tgt + "). Time to stop for now?" : "Nearly at your goal: " + used + " of " + tgt + " " + per + ".";
     }
   });
   if (changed) await chrome.storage.local.set({ [NUDGED_KEY]: { levels: mem } });
@@ -1412,6 +1412,13 @@ function usageTick(host, path, seconds) {
     }
     let nudge = null;
     try { nudge = await goalNudge(host, settings, now); } catch (e) { /* a nudge is only a courtesy */ }
+    // "Limit for reddit.com reached in 10 m" / "… in 1 m" (SUITE-SPEC §10), once each per limit per day
+    if (!blocked && !nudge) {
+      try {
+        const events = hits.map((l) => ({ kind: "limit", what: FFSLimits.labelOf(l), at: now + Math.max(0, l.minutes * 60 - used(l)) * 1000 }));
+        nudge = await soonOnce(events, now, true);
+      } catch (e) { /* a warning is only a courtesy */ }
+    }
     return {
       limited: true,
       nudge,
@@ -2085,3 +2092,129 @@ const SITE_KIND = "Some categories may name a kind of website rather than a topi
 const WHY_SUFFIX = ' If you block it, add a second line "Reason: " and a few words saying what it is about (at most 12 words).';
 function whyKey(key) { return key + "#why"; }
 
+
+
+// ---------- Named sessions (SUITE-SPEC §10; session-core.js) ----------
+// The running one is storage.local FFSSession.KEY; a strict one also holds a local lock until it ends (breaks
+// included), so loosening is refused the whole time, the same lock "Lock everywhere" uses.
+async function sessionSpecs() {
+  const settings = await getSettings();
+  const lines = FFSApply.effectiveLines(settings).map((l) => String(l).trim()).filter((l) => l && l[0] !== "#");
+  return { settings, specs: FFSSession.specs(FFSRulesText, lines) };
+}
+async function sessionStart(name, nowMs) {
+  const now = nowMs || Date.now();
+  const { specs } = await sessionSpecs();
+  const spec = name ? FFSSession.find(specs, name) : specs[0];
+  if (!spec) return { ok: false, msg: specs.length ? "No session called \u201c" + name + "\u201d." : "Write a session line first, e.g. session study 45m block reddit.com" };
+  const cur = (await chrome.storage.local.get(FFSSession.KEY))[FFSSession.KEY];
+  if (cur && FFSSession.phase(cur, now).on) return { ok: false, msg: "\u201c" + cur.name + "\u201d is running until " + FFSFormat.when(FFSSession.endsAt(cur), now) + "." };
+  const st = FFSSession.start(spec, now);
+  const write = { [FFSSession.KEY]: st, [FFSSession.LAST_KEY]: spec.name };
+  if (spec.strict) {
+    const lockState = (await chrome.storage.local.get(FFSSuite.LOCK_KEY))[FFSSuite.LOCK_KEY] || null;
+    const next = FFSSuite.applyLock(lockState, FFSSuite.newLock("session", now, spec.minutes, "", null, { name: spec.name, minutes: spec.minutes, strict: true }), now);
+    if (next) write[FFSSuite.LOCK_KEY] = next;
+  }
+  await chrome.storage.local.set(write);
+  try { await logFocus(st); } catch (e) { /* the weekly report is extra */ }
+  soonTick();
+  return { ok: true, msg: "\u201c" + spec.name + "\u201d runs until " + FFSFormat.when(st.until, now) + ".", session: st };
+}
+self.ffsSessionStart = sessionStart; // suite-sync.js: a lock.json from another device that names a session we know
+// Counted in the device file's focusMinutes like a topic session (suite-core.js keeps the log).
+async function logFocus(st) {
+  if (!FFSSuite.FOCUS_LOG_KEY) return;
+  const o = await chrome.storage.local.get(FFSSuite.FOCUS_LOG_KEY);
+  const log = (o[FFSSuite.FOCUS_LOG_KEY] || []).filter((x) => x && x.s !== st.started).concat([{ s: st.started, e: FFSSession.endsAt(st) }]).slice(-200);
+  await chrome.storage.local.set({ [FFSSuite.FOCUS_LOG_KEY]: log });
+}
+async function sessionAct(kind) {
+  const now = Date.now();
+  const cur = (await chrome.storage.local.get(FFSSession.KEY))[FFSSession.KEY];
+  let r;
+  if (kind === "break") r = FFSSession.takeBreak(cur, now);
+  else {
+    const settings = await getSettings();
+    r = FFSSession.endEarly(cur, now, (settings.sites.rules && settings.sites.rules.delaySeconds) || 0);
+  }
+  if (r.error) return { ok: false, msg: r.error };
+  await chrome.storage.local.set({ [FFSSession.KEY]: r.st });
+  if (kind !== "break") { try { await logFocus(r.st); } catch (e) { /* extra */ } }
+  soonTick();
+  return { ok: true, session: r.st, msg: kind === "break" ? "Break until " + FFSFormat.time(FFSSession.phase(r.st, now).breakEnds) + "." : "The session ends at " + FFSFormat.time(FFSSession.endsAt(r.st)) + "." };
+}
+chrome.runtime.onMessage.addListener((m, sender, reply) => {
+  if (!m || (m.type !== "ffs-session-start" && m.type !== "ffs-session-break" && m.type !== "ffs-session-end")) return false;
+  // only the extension's own pages start or change a session, never a website's page
+  if (sender.id !== chrome.runtime.id || (sender.tab && sender.url && !/^(chrome|moz|ms-browser|safari-web)-extension:/.test(sender.url))) { reply({ ok: false }); return false; }
+  const p = m.type === "ffs-session-start" ? sessionStart(String(m.name || "")) : sessionAct(m.type === "ffs-session-break" ? "break" : "end");
+  p.then(reply, (e) => reply({ ok: false, msg: String((e && e.message) || e) }));
+  return true;
+});
+
+// Keyboard shortcuts (manifest "commands"): start the last session, open Today.
+try {
+  if (chrome.commands && chrome.commands.onCommand) chrome.commands.onCommand.addListener(async (cmd) => {
+    if (cmd === "start-last-session") {
+      const last = (await chrome.storage.local.get(FFSSession.LAST_KEY))[FFSSession.LAST_KEY] || "";
+      const r = await sessionStart(last);
+      await showSoon([r.msg]);
+    } else if (cmd === "open-today") {
+      try { await chrome.storage.local.set({ ffs_open_hash: "today" }); } catch (e) { /* ignore */ }
+      try { chrome.runtime.openOptionsPage(); } catch (e) { /* ignore */ }
+    }
+  });
+} catch (e) { /* no commands here */ }
+
+// ---------- Warnings (SUITE-SPEC §10): 10 m and 1 m before a lock, downtime or session starts or ends ----------
+// Checked once a minute. A warning is shown on the page you are looking at (content-timelimit.js reads SOON_KEY)
+// and in the toolbar tooltip. Each one is given once.
+const SOON_KEY = "ffs_soon_v1", SOON_SHOWN_KEY = "ffs_soon_shown_v1";
+let soonChain = Promise.resolve();
+function soonOnce(events, now, returnOnly) {
+  const run = async () => {
+    const o = await chrome.storage.local.get(SOON_SHOWN_KEY);
+    const shown = o[SOON_SHOWN_KEY] || {};
+    const due = FFSSession.due(events, now, shown, FFSFormat);
+    if (!due.length) return null;
+    due.forEach((d) => d.keys.forEach((k) => { shown[k] = now; }));
+    Object.keys(shown).forEach((k) => { if (now - shown[k] > 2 * 86400000) delete shown[k]; });
+    await chrome.storage.local.set({ [SOON_SHOWN_KEY]: shown });
+    const texts = due.map((d) => d.text);
+    if (returnOnly) return texts.join(" · ");
+    await showSoon(texts);
+    return texts;
+  };
+  soonChain = soonChain.then(run, run);
+  return soonChain;
+}
+async function showSoon(texts) {
+  if (!texts || !texts.length) return;
+  await chrome.storage.local.set({ [SOON_KEY]: { texts, at: Date.now() } });
+  try { if (chrome.action && chrome.action.setTitle) await chrome.action.setTitle({ title: "Focus Filter Suite: " + texts.join(" · ") }); } catch (e) { /* ignore */ }
+}
+async function soonTick() {
+  try {
+    const now = Date.now();
+    const { specs, settings } = await sessionSpecs();
+    const L0 = await chrome.storage.local.get([FFSSession.KEY, FFSSuite.LOCK_KEY]);
+    let st = L0[FFSSession.KEY] || null;
+    // `start 09:00 weekdays`: start a session that is due (one at a time)
+    if (!(st && FFSSession.phase(st, now).on)) {
+      const due = specs.find((s) => FFSSession.dueStart(s, now, st && FFSSession.find([st], s.name) ? st.started : null));
+      if (due) { const r = await sessionStart(due.name, now); if (r.ok) { st = r.session; await showSoon(["Session " + due.name + " started"]); } }
+      else if (st && FFSSession.endsAt(st) <= now - 3600000) await chrome.storage.local.remove(FFSSession.KEY);
+    }
+    const lines = FFSApply.effectiveLines(settings).map((l) => String(l).trim()).filter((l) => l && l[0] !== "#");
+    const events = FFSSession.ruleEvents(FFSRulesText, FFSRulesText.parsedRules(lines), now).concat(FFSSession.sessionEvents(st, specs, now));
+    const lockUntil = FFSSuite.lockedNow(now);
+    if (lockUntil) events.push({ kind: "lockEnd", at: lockUntil });
+    await soonOnce(events, now, false);
+  } catch (e) { /* warnings are a courtesy */ }
+}
+try {
+  chrome.alarms.create("ffs-soon", { periodInMinutes: 1 });
+  chrome.alarms.onAlarm.addListener((a) => { if (a && a.name === "ffs-soon") soonTick(); });
+} catch (e) { /* no alarms */ }
+setTimeout(soonTick, 3000);
