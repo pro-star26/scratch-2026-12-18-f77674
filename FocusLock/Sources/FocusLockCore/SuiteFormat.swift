@@ -3,16 +3,20 @@ import Foundation
 /// The suite's one way to write durations and clock times (SUITE-SPEC.md §8): `45 s`, `12 m`, `1 h 5 m`, `2 d 3 h`
 /// (the largest two units, a zero second unit left out) and 24-hour `21:30`. Every screen on the Mac uses these.
 public enum SuiteFormat {
-    /// A length of time. Rounds up, so a countdown never shows `0 s` while time is left.
+    /// A length of time, the same way as the Pixel app and the extension: under a minute in seconds; otherwise rounded
+    /// UP to whole minutes (so 12 m 5 s is `13 m` and a countdown never shows less time than is left), then the
+    /// largest two of d, h, m with a zero second unit left out.
     public static func duration(_ seconds: TimeInterval) -> String {
         let total = max(0, Int(seconds.rounded(.up)))
-        let units: [(Int, String)] = [(86_400, "d"), (3600, "h"), (60, "m"), (1, "s")]
-        guard let first = units.firstIndex(where: { total >= $0.0 }) else { return "0 s" }
+        if total < 60 { return "\(total) s" }
+        let minutes = (total + 59) / 60
+        let units: [(Int, String)] = [(1440, "d"), (60, "h"), (1, "m")]
+        let first = units.firstIndex { minutes >= $0.0 }!
         let (size, name) = units[first]
-        var text = "\(total / size) \(name)"
+        var text = "\(minutes / size) \(name)"
         if first + 1 < units.count {
             let (nextSize, nextName) = units[first + 1]
-            let rest = (total % size) / nextSize
+            let rest = (minutes % size) / nextSize
             if rest > 0 { text += " \(rest) \(nextName)" }
         }
         return text

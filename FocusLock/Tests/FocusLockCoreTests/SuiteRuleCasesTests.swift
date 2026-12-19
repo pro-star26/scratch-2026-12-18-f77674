@@ -19,9 +19,10 @@ final class SuiteRuleCasesTests: XCTestCase {
         var count = 0
         for file in files {
             let cases = try JSONDecoder().decode([Case].self, from: Data(contentsOf: file))
-            for item in cases {
+            // Read like a rules file: a `define` on one line is known to the others.
+            let all = RuleParser.parseAll(cases.map { $0.line })
+            for (item, parsed) in zip(cases, all) {
                 count += 1
-                let parsed = RuleParser.parseAll([item.line]).first ?? .blank
                 var refused = false
                 if case .error = parsed { refused = true }
                 XCTAssertEqual(!refused, item.ok, "\(file.lastPathComponent): \"\(item.line)\" (\(item.means)) -> \(parsed)")
@@ -58,6 +59,11 @@ final class SuiteRuleCasesTests: XCTestCase {
         XCTAssertTrue(RuleChange.addWaits("unhide public-stories", existing: []))
         XCTAssertFalse(RuleChange.addWaits("hide public-stories", existing: []))
         XCTAssertFalse(RuleChange.removeWaits(existing[1], existing: existing))
+        // The extension's own forms wait the same way.
+        let web = ["block youtube.com except khanacademy.org", "ask reddit.com pause 10s every 30m", "block search football", "hide shorts"]
+        for line in web { XCTAssertTrue(RuleChange.removeWaits(line, existing: web), line) }
+        XCTAssertTrue(RuleChange.addWaits("allow reddit.com/r/learnmath", existing: []))
+        XCTAssertTrue(RuleChange.addWaits("unhide shorts", existing: []))
         // Kept lines block nothing here.
         XCTAssertTrue(RuleParser.parsedRules(existing).isEmpty)
         if case .elsewhere(let other) = RuleParser.parseLine(existing[0]) {

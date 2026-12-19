@@ -70,9 +70,9 @@ final class RulesTests: XCTestCase {
     }
 
     func testThingsThatDontMakeSenseOnAMacAreExplained() {
-        XCTAssertNotNil(error("block reddit.com/r/all"))          // paths
+        XCTAssertTrue(notRun("block reddit.com/r/all"))          // paths: the extension does them
         XCTAssertTrue(notRun("limit reddit.com 30m"))            // websites can't be timed
-        XCTAssertNotNil(error("hide shorts"))                     // browser feature
+        XCTAssertTrue(notRun("hide shorts"))                     // browser feature
         XCTAssertNil(error("check gaming"))                       // no app named = every installed app
         XCTAssertTrue(notRun("check gaming on reddit.com"))      // AI judges apps
         XCTAssertTrue(notRun("block everything"))
@@ -249,7 +249,7 @@ final class RulesTests: XCTestCase {
 
     func testBadRulesAreRefused() throws {
         let r = try ready(delay: 0)
-        XCTAssertThrowsError(try r.engine.updateRules(RulesUpdate(add: ["block reddit.com/r/all"]))) {
+        XCTAssertThrowsError(try r.engine.updateRules(RulesUpdate(add: ["blok reddit.com"]))) {
             guard case .badRule? = $0 as? EngineError else { return XCTFail("expected badRule") }
         }
     }
