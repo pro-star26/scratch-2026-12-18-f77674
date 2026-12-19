@@ -125,16 +125,24 @@ object PlaceProbe {
         Env.bluetooth = names
         Env.driving = car
         val evs = HashSet<String>()
+        val ends = HashMap<String, Long>()
         try {
             if (calendarNeeded(s) && has(app, Manifest.permission.READ_CALENDAR)) {
                 val now = System.currentTimeMillis()
                 val uri = android.provider.CalendarContract.Instances.CONTENT_URI.buildUpon().appendPath(now.toString()).appendPath((now + 1).toString()).build()
-                app.contentResolver.query(uri, arrayOf(android.provider.CalendarContract.Instances.TITLE, android.provider.CalendarContract.Instances.ALL_DAY), null, null, null)?.use { c ->
-                    while (c.moveToNext()) { if (c.getInt(1) == 0) evs.add((c.getString(0) ?: "").lowercase()) }
+                app.contentResolver.query(uri, arrayOf(android.provider.CalendarContract.Instances.TITLE, android.provider.CalendarContract.Instances.ALL_DAY, android.provider.CalendarContract.Instances.END), null, null, null)?.use { c ->
+                    while (c.moveToNext()) {
+                        if (c.getInt(1) != 0) continue
+                        val t = (c.getString(0) ?: "").lowercase()
+                        evs.add(t)
+                        val e = c.getLong(2)
+                        if (e > (ends[t] ?: 0L)) ends[t] = e
+                    }
                 }
             }
         } catch (e: Throwable) { }
         Env.events = evs
+        Env.eventEnds = ends
     }
 
     private fun refresh(app: Context) {

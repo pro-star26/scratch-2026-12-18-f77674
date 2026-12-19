@@ -25,6 +25,11 @@ object Env {
     @Volatile var driving: Boolean = false
     /** Titles (lower case) of the calendar events on now. */
     @Volatile var events: Set<String> = emptySet()
+    /** When each of those events ends (epoch ms), by lower-case title; the latest when two share a title. */
+    @Volatile var eventEnds: Map<String, Long> = emptyMap()
+
+    /** The latest end among the events on now that match [word] (any, when null), or null. Read for extending only. */
+    fun eventEnd(word: String?): Long? = eventEnds.filterKeys { word == null || it.contains(word.lowercase()) }.values.maxOrNull()
 
     /** The place that has held for the whole delay: what the rules are also judged against. */
     data class Confirmed(val wifi: String? = null, val known: Boolean = false, val lat: Double = 0.0, val lon: Double = 0.0,
@@ -36,7 +41,7 @@ object Env {
 
     private val useConfirmed = ThreadLocal.withInitial { false }
 
-    fun reset() { wifi = null; lat = null; lon = null; locAt = 0L; bluetooth = emptySet(); charging = false; driving = false; events = emptySet(); confirmed = null; pending = null; pendingSince = 0L }
+    fun reset() { wifi = null; lat = null; lon = null; locAt = 0L; bluetooth = emptySet(); charging = false; driving = false; events = emptySet(); eventEnds = emptyMap(); confirmed = null; pending = null; pendingSince = 0L }
 
     /** Brings back the confirmed place saved before a restart (so a restart can't be used to accept a new place at once). */
     fun restore(c: Confirmed?) { confirmed = c; pending = null }

@@ -119,6 +119,7 @@ fun main() {
     lookTests()
     partnerTests()
     warningTests()
+    sessionTests()
     glanceTests()
     ruleCaseTests()
     syncTests()

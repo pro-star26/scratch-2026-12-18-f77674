@@ -496,10 +496,57 @@ object Engine {
         return d.atStartOfDay(zone).plusMinutes(r.startMin.toLong()).toInstant().toEpochMilli()
     }
 
+    /** The [Settings.autoDays] key that marks a session the calendar started (cleared once its event is over). */
+    fun calendarKey(name: String) = "cal-$name"
+
+    /**
+     * Calendar sessions (SUITE-SPEC §10): `session NAME … when calendar "Study"` starts while a matching event is on (starting
+     * is tightening, so at once) and ends when it isn't. Whether an event is on is read the way every condition is: the
+     * place now OR the place that has held for the commands delay, so deleting or shortening the event ends the session
+     * only after that delay, like any loosening. A longer event makes the session longer at once. Stopped by hand while
+     * the event runs, it doesn't start again until the event is over.
+     */
+    fun calendarSessions(s0: Settings, now: Long): Settings {
+        var s = s0
+        for (r in RuleEffects.rulesOf(s.rules)) {
+            if (r.action != "session" || !r.calendar || r.name.isEmpty()) continue
+            val key = calendarKey(r.name)
+            val on = Env.inEvent(r.calendarWord) || Env.asConfirmed { Env.inEvent(r.calendarWord) }
+            val run = s.sessions[r.name]
+            val cap = now + r.minutes * 60_000L
+            val end = Env.eventEnd(r.calendarWord)?.let { minOf(it, cap) }
+            if (on) {
+                if (run == null && key !in s.autoDays) s = s.copy(sessions = s.sessions + (r.name to Session(end?.takeIf { it > now } ?: cap, r.strict)), autoDays = s.autoDays + (key to now))
+                else if (run != null && key in s.autoDays && end != null && end > run.endAt) s = s.copy(sessions = s.sessions + (r.name to run.copy(endAt = end)))
+            } else if (key in s.autoDays) {
+                // The event is over (for the whole delay, when it was deleted or cut short): the session it started ends.
+                s = s.copy(autoDays = s.autoDays - key, sessions = if (run != null) s.sessions - r.name else s.sessions)
+            }
+        }
+        return s
+    }
+
+    /**
+     * `break 5m every 25m`: after every 25 minutes of a running session, its blocks pause for 5 minutes, by themselves
+     * (SUITE-SPEC §10). The strict lock on loosening stays on through the break.
+     */
+    fun autoBreaks(s0: Settings, now: Long): Settings {
+        var s = s0
+        for (r in RuleEffects.rulesOf(s.rules)) {
+            if (r.action != "session" || r.breakEvery <= 0 || r.breakMin <= 0) continue
+            val run = s.sessions[r.name] ?: continue
+            if (run.endAt <= now || run.breakUntil > now) continue
+            val started = if (r.calendar) s.autoDays[calendarKey(r.name)] ?: now else run.endAt - r.minutes * 60_000L
+            val anchor = if (run.breakUntil > 0L) run.breakUntil else started
+            if (now - anchor >= r.breakEvery * 60_000L) s = s.copy(sessions = s.sessions + (r.name to run.copy(breakUntil = minOf(now + r.breakMin * 60_000L, run.endAt))))
+        }
+        return s
+    }
+
     /** Starts the recurring sessions whose time has come (once per scheduled start). Starting is tightening, so never waits. */
     fun autoStart(s0: Settings, now: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Settings {
         if (s0.rules.isEmpty()) return s0
-        var s = s0
+        var s = calendarSessions(autoBreaks(s0, now), now)
         val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate().toEpochDay()
         for (r in RuleEffects.rulesOf(s.rules)) {
             if (r.action != "session" || r.startMin < 0) continue

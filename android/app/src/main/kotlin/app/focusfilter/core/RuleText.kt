@@ -142,7 +142,12 @@ object RuleText {
         val startMin: Int = -1,
         val startDays: Int = 0,
         /** `session … break 5m`: one break of this many minutes per day inside a running session (0 = none). */
-        val breakMin: Int = 0
+        val breakMin: Int = 0,
+        /** `session … break 5m every 25m`: the break comes by itself after every this many minutes (0 = taken by hand, once a day). */
+        val breakEvery: Int = 0,
+        /** `session … when calendar ["word"]`: runs while a matching calendar event does. */
+        val calendar: Boolean = false,
+        val calendarWord: String? = null
     )
 
     sealed class Parsed {
@@ -503,15 +508,21 @@ object RuleText {
                     return Parsed.RuleLine(Rule(trimmed, action, targets, whenC, delayMin, strict = strictAll))
                 }
                 "session" -> {
-                    if (whenC != null) fail("A `session` is started by hand, so it takes no `when`. Use `when focus NAME` on other lines to make them depend on it.")
+                    // `session NAME [DUR] … when calendar "Study"` (SUITE-SPEC §10) runs while a matching event does; any other
+                    // `when` is refused: a session is started by hand, by `start`, or by the calendar.
+                    val cal = whenC as? Cond.Calendar
+                    if (whenC != null && (cal == null || trialUntil != null)) fail("A `session` is started by hand, at a time (start 09:00) or by the calendar (when calendar \"Study\"), so it takes no other `when`. Use `when focus NAME` on other lines to make them depend on it.")
                     val nm = (head.getOrNull(0) ?: "").lowercase()
                     if (!Regex("^[a-z][a-z0-9_-]*$").matches(nm) || nm in RESERVED) fail("Write it as: session study 45m   (a name, then how long; then optionally strict, block …, only …).")
-                    val mins = parseDuration(head.getOrNull(1), 1440) ?: fail("\"${head.getOrNull(1) ?: ""}\" isn't a length (use 45m or 2h, up to 24h).")
+                    // With the calendar, the length is optional: the event decides (at most 24 h).
+                    val lenTok = head.getOrNull(1)
+                    val hasLen = lenTok != null && parseMinutes(lenTok) != null
+                    val mins = if (cal != null && !hasLen) 1440 else parseDuration(lenTok, 1440) ?: fail("\"${lenTok ?: ""}\" isn't a length (use 45m or 2h, up to 24h).")
                     var strict = false
-                    var startMin = -1; var startDays = 0; var breakMin = 0
+                    var startMin = -1; var startDays = 0; var breakMin = 0; var breakEvery = 0
                     val blockT = ArrayList<String>(); val onlyT = ArrayList<String>()
                     var mode = ""
-                    val rest = head.drop(2)
+                    val rest = head.drop(if (cal != null && !hasLen) 1 else 2)
                     var i = 0
                     while (i < rest.size) {
                         val tk = rest[i]
@@ -529,6 +540,13 @@ object RuleText {
                                 val bl = rest.getOrNull(i + 1) ?: fail("`break` needs a length, e.g. break 5m.")
                                 breakMin = parseDuration(bl, 15) ?: fail("\"$bl\" isn't a break length (use 5m, up to 15m).")
                                 i++; mode = ""
+                                // `break 5m every 25m`: a break after every 25 minutes of the session, by itself.
+                                if (rest.getOrNull(i + 1)?.lowercase() == "every") {
+                                    val ev = rest.getOrNull(i + 2) ?: fail("`every` needs a length, e.g. break 5m every 25m.")
+                                    breakEvery = parseDuration(ev, 1440) ?: fail("\"$ev\" isn't a length (use 25m).")
+                                    if (breakEvery < 10) fail("Breaks can come every 10 minutes at most often.")
+                                    i += 2
+                                }
                             }
                             "block" -> mode = "block"
                             "only" -> mode = "only"
@@ -536,7 +554,8 @@ object RuleText {
                         }
                         i++
                     }
-                    if (breakMin > 0 && !strict) fail("`break` only makes sense in a strict session (an ordinary one can be ended without it).")
+                    if (breakMin > 0 && breakEvery == 0 && !strict) fail("`break` only makes sense in a strict session (an ordinary one can be ended without it).")
+                    if (startMin >= 0 && cal != null) fail("A session starts at a time or by the calendar, not both.")
                     val bt = if (blockT.isEmpty()) null else parseTargets(blockT, "session … block")
                     val ot = if (onlyT.isEmpty()) null else parseTargets(onlyT, "session … only")
                     if (bt != null && ot != null) fail("Use either `block …` (these are blocked) or `only …` (everything else is blocked), not both.")
@@ -544,7 +563,8 @@ object RuleText {
                     val synth = ArrayList<Rule>()
                     if (bt != null) synth.add(Rule(trimmed, "block", bt, f, null))
                     if (ot != null) { synth.add(Rule(trimmed, "block", null, f, null, blanket = true)); synth.add(Rule(trimmed, "allow", ot, f, null, sessionAllow = true)) }
-                    return Parsed.RuleLine(Rule(trimmed, action, null, null, delayMin, minutes = mins, name = nm, strict = strict, synth = synth, startMin = startMin, startDays = startDays, breakMin = breakMin))
+                    return Parsed.RuleLine(Rule(trimmed, action, null, null, delayMin, minutes = mins, name = nm, strict = strict, synth = synth, startMin = startMin, startDays = startDays, breakMin = breakMin,
+                        breakEvery = breakEvery, calendar = cal != null, calendarWord = cal?.word))
                 }
                 "pause" -> {
                     // pause TARGETS 10s [for 15m]

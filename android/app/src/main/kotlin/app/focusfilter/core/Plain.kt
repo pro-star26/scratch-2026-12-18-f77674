@@ -70,7 +70,9 @@ object Plain {
                 "unhide" -> "Cancels the block on " + (part(r.section) ?: "one section")
                 "downtime" -> "Sets downtime to " + all.drop(1).takeWhile { it.lowercase() != "when" && it.lowercase() != "delay" }.joinToString(" ") + ". Blocks nothing by itself"
                 "intent" -> "Asks what you are there for before $who opens"
-                "session" -> "Focus session \"${r.name}\": ${time(r.minutes)}" + (if (r.strict) ", can't be ended early" else "") + (if (r.startMin >= 0) ", starts by itself at " + SleepSchedule.fmtHM(r.startMin) else "")
+                "session" -> "Focus session \"${r.name}\": " + (if (r.calendar) "while " + (if (r.calendarWord != null) "a \"${r.calendarWord}\" calendar event" else "a calendar event") + " runs" + (if (r.minutes < 1440) ", at most ${time(r.minutes)}" else "") else time(r.minutes)) +
+                    (if (r.strict) ", can't be ended early" else "") + (if (r.startMin >= 0) ", starts by itself at " + SleepSchedule.fmtHM(r.startMin) else "") +
+                    (if (r.breakEvery > 0) ", a break of ${time(r.breakMin)} every ${time(r.breakEvery)}" else "")
                 "pause" -> "Makes you wait ${r.seconds} seconds before $who opens" + (if (r.minutes > 0) ", then leaves it open for ${time(r.minutes)}" else "")
                 "mute" -> "Silences notifications from $who"
                 "require" -> if (r.browserOnly) "Only $who can open web pages, with your extension running" else "$who is blocked unless your extension is running in it"
@@ -84,6 +86,6 @@ object Plain {
         val cond = Regex("\\swhen\\s+(.+?)(?:\\s+delay\\s+\\S+)?$", RegexOption.IGNORE_CASE).find(raw)?.groupValues?.get(1)
         val looser = r.action in setOf("allow", "unblock", "uncheck", "unhide")
         val delay = r.delayMin?.takeIf { it > 0 }?.let { (if (looser) ". Adding this takes " else ". Removing this takes ") + time(it) }.orEmpty()
-        return head + (if (cond != null && r.action != "downtime") " " + condition(cond) else "") + delay
+        return head + (if (cond != null && r.action != "downtime" && !r.calendar) " " + condition(cond) else "") + delay
     }
 }
