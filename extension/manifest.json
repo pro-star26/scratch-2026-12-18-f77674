@@ -134,6 +134,7 @@
         "rules-text.js",
         "rules-apply.js",
         "ffs-why.js",
+        "check-core.js",
         "content-web.js"
       ],
       "css": [

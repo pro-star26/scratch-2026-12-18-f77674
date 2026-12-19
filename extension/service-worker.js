@@ -14,6 +14,7 @@ importScripts(
   "notify-core.js",
   "rules-share.js",
   "rules-apply.js",
+  "check-core.js",
   "suite-core.js",
   "background.js",
   "mac-beat.js",

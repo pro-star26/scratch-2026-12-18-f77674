@@ -10,6 +10,7 @@ run() { local name="$1"; shift; local out; out="$("$J" "$EXT/tests/$name" -- "$@
 run suite-test.js "$EXT"
 run guard-test.js "$EXT"
 run look-test.js "$EXT"
+run check-test.js "$EXT"
 shopt -s nullglob
 run rules-test.js "$EXT" "$ROOT"/suite-tests/rules/*.json
 exit $bad
