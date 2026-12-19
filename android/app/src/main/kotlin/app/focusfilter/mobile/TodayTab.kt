@@ -209,7 +209,7 @@ internal fun MainActivity.devicesCard() {
             "downtime" -> "Downtime" to cOrange
             else -> "Fine" to cGreen
         }
-        val icon = when (d.kind) { "android" -> R.drawable.ic_r_phone; "mac" -> R.drawable.ic_r_app; else -> R.drawable.ic_r_web }
+        val icon = when (d.kind) { "android" -> R.drawable.ic_d_android; "mac" -> R.drawable.ic_d_mac; "chrome" -> R.drawable.ic_d_chrome; "edge" -> R.drawable.ic_d_edge; "firefox" -> R.drawable.ic_d_firefox; else -> R.drawable.ic_r_web }
         val seen = if (d.id == me.id) "This phone" else SuiteSync.lastSeen(d, now)
         val sub = seen + (if (d.protection == "off") " · protection off" else if (d.protection == "warn") " · check protection" else "")
         c.add(iconRow(icon, d.name, sub, word, if (stale) cSecondary else color, if (stale) cSecondary else color))
