@@ -65,3 +65,48 @@ colours above, "last seen" (grey and "not seen for X" after 15 min). A "Lock eve
 ## 7. Same features everywhere (where the platform allows)
 Streaks and focus sessions exist on Android and the extension: add them to the Mac with the same names and rules.
 Grayscale and home-screen widgets stay Android-only (macOS needs Xcode-built extensions for widgets).
+
+## 8. Look, part 2 (decided 19 Dec)
+- **Accents.** Red, orange and green mean only blocked, waiting and fine; they are never accent choices.
+  Accent choices on all three (light / dark): Blue #0062CC / #4A9CFF (default), Indigo #4B49C8 / #8583FF,
+  Purple #8A3FC7 / #C38BFF, Teal #00788A / #3CC8D9, Graphite #4A4A50 / #B8B8BF. No custom colour.
+- **Look page** (Settings > Look) is the same everywhere: Theme (System, Light, Dark), Accent, Text size
+  (Pixel keeps it; Mac and extension add it: Small, Default, Large). Nothing else: no corner, compact,
+  icon, tab-label, tab-order or block-style settings.
+- **Sub-page switcher.** No rounded pills or segmented controls for sub-pages. Sub-pages are a row of plain
+  text tabs, sentence case, the selected one in the accent with a 2 px accent underline, a 1 px line below the row.
+- **Type scale** (pt on Mac, sp on Android, px in the extension): title 28 semibold, headline 17 semibold,
+  body 15, caption 13, mono 13 (tabular digits for times and countdowns).
+- **Radii:** cards 14, controls 10 (buttons, fields, rows), chips fully round.
+- **Section headers:** sentence case, caption size, muted. Never all caps.
+- **Durations:** `45 s`, `12 m`, `1 h 5 m`, `2 d 3 h` (largest two units). Times: 24-hour `21:30`.
+  Each tool has one formatter with tests for these exact strings.
+- **Status messages:** one bar with at most one action (Undo or Cancel): bottom of the window on Mac and
+  extension, Snackbar position on Android. No other toasts or notice bars.
+- **Waiting rows:** "Applies in 12 m" (orange), "Waiting for partner", and a Cancel button. Same words everywhere.
+- **Empty states:** one sentence plus one button that opens the matching editor (e.g. "No rules yet." + "Add rule").
+  No starter templates and no session presets.
+- **Help text:** one sentence (≤140 characters) plus "More"; each tool has a test that fails on longer help without More.
+- **Today hero:** one card at the top: status word in its colour (Free / Locked / Waiting), time left, and one
+  primary button (Start focus when free, Lock everywhere otherwise). Pixel may draw time left as its ring.
+- **Status at a glance:** three states, the same everywhere: free (muted), locked (red), waiting (orange). Used by
+  the Mac menu-bar icon, the extension toolbar badge and the Pixel quick tile and widget.
+- **Block screen:** suite dark background #111113 (pure black optional, under Look). Centred: app or site icon,
+  headline "X is blocked", the reason in body muted, time left in title size with tabular digits, then buttons
+  Go back (primary) and Why (secondary), and one quiet link "Ask for more time" (a loosening request that waits
+  the delay as usual). Same on all three.
+- **Extension popup** loads `ui-family.css` and the saved theme, accent and text size; no colour copy of its own.
+
+## 9. Behaviour, part 2
+- **One rule language.** The Pixel grammar (`android/.../core/RuleManual.kt`) is the reference. Every tool
+  accepts every line in it: what a platform can't do is kept and shown as "not on this device", never refused,
+  so a rules file synced from another device always loads. Shared cases live in `suite-tests/rules/*.json`
+  (format: `[{"line": "...", "ok": true, "means": "short plain description"}]`); every tool's test suite runs
+  every file in that folder.
+- **Sessions everywhere.** `lock.json` gains an optional `session`: `{"name": "Deep work", "minutes": 50,
+  "strict": true}`. A device that knows a session of that name starts it; one that doesn't applies a lock with
+  that name as the reason. Same tightening-only rules as a lock.
+- **Pixel syncs both ways** like the extension: `rules.txt` (three-way merge, stricter wins) and `settings.json`.
+- **Weekly report.** Each `device-<id>.json` gains `days`: the last 7 days as
+  `{"2026-12-19": {"focusMinutes": 50, "blocked": 12, "limitedMinutes": 34}}`. History has a "This week, all
+  devices" card that adds them up, with per-device rows below.
