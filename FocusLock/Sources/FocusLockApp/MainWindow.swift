@@ -538,13 +538,6 @@ struct HistorySection: View {
 // MARK: - Warnings before things start
 
 enum WarningPreferences {
-    static let allLeads = [15, 5, 1]
-
-    static func leads(_ defaults: UserDefaults = .standard) -> [Int] {
-        guard let text = defaults.string(forKey: "warnLeads") else { return allLeads }
-        return text.split(separator: ",").compactMap { Int($0) }
-    }
-
     static func notifications(_ defaults: UserDefaults = .standard) -> Bool {
         defaults.object(forKey: "warnNotify") as? Bool ?? true
     }
@@ -556,28 +549,15 @@ struct WarningsView: View {
     }
 }
 
+/// SUITE-SPEC.md §10: warnings come 10 minutes and 1 minute before, the same on every device, so there is no lead
+/// time to choose any more; only whether macOS notifications go with them.
 struct WarningsSection: View {
-    @AppStorage("warnLeads") private var leadsText = "15,5,1"
     @AppStorage("warnNotify") private var notify = true
 
-    private var leads: Set<Int> { Set(leadsText.split(separator: ",").compactMap { Int($0) }) }
-
-    private func binding(_ minutes: Int) -> Binding<Bool> {
-        Binding(get: { leads.contains(minutes) }, set: { on in
-            var next = leads
-            if on { next.insert(minutes) } else { next.remove(minutes) }
-            leadsText = next.sorted(by: >).map(String.init).joined(separator: ",")
-        })
-    }
-
     var body: some View {
-            HeaderSection("Warn me before something starts") {
-                HelpText("A heads-up before a lock, downtime, a block with a time window, or a schedule starts, so you can save your work. Warnings never loosen anything; they only tell you what is coming.")
-                Toggle("15 minutes before", isOn: binding(15))
-                Toggle("5 minutes before", isOn: binding(5))
-                Toggle("1 minute before", isOn: binding(1))
+            HeaderSection("Warnings") {
+                HelpText("A heads-up 10 minutes and 1 minute before a lock, limit, downtime or session starts or ends. Warnings never loosen anything; they only tell you what is coming. Notifications need Focus Filter Suite to be allowed in System Settings > Notifications.")
                 Toggle("Also send a macOS notification", isOn: $notify)
-                HelpText("Time limits still warn at 5 and 1 minutes left. Notifications need Focus Filter Suite to be allowed in System Settings > Notifications.")
             }
     }
 }

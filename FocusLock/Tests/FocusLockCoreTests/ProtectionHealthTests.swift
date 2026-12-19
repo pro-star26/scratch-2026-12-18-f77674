@@ -39,7 +39,8 @@ final class StartWarningTests: XCTestCase {
         let schedule = Schedule(name: "Night", weekdays: Set(1...7), startMinute: 22 * 60, endMinute: 7 * 60, timeZoneID: "UTC")
         let starts = RuleWarnings.upcomingStarts(lines: [], schedules: [schedule], now: date(21, 52), leads: [15, 5, 1], calendar: utc)
         XCTAssertEqual(starts.count, 1)
-        XCTAssertTrue(starts[0].title.hasPrefix("Night starts"))
+        XCTAssertEqual(starts[0].title, "Downtime in 8 m")          // the spec's words (SUITE-SPEC.md §10)
+        XCTAssertTrue(starts[0].message.hasPrefix("Night."))
     }
 
     func testNoLeadsMeansNoWarnings() {

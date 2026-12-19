@@ -165,4 +165,38 @@ final class SuitePart3Tests: XCTestCase {
         r.engine.reportEnvironment(EnvironmentReport(events: nil))
         XCTAssertNotNil(r.engine.status().focusSessions?.first?.endsAt)
     }
+
+    // MARK: Warnings
+
+    func testWarningsUseTheSpecsTimingAndWords() {
+        var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
+        func at(_ h: Int, _ m: Int) -> Date { utc.date(from: DateComponents(year: 2026, month: 12, day: 19, hour: h, minute: m))! }
+        XCTAssertEqual(RuleWarnings.leads, [10, 1])
+        // Ten minutes and one minute before; nothing at 11.
+        let lock = ["block everything when 22:00-23:00 daily"]
+        XCTAssertEqual(RuleWarnings.upcomingStarts(lines: ["lock 22:00-23:00"], schedules: [], now: at(21, 50), calendar: utc).map { $0.title }, ["No loosening in 10 m"])
+        XCTAssertEqual(RuleWarnings.upcomingStarts(lines: lock, schedules: [], now: at(21, 50), calendar: utc).map { $0.title }, ["Locks in 10 m"])
+        XCTAssertEqual(RuleWarnings.upcomingStarts(lines: lock, schedules: [], now: at(21, 59), calendar: utc).map { $0.title }, ["Locks in 1 m"])
+        XCTAssertTrue(RuleWarnings.upcomingStarts(lines: lock, schedules: [], now: at(21, 49), calendar: utc).isEmpty)
+        XCTAssertEqual(RuleWarnings.upcomingStarts(lines: lock, schedules: [], now: at(22, 59), calendar: utc).map { $0.title }, ["Unlocks in 1 m"])
+        // Downtime starts and ends.
+        let down = ["downtime 22:00-07:00 daily"]
+        XCTAssertEqual(RuleWarnings.upcomingStarts(lines: down, schedules: [], now: at(21, 59), calendar: utc).map { $0.title }, ["Downtime in 1 m"])
+        XCTAssertEqual(RuleWarnings.upcomingStarts(lines: down, schedules: [], now: at(6, 50), calendar: utc).map { $0.title }, ["Downtime ends in 10 m"])
+        // A limit.
+        let limit = RuleWarnings.upcoming(lines: ["limit app:reddit.com 30m"], usage: { _ in 29.5 }, now: at(12, 0), downtimeActive: false, lockActive: false, calendar: utc)
+        XCTAssertEqual(limit.map { $0.title }, ["Limit for reddit.com reached in 1 m"])
+        XCTAssertTrue(limit[0].key.hasSuffix(":1"))
+        // The 10 m and 1 m warnings have different keys, so each shows once.
+        let ten = RuleWarnings.upcoming(lines: ["limit app:Steam 30m"], usage: { _ in 22 }, now: at(12, 0), downtimeActive: false, lockActive: false, calendar: utc)
+        XCTAssertEqual(ten.first?.title, "Limit for Steam reached in 8 m")
+        XCTAssertNotEqual(ten.first?.key, RuleWarnings.upcoming(lines: ["limit app:Steam 30m"], usage: { _ in 29.2 }, now: at(12, 0), downtimeActive: false, lockActive: false, calendar: utc).first?.key)
+        // Sessions: one that starts by itself, and a running one ending.
+        let sessions = ["session morning 90m start 09:00 daily block reddit.com", "session deep 50m"]
+        let running = ["deep": (started: at(8, 10), ends: at(9, 0))]
+        let titles = RuleWarnings.sessions(lines: sessions, running: running, now: at(8, 50), calendar: utc).map { $0.title }.sorted()
+        XCTAssertEqual(titles, ["Session deep ends in 10 m", "Session morning starts in 10 m"])
+        // A lock on a timer.
+        XCTAssertEqual(RuleWarnings.upcomingStarts(lines: [], schedules: [], now: at(12, 0), lockEndsAt: at(12, 1), calendar: utc).map { $0.title }, ["Unlocks in 1 m"])
+    }
 }

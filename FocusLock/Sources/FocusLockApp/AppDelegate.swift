@@ -509,9 +509,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     // MARK: - Warnings and where the Mac is
 
-    /// Heads-ups: 5 and 1 minutes before a limit runs out, and before a lock, downtime, timed block or schedule STARTS
-    /// (at the lead times chosen in Settings > Warnings). Each shows once a day, as an on-screen banner and, if switched on,
-    /// a macOS notification.
+    /// Heads-ups 10 minutes and 1 minute before a lock, limit, downtime or session starts or ends (SUITE-SPEC.md §10).
+    /// Each shows once, as an on-screen banner and, if switched on, a macOS notification.
     private func showWarnings(_ status: EngineStatus) {
         if status.mode == .fullLock { return }
         guard Date().timeIntervalSince(lastWarningCheck) >= 10 else { return }
@@ -519,11 +518,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
         let usage = status.usageToday
         let defaults = UserDefaults.standard
-        let leads = WarningPreferences.leads(defaults)
+        let now = status.now ?? Date()
         var warnings = RuleWarnings.upcoming(
-            lines: status.rules.lines, usage: { AppUsage.minutes(for: $0, in: usage) }, now: Date(),
+            lines: status.rules.lines, usage: { AppUsage.minutes(for: $0, in: usage) }, now: now,
             downtimeActive: status.scheduleEndsIn != nil, lockActive: status.isLocked)
-        warnings += RuleWarnings.upcomingStarts(lines: status.rules.lines, schedules: model.saved.schedules, now: Date(), leads: leads)
+        warnings += RuleWarnings.upcomingStarts(lines: status.rules.lines, schedules: model.saved.schedules, now: now,
+                                                lockEndsAt: status.timerRemaining.map { now.addingTimeInterval($0) })
+        var running: [String: (started: Date, ends: Date)] = [:]
+        for session in status.focusSessions ?? [] {
+            if let ends = session.endsAt { running[session.name] = (started: now, ends: ends) }
+        }
+        warnings += RuleWarnings.sessions(lines: status.rules.lines, running: running, now: now)
         let notify = WarningPreferences.notifications(defaults)
         for warning in warnings where !shownWarnings.contains(warning.key) {
             shownWarnings.insert(warning.key)

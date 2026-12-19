@@ -539,11 +539,14 @@ final class RulesTests: XCTestCase {
         parts.year = 2027; parts.month = 1; parts.day = 15; parts.hour = 21; parts.minute = 57
         let now = calendar.date(from: parts)!
         let lines = ["block everything when 22:00-07:00 daily", "limit app:Steam 1h"]
+        // SUITE-SPEC.md §10: a limit warns in `upcoming`, a lock starting in `upcomingStarts`, in the spec's words.
         let soon = RuleWarnings.upcoming(lines: lines, usage: { _ in 57 }, now: now, downtimeActive: false, lockActive: false, calendar: calendar)
+            + RuleWarnings.upcomingStarts(lines: lines, schedules: [], now: now, calendar: calendar)
         XCTAssertEqual(soon.count, 2)
-        XCTAssertTrue(soon.contains { $0.title.contains("3 minutes left") })
-        XCTAssertTrue(soon.contains { $0.title.contains("locks in about 3 minutes") })
+        XCTAssertTrue(soon.contains { $0.title == "Limit for Steam reached in 3 m" })
+        XCTAssertTrue(soon.contains { $0.title == "Locks in 3 m" }, "\(soon.map { $0.title })")
         let quiet = RuleWarnings.upcoming(lines: lines, usage: { _ in 10 }, now: now.addingTimeInterval(-3600), downtimeActive: false, lockActive: false, calendar: calendar)
+            + RuleWarnings.upcomingStarts(lines: lines, schedules: [], now: now.addingTimeInterval(-3600), calendar: calendar)
         XCTAssertTrue(quiet.isEmpty)
     }
 

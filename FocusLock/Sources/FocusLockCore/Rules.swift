@@ -205,7 +205,7 @@ public struct SessionSpec: Hashable, Codable {
     public var breakEvery: Int?
     /// `when calendar "Study"`: runs while a calendar event with that word in its title runs.
     public var calendar: CalendarMatch?
-    /// False for `session study when calendar "Study"` (no length written).
+    /// False for `session study when calendar "Study"` (no length written); nil when a length is written.
     public var lengthGiven: Bool?
     public init(name: String, minutes: Int, strict: Bool, start: Int? = nil, startDays: [Int]? = nil, breakMinutes: Int? = nil,
                 breakEvery: Int? = nil, calendar: CalendarMatch? = nil, lengthGiven: Bool? = nil) {
@@ -1135,7 +1135,7 @@ public enum RuleParser {
         }
         var rule = ParsedRule(text: text, action: .block, targets: targets, when: .focus(name), delayMinutes: delayMinutes)
         rule.session = SessionSpec(name: name, minutes: minutes ?? 24 * 60, strict: strict, start: start, startDays: startDays,
-                                   breakMinutes: breakMinutes, breakEvery: breakEvery, calendar: calendar, lengthGiven: minutes != nil)
+                                   breakMinutes: breakMinutes, breakEvery: breakEvery, calendar: calendar, lengthGiven: minutes != nil ? nil : false)
         return rule
     }
 
