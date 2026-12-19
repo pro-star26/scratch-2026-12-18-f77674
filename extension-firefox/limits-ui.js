@@ -279,13 +279,4 @@ async function renderLimits() {
   form.appendChild(mins);
   form.appendChild(add);
   container.appendChild(form);
-
-  const quick = document.createElement("div");
-  quick.className = "ffs-chips";
-  [["Instagram Reels", "instagram.com/reels"], ["Instagram Explore", "instagram.com/explore"],
-   ["Instagram Stories", "instagram.com/stories"], ["YouTube Shorts", "youtube.com/shorts"],
-   ["Snapchat Spotlight", "snapchat.com/spotlight"], ["Reddit", "reddit.com"]].forEach((q) => {
-    quick.appendChild(limitButton(q[0], "Fill in " + q[1], () => { dom.value = q[1]; mins.focus(); }, "secondary"));
-  });
-  container.appendChild(quick);
 }

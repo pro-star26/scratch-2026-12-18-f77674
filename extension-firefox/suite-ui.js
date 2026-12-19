@@ -14,7 +14,7 @@
     if (!out) return;
     const st = L.ffs_suite_status_v1;
     const waits = (L.ffs_suite_wait_v1 || []).map((w) => w.key + " (applies " + new Date(w.applyAt).toLocaleString() + ")");
-    out.textContent = (st ? st.msg + " (" + new Date(st.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ")" : "") + (waits.length ? " Waiting: " + waits.join(", ") + "." : "");
+    out.textContent = (st ? st.msg + " (" + FFSFormat.time(st.at) + ")" : "") + (waits.length ? " Waiting: " + waits.join(", ") + "." : "");
   }
   function init() {
     const save = $("device-name-save"), name = $("device-name");

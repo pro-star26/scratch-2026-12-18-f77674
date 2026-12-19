@@ -244,8 +244,9 @@ try { if (Date.__ffsClock) Date.__ffsClock.onJump = () => { checkClock(true); };
 checkClock(true);
 
 // ---------- Toolbar badge ----------
-// Red "!" = something is wrong (the tooltip says what). Amber number = changes waiting out their delay or for
-// the partner. Empty = all well.
+// Status at a glance (SUITE-SPEC.md §8), the same three states as the Mac menu bar and the Pixel tile:
+// free (no badge, muted), locked (red, time left), waiting (orange, time to the next change). Protection problems
+// are in the tooltip and on Today.
 let badgeBusy = false;
 async function updateBadge() {
   if (badgeBusy || !(chrome.action && chrome.action.setBadgeText)) return;
@@ -277,11 +278,17 @@ async function updateBadge() {
     const partner = await FFSPartner.load();
     const now = Date.now();
     const held = FFSPartner.active(partner) ? pending.filter((p) => FFSPartner.holdingReason(p, now, partner)).length : 0;
-    let text = "", color = "#9a5200", title = "Focus Filter Suite: all is well";
-    if (problems.length) { text = "!"; color = "#c4231a"; title = "Focus Filter Suite: " + problems.join("; ") + "."; }
-    else if (pending.length) {
-      text = String(pending.length); title = "Focus Filter Suite: " + pending.length + " change(s) waiting" + (held ? " (" + held + " need your partner's code)" : "") + ".";
-    }
+    const L0 = await chrome.storage.local.get([FFSSuite.LOCK_KEY, "ffs_intent"]);
+    const g = FFSSuite.glanceHere(FFSRulesText, lines.filter((l) => l[0] !== "#"), L0[FFSSuite.LOCK_KEY], L0.ffs_intent, pending,
+      (p) => FFSPartner.active(partner) && !!FFSPartner.holdingReason(p, now, partner), now);
+    // the badge has room for about four characters: the largest unit of the time left ("45 m", "2 h")
+    const short = (ms) => ms === null ? "" : FFSFormat.left(ms).split(" ").slice(0, 2).join(" ");
+    const COLORS = { red: "#c4231a", orange: "#9a5200", muted: "#5f5f64" };
+    let text = g.state === "free" ? "" : short(g.left) || (g.state === "locked" ? "\u25CF" : String(pending.length));
+    const color = COLORS[g.tone];
+    let title = "Focus Filter Suite: " + g.word + (g.until ? " until " + FFSFormat.when(g.until, now) : "") + ".";
+    if (g.state === "waiting") title += " " + pending.length + " change(s) waiting" + (held ? " (" + held + " need your partner's code)" : "") + ".";
+    if (problems.length) title += " Needs attention: " + problems.join("; ") + ".";
     try { await chrome.storage.local.set({ ffs_protection_v1: { state: problems.length ? "warn" : "ok", problems, at: Date.now() } }); } catch (e) { /* ignore */ }
     await chrome.action.setBadgeText({ text });
     if (chrome.action.setBadgeBackgroundColor) await chrome.action.setBadgeBackgroundColor({ color });
@@ -291,7 +298,12 @@ async function updateBadge() {
 try {
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "sync" && (changes.sites || changes.pending || changes.apiKey || changes.partner)) updateBadge();
-    if (area === "local" && changes.ffs_ai_cfg) updateBadge();
+    if (area === "local" && (changes.ffs_ai_cfg || changes[FFSSuite.LOCK_KEY] || changes.ffs_intent)) updateBadge();
+    if (area === "local" && changes.ffs_intent) {
+      // focus minutes per day for the device file and History (SUITE-SPEC.md §9)
+      const c = changes.ffs_intent;
+      chrome.storage.local.get(FFSSuite.FOCUS_LOG_KEY).then((o) => chrome.storage.local.set({ [FFSSuite.FOCUS_LOG_KEY]: FFSSuite.logFocus(o[FFSSuite.FOCUS_LOG_KEY], c.oldValue, c.newValue, Date.now()) })).catch(() => {});
+    }
   });
 } catch (e) { /* ignore */ }
 setTimeout(updateBadge, 500);
@@ -776,23 +788,59 @@ let guardChain = Promise.resolve();
 // kept working, since that lives in the content scripts, not here),
 // that failure must not be able to take this down with it.
 
-// The toolbar button opens a quick panel (popup.html) unless the user chose "settings straight away"
-// (Appearance > Toolbar button). With the popup removed, clicking the button fires onClicked.
+// The toolbar button opens the quick panel (popup.html), which has "Open settings". 2.81 dropped the old
+// "settings straight away" choice (SUITE-SPEC.md §8: Look holds only theme, accent and text size), so a saved
+// choice is ignored. With the popup removed, clicking the button would fire onClicked.
 chrome.action.onClicked.addListener(() => {
   chrome.runtime.openOptionsPage();
 });
 async function applyToolbarMode() {
   try {
-    const ui = ((await chrome.storage.local.get("ffs_ui_v1")).ffs_ui_v1) || {};
-    await chrome.action.setPopup({ popup: ui.toolbar === "settings" ? "" : "popup.html" });
+    await chrome.action.setPopup({ popup: "popup.html" });
   } catch (e) { /* ignore */ }
 }
 applyToolbarMode();
-try { chrome.storage.onChanged.addListener((c, a) => { if (a === "local" && c.ffs_ui_v1) applyToolbarMode(); }); } catch (e) { /* ignore */ }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message) return false;
   if (message.type === "ffs-open-settings") { try { chrome.runtime.openOptionsPage(); } catch (e) { /* ignore */ } sendResponse({ ok: true }); return false; }
+
+  // "Ask for more time" on a block screen: 15 minutes on that site, as an ordinary loosening. It is queued like an
+  // `allow` line typed in the editor, so it waits the full delay (and the partner's code), is refused while a lock is
+  // on, and is refused when loosening needs a typed reason. The trial end is counted from when it applies.
+  if (message.type === "ffs-more-time") {
+    (async () => {
+      const no = (msg) => sendResponse({ ok: false, msg });
+      try {
+        const u = new URL((sender && (sender.url || (sender.tab && sender.tab.url))) || "about:blank");
+        if (!/^https?:$/.test(u.protocol)) return no("Only a website can ask for more time.");
+        const host = u.hostname.toLowerCase().replace(/^www\./, "");
+        const now = Date.now();
+        const lockedTo = FFSSuite.lockedNow(now);
+        if (lockedTo) return no("Locked everywhere until " + FFSFormat.when(lockedTo, now) + ", so asking can't start until then.");
+        const settings = await getSettings();
+        const rules = (settings.sites && settings.sites.rules) || {};
+        const lines = (Array.isArray(rules.lines) ? rules.lines : []).map((l) => String(l).trim()).filter(Boolean);
+        if (FFSRulesText.lockActive(FFSRulesText.parsedRules(lines), { host: "", path: "/", now, sleepActive: false, usageSeconds: () => 0 })) return no("A lock rule is on right now, so loosening can't be started.");
+        const probe = "allow " + host + " trial 15m";
+        const p0 = FFSRulesText.parseLine(probe, {});
+        if (p0.kind !== "rule") return no("This address can't be allowed by a rule. Open the settings to change your rules.");
+        const pending = settings.pending || [];
+        if (pending.some((p) => p.list === "rulesLine" && p.action === "add" && String(p.value).split(/\s+/)[1] === host && /^allow\s+\S+\s+trial until /.test(String(p.value)))) return sendResponse({ ok: true, msg: "Already asked. It's waiting." });
+        const item = FFSRulesText.diffLines(lines, lines.concat(probe), Number(rules.delaySeconds) || 0).adds[0];
+        if (!item) return no("Couldn't ask. Open the settings to change your rules.");
+        if (item.needsReason) return no("Loosening needs a typed reason. Open the settings to ask there.");
+        const delay = item.instant ? 0 : Number(item.delaySeconds) || 0;
+        const value = FFSRulesText.stampTrials([probe], now + delay * 1000)[0];
+        pending.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 8), site: "rules", list: "rulesLine", action: "add", value, reason: "Asked for more time on the block screen", frictionSeconds: 0, applyAt: now + delay * 1000, startAt: now, durationMs: delay * 1000 });
+        FFSRulesText.applyPauses(pending, lines);
+        await setSettings({ pending });
+        const partner = await FFSPartner.load();
+        sendResponse({ ok: true, msg: "Asked. 15 minutes on " + host + (delay ? " in " + FFSFormat.dur(delay) : " shortly") + (FFSPartner.active(partner) ? ", once your partner enters the code" : "") + "." });
+      } catch (e) { no("Couldn't ask. Open the settings to change your rules."); }
+    })();
+    return true;
+  }
 
   if (message.type === "ffs-clock-check") {
     checkClock(true).then(() => sendResponse({ ok: true }), () => sendResponse({ ok: false }));

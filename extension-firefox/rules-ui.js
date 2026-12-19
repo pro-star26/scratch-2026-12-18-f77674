@@ -26,7 +26,7 @@ function validateRulesText() {
   const parsed = FFSRulesText.parseAll(exp.lines.map((l) => l.trim()));
   const errors = parsed.filter((p) => p.kind === "error");
   exp.errors.forEach((e) => errors.push({ n: e.n, error: e.error, kind: "error", fromGroup: true }));
-  const warns = parsed.filter((p) => p.warning);
+  const warns = parsed.filter((p) => p.warning || p.note);
   box.innerHTML = "";
   if (errors.length === 0 && warns.length === 0) {
     const n = parsed.filter((p) => p.kind === "rule").length;
@@ -42,7 +42,7 @@ function validateRulesText() {
   });
   warns.forEach((p) => {
     const d = document.createElement("div");
-    d.textContent = "Line " + p.n + " (note): " + p.warning;
+    d.textContent = "Line " + p.n + (p.note && !p.warning ? ": " + p.note : " (note): " + p.warning);
     box.appendChild(d);
   });
   renderConflicts([]);
@@ -126,7 +126,9 @@ function renderChanges() {
     btn.textContent = "Cancel";
     btn.addEventListener("click", () => cancelPending(item.id));
     const row = changeRow(item.action === "add" ? "will add" : "will remove", item.action === "add" ? "add" : "remove",
-      item.value + "   — at " + formatWhen(effDue(item)) + (item.reason ? "   (reason: " + item.reason + ")" : "") + (typeof partnerCfg !== "undefined" && partnerCfg && FFSPartner.holdingReason(item, Date.now(), partnerCfg) ? "   \u2014 " + FFSPartner.holdingReason(item, Date.now(), partnerCfg) + " (Global tab)" : ""), btn);
+      item.value + (item.reason ? "   (reason: " + item.reason + ")" : ""), btn);
+    const w = document.createElement("span"); w.className = "ffs-wait-when"; w.textContent = waitWords(item);
+    row.insertBefore(w, btn);
     container.appendChild(row);
   });
   if (!waiting.length) emptyNote(container, "Nothing is waiting.");
@@ -247,7 +249,7 @@ function renderChanges() {
     if (t[0] !== "#") return;
     const inner = t.replace(/^#+\s*/, "");
     const p = inner ? FFSRulesText.parseAll([inner])[0] : null;
-    if (p && (p.kind === "rule" || p.kind === "define")) {
+    if (p && (p.kind === "rule" || p.kind === "define" || p.kind === "foreign")) {
       paused++;
       const btn = document.createElement("button");
       btn.type = "button";
@@ -281,24 +283,14 @@ function renderChanges() {
   }
 }
 
-function formatDuration(sec) {
-  sec = Math.round(sec);
-  if (sec < 60) return sec + "s";
-  if (sec < 3600) return Math.round(sec / 60) + "m";
-  const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
-  return h + "h" + (m ? m + "m" : "");
-}
+// durations and times: the one formatter (FFSFormat in clock.js, SUITE-SPEC.md §8)
+function formatDuration(sec) { return FFSFormat.dur(sec); }
 
 // ---------- Report (history of the last weeks) ----------
 let reportOffset = 0;
 let reportLast = null;
 
-function fmtDur(sec) {
-  const m = Math.round(sec / 60);
-  if (m < 1) return sec > 0 ? "<1 min" : "0 min";
-  if (m < 60) return m + " min";
-  return Math.floor(m / 60) + "h" + (m % 60 ? " " + (m % 60) + "m" : "");
-}
+function fmtDur(sec) { return sec > 0 && sec < 60 ? "1 m" : FFSFormat.mins(Math.round(sec / 60)); }
 function fmtHour(h) { return (h < 10 ? "0" : "") + h + ":00"; }
 
 function statCard(value, label, delta, worseWhenUp) {
@@ -326,6 +318,39 @@ function deltaOf(cur, prev, fmt, worseWhenUp) {
   return { cls: (up === worseWhenUp) ? "up" : "down", text: (up ? "▲ " : "▼ ") + fmt(Math.abs(diff)) + " vs the week before" };
 }
 
+// "This week, all devices" (SUITE-SPEC.md §9): every device's last 7 days from its device file, this browser's own
+// worked out now. Shown only when the suite folder has another device that sends `days`.
+async function weekAllInto(body, history) {
+  if (typeof FFSSuite === "undefined" || !FFSSuite.weekAll) return;
+  const now = Date.now();
+  const st = await chrome.storage.local.get(["ffs_devices_v1", FFSSuite.FOCUS_LOG_KEY]);
+  const data = st.ffs_devices_v1 || { list: [] };
+  const mine = FFSSuite.myDays(history, st[FFSSuite.FOCUS_LOG_KEY] || [], now);
+  const list = (data.list || []).map((d) => d.id === data.self ? Object.assign({}, d, { days: mine }) : d);
+  if (!list.some((d) => d.id === data.self)) list.unshift({ id: "self", name: "This browser", days: mine });
+  const w = FFSSuite.weekAll(list, now);
+  if (w.rows.length < 2) return;
+  const card = document.createElement("div");
+  card.className = "ffs-weekall";
+  const h = document.createElement("div");
+  h.className = "ffs-today-h"; h.style.marginTop = "14px"; h.textContent = "This week, all devices";
+  const grid = document.createElement("div");
+  grid.className = "ffs-td-stats";
+  const stat = (l, v) => { const c = document.createElement("div"); c.className = "ffs-td-stat"; const a = document.createElement("div"); a.className = "ffs-td-stat-l"; a.textContent = l; const b = document.createElement("div"); b.className = "ffs-td-stat-v"; b.textContent = v; c.append(a, b); return c; };
+  grid.append(stat("Focus", FFSFormat.mins(w.total.focusMinutes)), stat("Blocked", String(w.total.blocked)), stat("Limited", FFSFormat.mins(w.total.limitedMinutes)));
+  const rows = document.createElement("div");
+  rows.className = "ffs-td-card"; rows.style.marginTop = "10px";
+  w.rows.forEach((r) => {
+    const d = document.createElement("div"); d.className = "ffs-td-row";
+    const n = document.createElement("span"); n.style.flex = "1"; n.textContent = r.id === data.self || r.id === "self" ? r.name + " (this browser)" : r.name;
+    const v = document.createElement("span"); v.className = "ffs-td-stat-s"; v.style.fontVariantNumeric = "tabular-nums";
+    v.textContent = "Focus " + FFSFormat.mins(r.focusMinutes) + " · Blocked " + r.blocked + " · Limited " + FFSFormat.mins(r.limitedMinutes);
+    d.append(n, v); rows.appendChild(d);
+  });
+  card.append(h, grid, rows);
+  body.appendChild(card);
+}
+
 async function renderReport() {
   const body = document.getElementById("report-body");
   if (!body) return;
@@ -338,7 +363,7 @@ async function renderReport() {
   body.innerHTML = "";
   let hadLog = false; try { hadLog = ((await chrome.storage.local.get("ffs_change_log")).ffs_change_log || []).length > 0; } catch (e) { /* ignore */ }
   if (!Object.keys(history).length && !hadLog && window.ffsEmptyCard) {
-    body.appendChild(ffsEmptyCard("Nothing recorded yet. Block screens and time on the sites you watch show up here once a rule has been running while you browse.", [["Add a rule", () => ffsStartSimple("block")]]));
+    body.appendChild(ffsEmptyCard("Nothing recorded yet.", ["Add rule", () => ffsStartSimple("block")]));
     return;
   }
 
@@ -376,6 +401,7 @@ async function renderReport() {
     row.appendChild(c);
   });
   body.appendChild(row);
+  if (reportOffset === 0) { try { await weekAllInto(body, history); } catch (e) { /* the other cards still show */ } }
   try {
     goalsInto(body, (typeof activeRuleLines === "function" ? activeRuleLines() : []), history, Date.now());
     longViewInto(body, history, Date.now());
@@ -546,7 +572,7 @@ function planRulesSave() {
 async function commitRulesSave(plan, reason) {
   const diff = plan.diff, oldLines = plan.oldLines;
   hideRulesPreview();
-  try { await chrome.storage.local.set({ ffs_prev_save_v1: { lines: oldLines.slice(), at: Date.now() } }); if (window.ffsRevertBar) setTimeout(window.ffsRevertBar, 300); } catch (e) { /* ignore */ }
+  try { await chrome.storage.local.set({ ffs_prev_save_v1: { lines: oldLines.slice(), at: Date.now() } }); } catch (e) { /* ignore */ }
   // Apply the instant (tightening) edits to the stored lines.
   let lines = oldLines.slice();
   diff.removes.filter((x) => x.instant).forEach((x) => { const i = lines.indexOf(x.line); if (i !== -1) lines.splice(i, 1); });
@@ -575,7 +601,8 @@ async function commitRulesSave(plan, reason) {
   }
   rulesDirty = false;
   const instant = diff.adds.filter((x) => x.instant).length + diff.removes.filter((x) => x.instant).length;
-  if (!refused) flashStatus("Saved." + (instant ? " " + instant + " instant." : "") + (queued ? " " + queued + " waiting for the delay." : ""), 5000);
+  // Undo loads the version before as an unsaved edit: saving it goes through the same delays
+  if (!refused) flashStatus("Saved." + (instant ? " " + instant + " instant." : "") + (queued ? " " + queued + " waiting for the delay." : ""), 8000, false, { label: "Undo", run: revertLastSave });
   await refresh();
 }
 
@@ -599,12 +626,7 @@ function needsPreview(diff) {
 function waitNote(x) {
   return waitText(x.delaySeconds) + (x.frictionSeconds ? " (includes a " + waitText(x.frictionSeconds) + " cooldown before the delay starts)" : "");
 }
-function waitText(sec) {
-  const m = Math.round(sec / 60);
-  if (m < 60) return m + " min";
-  const h = m / 60;
-  return h < 48 ? (Math.round(h * 10) / 10) + " h" : Math.round(h / 24) + " days";
-}
+function waitText(sec) { return FFSFormat.dur(sec); }
 // "Go back to the version before the last save": puts those lines in the editor as an UNSAVED edit.
 // Saving it is an ordinary save, so anything that loosens still waits out its delay (this is not a way round it).
 async function revertLastSave() {
@@ -868,14 +890,7 @@ async function whyInto(parent, now) {
     sec.appendChild(d);
   });
 }
-function formatLeft(ms) {
-  const m = Math.max(0, Math.round(ms / 60000));
-  if (m < 60) return m + " min";
-  const h = Math.floor(m / 60), mm = m % 60;
-  if (h < 48) return h + "h" + (mm ? " " + mm + "m" : "");
-  const d = Math.round(h / 24);
-  return d > 400 ? "over a year" : d + " days";
-}
+function formatLeft(ms) { return ms > 400 * 86400000 ? "over a year" : FFSFormat.left(ms); }
 
 async function renderToday() {
   const out = document.getElementById("rules-today");
@@ -1057,7 +1072,7 @@ async function whoChecked(card, rules, now) {
     const b = document.createElement("b"); b.textContent = String(n); const s = document.createElement("span"); s.textContent = what; t.append(b, s); tiles.appendChild(t);
   });
   const note = document.createElement("div"); note.className = "ffs-muted";
-  note.textContent = "Last 7 days, this device." + (last ? " Last check: " + (last.who === "local" ? "local model" : "Claude") + " at " + new Date(last.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + "." : "");
+  note.textContent = "Last 7 days, this device." + (last ? " Last check: " + (last.who === "local" ? "local model" : "Claude") + " at " + FFSFormat.time(last.at) + "." : "");
   // what the local answers would have cost: this device's average Claude check, or a typical Haiku one
   let usd = 0, calls = 0;
   Object.values((spend && spend.days) || {}).forEach((d) => { usd += d.usd || 0; calls += d.calls || 0; });
@@ -1290,7 +1305,7 @@ async function runWhy() {
 
 // ---------- Focus session ----------
 const INTENT_KEY = "ffs_intent";
-function hhmm(ms) { const d = new Date(ms); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+function hhmm(ms) { return FFSFormat.time(ms); }
 async function getIntent() { try { return (await chrome.storage.local.get(INTENT_KEY))[INTENT_KEY] || null; } catch (e) { return null; } }
 async function renderIntent() {
   const form = document.getElementById("session-form");
@@ -1400,7 +1415,7 @@ function replayReasons(el, lines) {
 async function runSelfTest() {
   const out = document.getElementById("selftest-out");
   out.innerHTML = "";
-  const add = (state, text) => { const d = document.createElement("div"); d.className = "ffs-preview-line"; d.textContent = (state === "ok" ? "\u2713 " : state === "warn" ? "! " : "\u2717 ") + text; d.style.color = state === "ok" ? "" : state === "warn" ? "#a15c00" : "#b00020"; out.appendChild(d); };
+  const add = (state, text) => { const d = document.createElement("div"); d.className = "ffs-preview-line"; d.textContent = (state === "ok" ? "\u2713 " : state === "warn" ? "! " : "\u2717 ") + text; d.style.color = state === "ok" ? "" : state === "warn" ? "var(--orange, #9a5200)" : "var(--red, #c4231a)"; out.appendChild(d); };
   const lines = activeRuleLines();
   // 1. rules parse
   try {

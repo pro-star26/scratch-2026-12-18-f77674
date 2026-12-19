@@ -4,35 +4,38 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Focus Filter Suite</title>
+<!-- The suite's colours, type and saved look (theme, accent, text size) come from the settings page's files. -->
+<script src="theme.js"></script>
+<script src="look-core.js"></script>
+<link rel="stylesheet" href="ui-family.css">
 <style>
-  :root { color-scheme: light dark; --accent:#0062cc; --orange:#9a5200; --red:#c4231a; --green:#1e7a34; --bg:#f2f2f7; --card:#ffffff; --line:#e3e3e8; --soft:#e3e3e8; --text:#111113; --muted:#5f5f64; }
-  @media (prefers-color-scheme: dark) { :root { --accent:#4a9cff; --orange:#ffa53d; --red:#ff6961; --green:#4cd471; --bg:#111113; --card:#1f1f22; --line:#35353a; --soft:#35353a; --text:#f4f4f6; --muted:#a4a4ab; } }
-  body { font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; width: 330px; max-width: 100%; padding: 14px 12px; box-sizing: border-box; background: var(--bg); color: var(--text); }
-  h1 { font-size: 22px; font-weight: 700; margin: 0 4px 10px; display: flex; justify-content: space-between; align-items: baseline; }
-  h1 small { font-weight: 400; font-size: 12px; color: var(--muted); }
-  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .stat { background: var(--card); border-radius: 14px; padding: 10px 6px; text-align: center; }
-  .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
-  .stat span { font-size: 11px; color: var(--muted); }
-  h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 6px 6px; }
-  .card { background: var(--card); border-radius: 14px; padding: 12px; }
-  #goals:not(:empty) { background: var(--card); border-radius: 14px; padding: 6px 12px; margin-top: 8px; }
-  .meter { margin: 6px 0; }
-  .bar { height: 6px; border-radius: 3px; background: var(--soft); overflow: hidden; margin-top: 3px; }
-  .bar i { display: block; height: 100%; background: var(--accent); }
-  .bar i.near { background: var(--orange); } .bar i.over { background: var(--red); }
-  .row { display: flex; gap: 6px; flex-wrap: wrap; }
-  button { font: inherit; font-weight: 500; min-height: 36px; padding: 6px 12px; border-radius: 10px; border: 0; background: var(--soft); color: var(--accent); cursor: pointer; flex: 1 1 auto; }
-  button.primary { width: 100%; background: var(--accent); color: var(--card); font-weight: 600; min-height: 44px; }
-  button:disabled { opacity: .45; cursor: default; }
-  .note { font-size: 12px; color: var(--muted); margin-top: 6px; }
-  .note:empty { display: none; }
-  .warn { background: color-mix(in srgb, var(--orange) 14%, var(--card)); border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; }
-  [hidden] { display: none !important; }
-  .site { font-weight: 600; word-break: break-all; }
+  html[data-theme] body.ffs-ui.popup { --card: var(--surface); --soft: var(--line); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; width: 330px; max-width: 100%; padding: 14px 12px; box-sizing: border-box; }
+  html[data-theme] body.ffs-ui.popup > h1 { display: flex; }
+  .popup h1 { font-size: 22px; font-weight: 700; margin: 0 4px 10px; display: flex; justify-content: space-between; align-items: baseline; }
+  .popup h1 small { font-weight: 400; font-size: 12px; color: var(--muted); }
+  .popup .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .popup .stat { background: var(--card); border-radius: 14px; padding: 10px 6px; text-align: center; }
+  .popup .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .popup .stat span { font-size: 11px; color: var(--muted); }
+  .popup h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 6px 6px; text-transform: none; letter-spacing: 0; }
+  .popup .card { background: var(--card); border-radius: 14px; padding: 12px; }
+  .popup #goals:not(:empty) { background: var(--card); border-radius: 14px; padding: 6px 12px; margin-top: 8px; }
+  .popup .meter { margin: 6px 0; }
+  .popup .bar { height: 6px; border-radius: 3px; background: var(--soft); overflow: hidden; margin-top: 3px; }
+  .popup .bar i { display: block; height: 100%; background: var(--accent); }
+  .popup .bar i.near { background: var(--orange); } .popup .bar i.over { background: var(--red); }
+  .popup .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .popup button { font: inherit; font-weight: 500; min-height: 36px; padding: 6px 12px; border-radius: 10px; border: 0; background: var(--soft); color: var(--accent); cursor: pointer; flex: 1 1 auto; }
+  .popup button.primary { width: 100%; background: var(--accent); color: var(--on-accent, var(--card)); font-weight: 600; min-height: 44px; }
+  .popup button:disabled { opacity: .45; cursor: default; }
+  .popup .note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .popup .note:empty { display: none; }
+  .popup .warn { background: color-mix(in srgb, var(--orange) 14%, var(--card)); border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; }
+  .popup .site { font-weight: 600; word-break: break-all; }
+  html[data-text="small"] body.ffs-ui.popup { zoom: .9; } html[data-text="large"] body.ffs-ui.popup { zoom: 1.15; }
 </style>
 </head>
-<body>
+<body class="ffs-ui popup">
   <h1>Focus Filter Suite <small id="today"></small></h1>
   <div id="warn" class="warn" hidden></div>
   <div class="stats">

@@ -42,25 +42,15 @@
   const isEdge = () => /edg\//i.test(navigator.userAgent);
 
   // ---------- small helpers
-  function money(secs) {
-    const m = Math.round(secs / 60);
-    return m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + "m";
-  }
+  // durations and times: the one formatter (FFSFormat in clock.js, SUITE-SPEC.md §8)
+  function money(secs) { return FFSFormat.mins(Math.round(secs / 60)); }
   function when(ms, now) {
     const d = new Date(ms), n = new Date(now);
-    const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 86400000);
-    if (days === 0) return hm;
-    if (days === 1) return "Tomorrow " + hm;
-    return d.toLocaleDateString([], { weekday: "short" }) + " " + hm;
+    if (days === 1) return "Tomorrow " + FFSFormat.time(ms);
+    return FFSFormat.when(ms, now);
   }
-  function span(ms) {
-    const m = Math.max(1, Math.round(ms / 60000));
-    if (m < 60) return m + " min";
-    const h = Math.floor(m / 60), mm = m % 60;
-    if (h < 48) return h + "h" + (mm ? " " + mm + "m" : "");
-    return Math.round(h / 24) + " days";
-  }
+  function span(ms) { return FFSFormat.left(ms); }
   function head(text, action, onAction, value) {
     const h = el("div", "ffs-td-head");
     h.appendChild(el("span", "ffs-td-head-t", text));
@@ -118,6 +108,24 @@
   }
 
   // ---------- sections
+  // The hero (SUITE-SPEC.md §8): status word in its colour (Free / Locked / Waiting), time left, and one primary
+  // button: Start focus when free, Lock everywhere otherwise. The toolbar badge shows the same state.
+  function hero(into, ctx) {
+    const S = window.FFSSuite; if (!S) return;
+    const held = (p) => { try { return typeof partnerCfg !== "undefined" && partnerCfg && !!FFSPartner.holdingReason(p, ctx.now, partnerCfg); } catch (e) { return false; } };
+    const g = S.glanceHere(T(), ctx.ls.filter((l) => !/^\s*#/.test(l)), ctx.st.ffs_lock_v1, ctx.st.ffs_intent, waitingList(), held, ctx.now);
+    const c = el("div", "ffs-hero2 " + g.tone);
+    const mid = el("div", "ffs-hero2-mid");
+    mid.appendChild(el("div", "ffs-hero2-word", g.word));
+    if (g.left !== null) mid.appendChild(el("div", "ffs-hero-left", FFSFormat.left(g.left)));
+    mid.appendChild(el("div", "ffs-hero2-sub", g.state === "free" ? "Nothing is locked or waiting." : g.state === "waiting" ? (g.left !== null ? "Until the next change applies." : "Waiting for partner.") : g.until ? "Until " + when(g.until, ctx.now) + "." : "No end in the next day."));
+    c.appendChild(mid);
+    const b = el("button", "ffs-primary", g.state === "free" ? "Start focus" : "Lock everywhere"); b.type = "button";
+    b.addEventListener("click", () => { if (g.state === "free") goto("rules/session"); else lockDialog(into, !!(ctx.st.ffs_gist_cfg && ctx.st.ffs_gist_cfg.token && ctx.st.ffs_gist_cfg.id)); });
+    c.appendChild(b);
+    into.appendChild(c);
+  }
+
   function status(into, ctx) {
     const { now, rules, ls, st } = ctx;
     const issues = [];
@@ -171,8 +179,8 @@
     }
     into.appendChild(c);
     welcome(into, ctx, commands);
-    if (!lines().some((l) => String(l).trim() && String(l).trim()[0] !== "#")) {
-      into.appendChild(el("p", "ffs-td-foot orange", "Nothing is set up yet, so nothing is blocked. Add a command under Rules (for example: block instagram.com) or run the setup guide."));
+    if (!lines().some((l) => String(l).trim() && String(l).trim()[0] !== "#") && window.ffsEmptyCard) {
+      into.appendChild(window.ffsEmptyCard("No rules yet, so nothing is blocked.", ["Add rule", () => { goto("rules"); if (window.ffsStartSimple) window.ffsStartSimple(); }]));
     }
   }
 
@@ -181,7 +189,7 @@
     const w = ctx.st.ffs_welcome_v1 || {};
     if (w.hidden) return;
     const steps = [
-      ["Pick starter rules", "Answer three questions and it writes the rules for you", commands > 0, () => goto("rules/guide")],
+      ["Add your first rule", "One line, such as block instagram.com", commands > 0, () => { goto("rules"); if (window.ffsStartSimple) window.ffsStartSimple(); }],
       ["Allow private windows", ctx.priv === false ? "Without this they are a way round every rule. Tap for how" : "Checked", ctx.priv !== false, () => { showPrivHelp = true; render(); }],
       ["Test an address", "See what your rules would do with a site, before it matters", !!w.tested, () => { try { chrome.storage.local.set({ ffs_welcome_v1: Object.assign({}, w, { tested: true }) }); } catch (e) { /* ignore */ } goto("rules/test"); }]
     ];
@@ -195,7 +203,7 @@
       r.appendChild(el("span", "ffs-td-chev", "\u203A")); c.appendChild(r);
     });
     into.appendChild(c);
-    into.appendChild(el("p", "ffs-td-foot", "Good to know: a blocked page replaces the tab, so save anything you are typing first. Making things stricter is instant; loosening waits out your delay."));
+    into.appendChild(el("p", "ffs-td-foot", "A blocked page replaces the tab, so save what you're typing first."));
   }
 
   function stats(into, ctx) {
@@ -226,10 +234,9 @@
       const mid = el("div", "ffs-td-mid");
       let title = p.list === "rulesLine" ? (p.action === "add" ? "Add: " : "Remove: ") + p.value : p.list === "apiKey" ? "Remove the AI key" : "Change " + (p.site ? p.site + " " : "") + p.list;
       mid.appendChild(el("div", "ffs-td-title2", title));
-      let due = now0(); try { due = effDue(p); } catch (e) { due = p.applyAt || due; }
-      let sub = "Applies in " + span(Math.max(0, due - ctx.now));
-      try { if (typeof partnerCfg !== "undefined" && partnerCfg && FFSPartner.holdingReason(p, ctx.now, partnerCfg)) sub = FFSPartner.holdingReason(p, ctx.now, partnerCfg); } catch (e) { /* ignore */ }
-      mid.appendChild(el("div", "ffs-td-sub", sub));
+      let sub = "";
+      try { sub = waitWords(p, ctx.now); } catch (e) { sub = "Applies in " + span(Math.max(0, (p.applyAt || 0) - ctx.now)); }
+      mid.appendChild(el("div", "ffs-td-sub ffs-wait-when", sub));
       r.appendChild(mid);
       const b = el("button", "ffs-td-link big", "Cancel"); b.type = "button";
       b.addEventListener("click", async () => { try { await cancelPending(p.id); } catch (e) { /* ignore */ } render(); });
@@ -393,7 +400,7 @@
       let rules = [];
       try { rules = T().parsedRules(ls.filter((l) => !/^\s*#/.test(l))); } catch (e) { rules = []; }
       const ctx = { now, rules, ls, st, hist: st.ffs_history_v1 || {}, priv: await privateAllowed() };
-      const parts = { devices, status, stats, waiting, time, quick, weekly };
+      const parts = { hero, devices, status, stats, waiting, time, quick, weekly };
       Object.keys(parts).forEach((id) => {
         if (!slots[id]) return;
         // don't redraw a section while its dialog is open (the user is typing a reason)
