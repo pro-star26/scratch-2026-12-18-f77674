@@ -1,6 +1,7 @@
 package app.focusfilter.mobile
 
 import android.content.Context
+import app.focusfilter.core.CrashPolicy
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -23,7 +24,12 @@ object CrashLog {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             try { record(app, e) } catch (x: Throwable) { }
-            previous?.uncaughtException(t, e)
+            // A worker thread failing must not take the process (and with it the accessibility service) down: two
+            // crashes in a minute and Android stops restarting the service until the phone restarts. See CrashPolicy.
+            val isMain = t === android.os.Looper.getMainLooper().thread
+            if (CrashPolicy.swallow(isMain)) {
+                try { note(app, "thread", "${t.name}: ${e.javaClass.simpleName}") } catch (x: Throwable) { }
+            } else previous?.uncaughtException(t, e)
         }
     }
 

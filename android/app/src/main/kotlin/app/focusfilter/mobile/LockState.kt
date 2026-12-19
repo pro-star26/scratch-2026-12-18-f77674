@@ -42,7 +42,8 @@ object LockState {
 
     fun missing(ctx: Context): Set<Need> {
         val m = LinkedHashSet<Need>()
-        if (!Watchdog.isServiceEnabled(ctx)) m.add(Need.ACCESSIBILITY)
+        // Switched off, or switched on but not running (Android says "Not working"): either way nothing is blocked.
+        if (!Watchdog.isServiceEnabled(ctx) || GuardHealth.deadButListed(ctx)) m.add(Need.ACCESSIBILITY)
         if (!overlayGranted(ctx)) m.add(Need.OVERLAY)
         if (!usageGranted(ctx)) m.add(Need.USAGE)
         return m

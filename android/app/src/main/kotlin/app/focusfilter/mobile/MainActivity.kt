@@ -191,6 +191,8 @@ class MainActivity : Activity() {
         render()
         OwnerMode.sync(this, force = true)
         LockService.ensure(this)
+        // Opening the app is a moment to make sure blocking is really running (and to put it right if it isn't).
+        try { GuardHealth.check(this, "app opened") } catch (e: Throwable) { }
         handler.postDelayed(refresher, 3000)
         try { GistSync.tick(this) } catch (e: Throwable) { }
         maybeFirstRun()

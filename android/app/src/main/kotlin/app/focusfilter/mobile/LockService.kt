@@ -30,20 +30,27 @@ class LockService : Service() {
     private var exemptAt = 0L
     private var lastMissing: Set<Need>? = null
     private var settingsSince = 0L
+    private var lastHealthAt = 0L
 
     private val loop = object : Runnable {
         override fun run() {
             try {
                 step()
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 // never let one odd reading stop the guard
             }
+            // Every few seconds, check the accessibility service is really running (see Health).
+            try {
+                val t = SystemClock.elapsedRealtime()
+                if (t - lastHealthAt > HEALTH_EVERY_MS) { lastHealthAt = t; GuardHealth.check(this@LockService, "lock service") }
+            } catch (e: Throwable) { }
             handler.postDelayed(this, POLL_MS)
         }
     }
 
     companion object {
         private const val POLL_MS = 700L
+        private const val HEALTH_EVERY_MS = 15_000L
         private const val BOOT_GRACE_MS = 60_000L // let the accessibility service bind after a restart
         private const val CHANNEL = "lock_service"
         private const val NOTIF_ID = 7
@@ -65,12 +72,12 @@ class LockService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        goForeground()
+        try { goForeground() } catch (e: Throwable) { }
         handler.post(loop)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        goForeground()
+        try { goForeground() } catch (e: Throwable) { }
         return START_STICKY
     }
 

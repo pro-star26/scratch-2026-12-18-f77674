@@ -248,6 +248,7 @@ internal fun MainActivity.pageToday(s: Settings) {
 
     val issues = ArrayList<Triple<String, Int, (() -> Unit)?>>()
     if (!svc) issues.add(Triple<String, Int, (() -> Unit)?>("Accessibility service is off, so nothing is being blocked", cRed, { startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) }))
+    else if (GuardHealth.deadButListed(this)) issues.add(Triple<String, Int, (() -> Unit)?>("Android stopped the accessibility service, so nothing is being blocked. Switch it off and on", cRed, { LockState.openSettings(this, app.focusfilter.core.Need.ACCESSIBILITY) }))
     if (!s.protection) issues.add(Triple("Protection is off", cOrange, null))
     if (Watchdog.debuggingOn(this)) issues.add(Triple<String, Int, (() -> Unit)?>("USB debugging is on, so a computer can remove this app", cOrange, { try { startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) } catch (e: Exception) { toast("Open Developer options in Settings") } }))
     if (Clock.lastMovedAt > 0L) {

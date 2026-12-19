@@ -37,6 +37,7 @@ object ExtServer {
         java.util.concurrent.ThreadPoolExecutor.AbortPolicy()
     ).apply { allowCoreThreadTimeOut(true) }
     @Volatile private var server: ServerSocket? = null
+    @Volatile private var acceptThread: Thread? = null
     @Volatile var port = 0
         private set
     val beats = ConcurrentHashMap<String, ExtGuard.Beat>()
@@ -75,21 +76,32 @@ object ExtServer {
             try {
                 val ss = ServerSocket(port, 8, InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)))
                 server = ss; this.port = port
-                Thread({
+                val t = Thread({
                     while (!ss.isClosed) {
                         try {
                             val s = ss.accept()
-                            try { s.soTimeout = READ_TIMEOUT_MS; pool.execute { handle(app, s) } }
+                            try { s.soTimeout = READ_TIMEOUT_MS; pool.execute { try { handle(app, s) } catch (e: Throwable) { try { s.close() } catch (x: Exception) { } } } }
                             catch (e: java.util.concurrent.RejectedExecutionException) { try { s.close() } catch (e2: Exception) { } }
-                        } catch (e: Exception) { if (ss.isClosed) break }
+                        } catch (e: Throwable) { if (ss.isClosed) break; try { Thread.sleep(200) } catch (x: InterruptedException) { } }
                     }
-                }, "focus-ext-server").start()
+                }, "focus-ext-server")
+                acceptThread = t
+                t.start()
                 return
             } catch (e: Exception) { /* port taken: try the next */ }
         }
     }
 
-    @Synchronized fun stop() { try { server?.close() } catch (e: Exception) { }; server = null; port = 0 }
+    @Synchronized fun stop() { try { server?.close() } catch (e: Exception) { }; server = null; acceptThread = null; port = 0 }
+
+    /** While the service runs, the server must be listening: if its socket closed or its thread ended, start it again. */
+    @Synchronized fun ensure(ctx: Context) {
+        if (GuardService.instance == null) return
+        val ss = server
+        if (ss != null && !ss.isClosed && acceptThread?.isAlive == true) return
+        stop()
+        start(ctx)
+    }
 
     private fun readRequest(s: Socket): Triple<String, Map<String, String>, ByteArray>? {
         val inp = java.io.BufferedInputStream(s.getInputStream())
