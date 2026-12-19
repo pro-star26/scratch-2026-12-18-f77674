@@ -15,7 +15,7 @@ final class ExtraWindows: NSObject, NSWindowDelegate {
             existing.makeKeyAndOrderFront(nil)
             return
         }
-        let window = NSWindow(contentViewController: NSHostingController(rootView: content()))
+        let window = NSWindow(contentViewController: NSHostingController(rootView: content().font(Theme.body).tint(Theme.accent)))
         window.title = title
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         window.setContentSize(size)

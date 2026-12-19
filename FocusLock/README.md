@@ -8,10 +8,19 @@ time ("lock me out for 20 minutes"), resistant to clock changes. Instead of a pa
 (default none). Anything that makes Focus Filter Suite stricter happens at once; anything that makes it
 looser waits out the delay of the tab it belongs to.
 
-> **Status: early dev build.** `swift build` passes for every target. The 344 unit tests compile and were run
+> **Status: early dev build.** `swift build` passes for every target. The 361 unit tests compile and were run
 > against a stand-in for XCTest (no Xcode on the build machine); all pass except
-> `RulesTests.testWarningsAppearBeforeALimitOrALock`, which predates the suite work. The background service has not been
+> `RulesTests.testWarningsAppearBeforeALimitOrALock`, which predates the suite work. The tests also run every case
+> file in `../suite-tests/rules/` and check every example in the Pixel app's rule manual loads. The background service has not been
 > re-tested installed since the suite features (sync, sessions, streaks) were added.
+
+## One rule language
+
+The Mac reads the same rule language as the Pixel app and the extension (SUITE-SPEC.md §9). A line that is correct
+there but that the Mac can't do (for example `mute`, `require browser`, `instagram/reels`, `when charging`, or a
+session with `only`) is kept and listed as "Not on this device", never refused, so a rules file from another
+device always loads. Removing such a line still waits like removing any restriction. Sessions may say
+`start 09:00 weekdays` (they start by themselves) and `break 5m` (the Mac keeps them running instead).
 
 ## The delay rule
 

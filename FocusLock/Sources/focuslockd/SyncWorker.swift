@@ -145,9 +145,11 @@ final class SyncWorker {
         }
     }
 
-    func lockEverywhere(minutes: Int, reason: String) -> String? {
+    func lockEverywhere(minutes: Int, reason: String, session: String? = nil) -> String? {
         let record: LockRecord
-        do { record = try engine.lockEverywhere(minutes: minutes, reason: reason) } catch { return String(describing: error) }
+        do {
+            record = try session.map { try engine.sessionEverywhere($0) } ?? engine.lockEverywhere(minutes: minutes, reason: reason)
+        } catch { return String(describing: error) }
         guard engine.syncEnabled, let credentials = SyncKeychain.load() else {
             return "This Mac is locked. Set up sync (Settings > Sync) to lock your other devices too."
         }

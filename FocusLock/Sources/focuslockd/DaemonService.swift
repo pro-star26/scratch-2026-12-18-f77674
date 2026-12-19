@@ -304,7 +304,8 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockXPC {
                 reply(encode(sync.info()), nil)
             case "lockEverywhere":
                 guard let sync = sync, let minutes = Int(text("minutes")) else { throw EngineError.invalidDuration }
-                if let problem = sync.lockEverywhere(minutes: minutes, reason: text("reason")) { throw EngineError.badRule(problem) }
+                let session = text("session").trimmingCharacters(in: .whitespaces)
+                if let problem = sync.lockEverywhere(minutes: minutes, reason: text("reason"), session: session.isEmpty ? nil : session) { throw EngineError.badRule(problem) }
                 reply(done, nil)
             case "startSession":
                 reply(encode(try engine.startFocusSession(text("name"))), nil)

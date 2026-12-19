@@ -267,6 +267,8 @@ struct LockEverywhereSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var minutes = 60
     @State private var reason = ""
+    /// Empty = a lock; otherwise one of this Mac's sessions, started everywhere.
+    @State private var session = ""
     @State private var message = ""
     @State private var working = false
 
@@ -276,6 +278,14 @@ struct LockEverywhereSheet: View {
             HelpText(syncOn
                      ? "Locks this Mac and every device that syncs through your gist until the time below. It can't be ended early, on any device: deleting the file doesn't unlock."
                      : "Locks this Mac now. Sync isn't set up, so your other devices won't hear about it (Settings > Sync).")
+            if let sessions = model.status?.focusSessions, !sessions.isEmpty {
+                Picker("What", selection: $session) {
+                    Text("A full lock").tag("")
+                    ForEach(sessions) { Text("Focus session \"\($0.name)\" (\(SuiteFormat.minutes($0.minutes)))").tag($0.name) }
+                }
+                .fixedSize()
+            }
+            if session.isEmpty {
             Picker("For", selection: $minutes) {
                 Text("30 minutes").tag(30)
                 Text("1 hour").tag(60)
@@ -287,6 +297,10 @@ struct LockEverywhereSheet: View {
             TextField("Why (optional, shown on your devices)", text: $reason)
             Text("Until about \(clock(Date().addingTimeInterval(TimeInterval(minutes * 60)))). Save your work first: this Mac locks full screen.")
                 .font(Theme.caption).foregroundColor(Theme.orange)
+            } else {
+                Text("Devices with a session of this name start it; the others lock until it ends.")
+                    .font(Theme.caption).foregroundColor(Theme.muted)
+            }
             if !message.isEmpty { Text(message).font(Theme.caption).foregroundColor(Theme.red) }
             HStack {
                 Spacer()
@@ -302,7 +316,7 @@ struct LockEverywhereSheet: View {
 
     private func lock() {
         working = true
-        model.daemon.command("lockEverywhere", body: ["minutes": String(minutes), "reason": reason]) { result in
+        model.daemon.command("lockEverywhere", body: ["minutes": String(minutes), "reason": reason, "session": session]) { result in
             onMainThread {
                 working = false
                 switch result {

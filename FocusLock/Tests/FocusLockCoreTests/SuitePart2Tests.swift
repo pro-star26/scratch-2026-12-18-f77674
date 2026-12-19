@@ -82,4 +82,18 @@ final class SuitePart2Tests: XCTestCase {
         r.time.advance(30 * 60)
         XCTAssertNil(r.engine.status().focusSessions?.first?.endsAt)       // over, and not started again today
     }
+
+    func testSessionEverywhereStartsHereAndWritesTheSession() throws {
+        let r = try ready()
+        _ = try r.engine.updateRules(RulesUpdate(add: ["session deep 50m strict block reddit.com"]))
+        let record = try r.engine.sessionEverywhere("deep")
+        XCTAssertEqual(record.session, LockSession(name: "deep", minutes: 50, strict: true))
+        XCTAssertNotNil(r.engine.status().focusSessions?.first { $0.name == "deep" }?.endsAt)
+        XCTAssertFalse(r.engine.status().isLocked)
+        // Our own file isn't applied again (no full lock on top).
+        let json = String(decoding: try JSONEncoder().encode(record), as: UTF8.self)
+        _ = r.engine.applyGist(["lock.json": json], deviceName: "Mac", protection: "ok")
+        XCTAssertFalse(r.engine.status().isLocked)
+        XCTAssertThrowsError(try r.engine.sessionEverywhere("nope"))
+    }
 }

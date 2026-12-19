@@ -272,6 +272,26 @@ extension LockEngine {
         }
     }
 
+    /// Starts one of this Mac's sessions here and returns the lock.json that starts it everywhere (SUITE-SPEC.md §9):
+    /// a device that knows the name starts its own session, any other locks until the same time. Tightening only.
+    public func sessionEverywhere(_ name: String) throws -> LockRecord {
+        try startFocusSession(name)
+        return withLock {
+            let key = name.lowercased().trimmingCharacters(in: .whitespaces)
+            let spec = sessionRulesLocked().keys.first { $0.name == key } ?? SessionSpec(name: key, minutes: 1, strict: false)
+            let now = clock.now()
+            let record = LockRecord(id: UUID().uuidString.lowercased(), from: deviceIDLocked(),
+                                    until: SuiteTime.string(now.addingTimeInterval(TimeInterval(spec.minutes * 60))),
+                                    reason: spec.name, session: LockSession(name: spec.name, minutes: spec.minutes, strict: spec.strict))
+            var sync = state.sync ?? SyncState()
+            sync.appliedLocks = Array(((sync.appliedLocks ?? []) + [record.id]).suffix(50))
+            state.sync = sync
+            addEventLocked("lockEverywhere", "Started focus session \"\(spec.name)\" on every device")
+            persistLocked(force: true)
+            return record
+        }
+    }
+
     static func json<T: Encodable>(_ value: T) -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
