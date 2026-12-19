@@ -211,7 +211,8 @@ object Engine {
     private fun addsSecondSession(s: Settings, line: String): Boolean {
         fun sessionName(t: String) = t.trim().split(Regex("\\s+")).takeIf { it.size > 1 && it[0].equals("session", true) }?.get(1)?.lowercase()
         val n = sessionName(line) ?: return false
-        return s.rules.any { it != line && sessionName(it) == n }
+        // A line naming a session that is running now (the lock everywhere included) could give it breaks: that waits too.
+        return n == Change.LOCK_SESSION || s.sessions.keys.any { it.lowercase() == n } || s.rules.any { it != line && sessionName(it) == n }
     }
 
     fun isLoosening(s: Settings, c: Change): Boolean = when (c.kind) {
@@ -349,7 +350,43 @@ object Engine {
 
     const val NEEDS_CODE = "Needs the friend's code."
 
-    private fun requestChecked(s: Settings, c: Change, now: Long, zone: java.time.ZoneId): Outcome {
+    /**
+     * A loosening that waits for the partner instead of taking a code now (SUITE-SPEC §10): it waits its delay as usual and,
+     * on top, applies only once the partner approves it ([approve], from a code typed here or on another device). Every
+     * other check (strict session, the loosening lock) is the same as [request]. Without a partner set, it is [request].
+     */
+    fun requestForPartner(s0: Settings, c: Change, now: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Outcome {
+        val s = sweep(s0, now, zone)
+        if (s.friendKey.isEmpty()) return request(s, c, now, zone)
+        validate(s, c)?.let { return Outcome.Rejected(s, it) }
+        if (s.pending.any { it.change == c }) return Outcome.Unchanged(s, "That change is already waiting.")
+        if (c.kind != Change.UNLOCK && isNoop(s, c)) return Outcome.Unchanged(dropConflicting(s, c), "Already set.")
+        if (!isLoosening(s, c)) return Outcome.Applied(apply(dropConflicting(s, c), c, now), "Applied instantly.")
+        return requestChecked(s, c, now, zone, partner = true)
+    }
+
+    /** The partner approved waiting change [id] with a code of time step [step]: it now only waits its delay. */
+    fun approve(s: Settings, id: String, step: Long): Settings? {
+        val p = s.pending.firstOrNull { it.id == id && it.partner } ?: return null
+        if (step <= s.friendLastStep) return null
+        return s.copy(pending = s.pending.map { if (it.id == p.id) it.copy(partner = false) else it }, friendLastStep = step, friendFails = 0)
+    }
+
+    /** The partner's code typed on this phone for waiting change [id]; wrong codes count towards the 30-minute lockout. */
+    fun approveWithCode(s: Settings, id: String, code: String, now: Long): Outcome {
+        if (s.pending.none { it.id == id && it.partner }) return Outcome.Unchanged(s, "That change isn't waiting for the partner.")
+        if (s.friendLockUntil > now) return Outcome.Rejected(s, "Too many wrong codes. Try again in ${formatSeconds((s.friendLockUntil - now + 999) / 1000)}.")
+        val step = Totp.acceptStep(s.friendKey, code, now, s.friendLastStep)
+        if (step == null) {
+            val fails = s.friendFails + 1
+            val locked = if (fails >= 5) s.copy(friendFails = 0, friendLockUntil = now + 30 * 60_000L) else s.copy(friendFails = fails)
+            return Outcome.Rejected(locked, if (fails >= 5) "Wrong code. No more tries for 30 minutes." else "That code isn't right.")
+        }
+        val next = approve(s, id, step) ?: return Outcome.Rejected(s, "That code was already used.")
+        return Outcome.Applied(next, "Approved. It applies when its wait is over.")
+    }
+
+    private fun requestChecked(s: Settings, c: Change, now: Long, zone: java.time.ZoneId, partner: Boolean = false): Outcome {
         if (c.kind == Change.SESSION_BREAK) {
             val cur = s.sessions[c.value] ?: return Outcome.Rejected(s, "That session isn't running.")
             val r = RuleEffects.rulesOf(s.rules).firstOrNull { it.action == "session" && it.name == c.value }
@@ -378,14 +415,14 @@ object Engine {
         var delayMs = if (c.kind == Change.RULE_ADD || c.kind == Change.RULE_REMOVE || c.kind == Change.RULE_PAUSE)
             RuleText.changeDelaySeconds(s, c, true).coerceAtMost(MAX_DELAY_SECONDS) * 1000L
         else delaySecondsFor(s, c) * 1000L
-        if (delayMs == 0L) {
+        if (delayMs == 0L && !partner) {
             val next = apply(dropConflicting(s, c), c, now)
             return Outcome.Applied(next, "Applied (no delay is set for ${Groups.label(groupOf(c))}).")
         }
 
         val base = dropConflicting(s, c)
         if (base.pending.size >= MAX_PENDING) return Outcome.Rejected(s, "Too many pending changes; cancel some first.")
-        val p = Pending("p${base.nextId}", c, now, now + delayMs)
+        val p = Pending("p${base.nextId}", c, now, now + delayMs, partner)
         return Outcome.Queued(base.copy(pending = base.pending + p, nextId = base.nextId + 1), p)
     }
 
@@ -404,7 +441,7 @@ object Engine {
         // One at a time, earliest first: applying a change (say, turning the pause off) can move the others' due times.
         var guard = 0
         while (guard++ < 200) {
-            val next = s.pending.map { it to dueAt(s, it, zone) }.minByOrNull { it.second } ?: break
+            val next = s.pending.filter { !it.partner }.map { it to dueAt(s, it, zone) }.minByOrNull { it.second } ?: break
             if (next.second > now) break
             s = apply(s, next.first.change, next.second)
             s = s.copy(pending = s.pending.filter { it.id != next.first.id })
@@ -460,10 +497,57 @@ object Engine {
         return d.atStartOfDay(zone).plusMinutes(r.startMin.toLong()).toInstant().toEpochMilli()
     }
 
+    /** The [Settings.autoDays] key that marks a session the calendar started (cleared once its event is over). */
+    fun calendarKey(name: String) = "cal-$name"
+
+    /**
+     * Calendar sessions (SUITE-SPEC §10): `session NAME … when calendar "Study"` starts while a matching event is on (starting
+     * is tightening, so at once) and ends when it isn't. Whether an event is on is read the way every condition is: the
+     * place now OR the place that has held for the commands delay, so deleting or shortening the event ends the session
+     * only after that delay, like any loosening. A longer event makes the session longer at once. Stopped by hand while
+     * the event runs, it doesn't start again until the event is over.
+     */
+    fun calendarSessions(s0: Settings, now: Long): Settings {
+        var s = s0
+        for (r in RuleEffects.rulesOf(s.rules)) {
+            if (r.action != "session" || !r.calendar || r.name.isEmpty()) continue
+            val key = calendarKey(r.name)
+            val on = Env.inEvent(r.calendarWord) || Env.asConfirmed { Env.inEvent(r.calendarWord) }
+            val run = s.sessions[r.name]
+            val cap = now + r.minutes * 60_000L
+            val end = Env.eventEnd(r.calendarWord)?.let { minOf(it, cap) }
+            if (on) {
+                if (run == null && key !in s.autoDays) s = s.copy(sessions = s.sessions + (r.name to Session(end?.takeIf { it > now } ?: cap, r.strict)), autoDays = s.autoDays + (key to now))
+                else if (run != null && key in s.autoDays && end != null && end > run.endAt) s = s.copy(sessions = s.sessions + (r.name to run.copy(endAt = end)))
+            } else if (key in s.autoDays) {
+                // The event is over (for the whole delay, when it was deleted or cut short): the session it started ends.
+                s = s.copy(autoDays = s.autoDays - key, sessions = if (run != null) s.sessions - r.name else s.sessions)
+            }
+        }
+        return s
+    }
+
+    /**
+     * `break 5m every 25m`: after every 25 minutes of a running session, its blocks pause for 5 minutes, by themselves
+     * (SUITE-SPEC §10). The strict lock on loosening stays on through the break.
+     */
+    fun autoBreaks(s0: Settings, now: Long): Settings {
+        var s = s0
+        for (r in RuleEffects.rulesOf(s.rules)) {
+            if (r.action != "session" || r.breakEvery <= 0 || r.breakMin <= 0 || r.name == Change.LOCK_SESSION) continue
+            val run = s.sessions[r.name] ?: continue
+            if (run.endAt <= now || run.breakUntil > now) continue
+            val started = if (r.calendar) s.autoDays[calendarKey(r.name)] ?: now else run.endAt - r.minutes * 60_000L
+            val anchor = if (run.breakUntil > 0L) run.breakUntil else started
+            if (now - anchor >= r.breakEvery * 60_000L) s = s.copy(sessions = s.sessions + (r.name to run.copy(breakUntil = minOf(now + r.breakMin * 60_000L, run.endAt))))
+        }
+        return s
+    }
+
     /** Starts the recurring sessions whose time has come (once per scheduled start). Starting is tightening, so never waits. */
     fun autoStart(s0: Settings, now: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Settings {
         if (s0.rules.isEmpty()) return s0
-        var s = s0
+        var s = calendarSessions(autoBreaks(s0, now), now)
         val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate().toEpochDay()
         for (r in RuleEffects.rulesOf(s.rules)) {
             if (r.action != "session" || r.startMin < 0) continue

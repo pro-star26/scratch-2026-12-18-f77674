@@ -6,7 +6,11 @@ package app.focusfilter.core
  * Pure rules here; the server and the block screen are in the Android layer.
  */
 object ExtGuard {
-    /** Short names for the Firefox builds. Anything else is taken as a package name. */
+    /**
+     * Short names for the protected browsers (SUITE-SPEC §10: on the Pixel, Firefox and Edge, the browsers that run the
+     * extension). Anything else is taken as a package name. `quetta` still loads, but it is no longer checked: its
+     * heartbeat can't be told apart from any other Chromium browser's, so it is treated like an unprotected browser.
+     */
     val aliases = mapOf(
         "firefox-nightly" to "org.mozilla.fenix", "nightly" to "org.mozilla.fenix",
         "firefox" to "org.mozilla.firefox", "firefox-beta" to "org.mozilla.firefox_beta",
@@ -23,9 +27,25 @@ object ExtGuard {
         Known("Microsoft Edge", "edge", "com.microsoft.emmx", true),
         Known("Microsoft Edge Beta", "edge-beta", "com.microsoft.emmx.beta", true),
         Known("Microsoft Edge Dev", "edge-dev", "com.microsoft.emmx.dev", true),
-        Known("Microsoft Edge Canary", "edge-canary", "com.microsoft.emmx.canary", true),
-        Known("Quetta", "quetta", "net.quetta.browser", true)
+        Known("Microsoft Edge Canary", "edge-canary", "com.microsoft.emmx.canary", true)
     )
+
+    /** Chrome on Android: it can't run extensions, so it is never a protected browser (SUITE-SPEC §10). */
+    const val CHROME = "com.android.chrome"
+    val chromePkgs = setOf(CHROME, "com.chrome.beta", "com.chrome.dev", "com.chrome.canary")
+
+    /** The browsers the Pixel checks: Firefox and Edge (every channel). Every other browser is unprotected. */
+    fun isProtected(pkg: String): Boolean = known.any { it.pkg == pkg }
+
+    /**
+     * Other installed protected browsers whose heartbeat looks the same as [pkg]'s (Edge and Edge Beta both say "EdgA"):
+     * a heartbeat can't say which of them sent it, so while one of these is installed, [pkg] can't be shown to be running
+     * the extension and stays blocked. Otherwise an Edge Beta with the extension would let an Edge without it through.
+     */
+    fun sharesHeartbeatWith(pkg: String, installed: Set<String>): List<String> {
+        val ch = channelFor(pkg) ?: return emptyList()
+        return installed.filter { it != pkg && channelFor(it) == ch }.sorted()
+    }
     fun knownFor(pkg: String): Known? = known.firstOrNull { it.pkg == pkg }
 
     /** Apps that show web pages for other apps' sign-in, payment and store flows: never treated as "web content" by `require browser`. */
@@ -86,7 +106,6 @@ object ExtGuard {
         "org.mozilla.firefox_beta" -> "beta"
         "org.mozilla.firefox" -> "release"
         "com.microsoft.emmx", "com.microsoft.emmx.beta", "com.microsoft.emmx.dev", "com.microsoft.emmx.canary" -> "edge"
-        "net.quetta.browser" -> "chromium"
         else -> null
     }
 
@@ -107,10 +126,14 @@ object ExtGuard {
      * Whether [pkg] may be used now. [beats] holds the latest heartbeat per channel; [fgSince] is when this browser came to
      * the front. A heartbeat must be recent and say the extension is allowed in private windows. A browser that was just
      * woken gets a few seconds to catch up, but only if the extension was seen in the last few minutes.
+     * Only Firefox and Edge can pass: any other package (Chrome, Quetta, a package name) never does, as no heartbeat can be
+     * shown to come from it. [installed] is the protected browsers installed now; one that shares [pkg]'s heartbeat also
+     * stops it passing (see [sharesHeartbeatWith]).
      */
-    fun ok(beats: Map<String, Beat>, pkg: String, now: Long, fgSince: Long): Boolean {
-        val ch = channelFor(pkg)
-        val b = if (ch != null) beats[ch] else beats.values.maxByOrNull { it.at }
+    fun ok(beats: Map<String, Beat>, pkg: String, now: Long, fgSince: Long, installed: Set<String> = emptySet()): Boolean {
+        val ch = channelFor(pkg) ?: return false
+        if (sharesHeartbeatWith(pkg, installed).isNotEmpty()) return false
+        val b = beats[ch]
         if (b == null || !b.privateAllowed) return false
         val age = now - b.at
         val stale = staleFor(ch)

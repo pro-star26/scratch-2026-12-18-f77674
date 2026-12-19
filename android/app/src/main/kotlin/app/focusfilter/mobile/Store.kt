@@ -71,6 +71,7 @@ object Store {
             save(prefs(ctx), outcome.settings)
             try { GistSync.changed(ctx) } catch (e: Throwable) { }
         }
+        if (change.kind == Change.SESSION_START && outcome is Outcome.Applied) try { SessionTile.noteStarted(ctx, change.value) } catch (e: Throwable) { }
         try { FocusWidget.refresh(ctx.applicationContext) } catch (e: Throwable) { }
         Watchdog.scheduleNextSweep(ctx.applicationContext, outcome.settings)
         // Switching review on, or giving it a key, starts a review straight away.
@@ -79,6 +80,38 @@ object Store {
             (!current.isOn(app.focusfilter.core.Features.AI) || n.aiKey != current.aiKey || n.aiLocal != current.aiLocal || n.aiProvider != current.aiProvider)
         ) AppReviewer.reviewAsync(ctx.applicationContext, null, force = true)
         return outcome
+    }
+
+    /** A loosening that waits for the partner's approval (from a code here or on another device) instead of a code now. */
+    @Synchronized
+    fun requestForPartner(ctx: Context, change: Change): Outcome {
+        val current = get(ctx)
+        val outcome = Engine.requestForPartner(current, change, Clock.now())
+        if (outcome.settings != current) {
+            if (outcome is Outcome.Applied || outcome is Outcome.Queued) track(ctx, current, outcome.settings, change)
+            save(prefs(ctx), outcome.settings)
+            try { GistSync.changed(ctx) } catch (e: Throwable) { }
+        }
+        try { FocusWidget.refresh(ctx.applicationContext) } catch (e: Throwable) { }
+        return outcome
+    }
+
+    /** The partner's code typed on this phone for a change waiting for them. */
+    @Synchronized
+    fun approveWithCode(ctx: Context, pendingId: String, code: String): Outcome {
+        val current = get(ctx)
+        val outcome = Engine.approveWithCode(current, pendingId, code, Clock.now())
+        if (outcome.settings != current) { save(prefs(ctx), outcome.settings); try { GistSync.changed(ctx) } catch (e: Throwable) { } }
+        return outcome
+    }
+
+    /** An approval read from approvals.json that [app.focusfilter.core.Partner.accept] has checked: step [step] for [pendingId]. */
+    @Synchronized
+    fun approveFromSync(ctx: Context, pendingId: String, step: Long): Boolean {
+        val current = get(ctx)
+        val next = Engine.approve(current, pendingId, step) ?: return false
+        save(prefs(ctx), next)
+        return true
     }
 
     /** Records AI app-review decisions. Blocking and first-time approval are not loosenings, so they skip the delay. */

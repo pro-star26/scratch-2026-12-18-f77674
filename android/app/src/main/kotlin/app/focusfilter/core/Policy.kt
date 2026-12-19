@@ -202,12 +202,14 @@ object GuardPolicy {
      * Pages that would remove an app kept installed by a `protect` line: the system uninstall dialog, the app's info page and
      * its Play Store page, each naming the app (by [labels]) next to an uninstall button. Pages that only list the app are not bounced.
      */
-    fun shouldBounceProtected(pkg: String, root: NodeView?, labels: List<String>): String? {
+    fun shouldBounceProtected(pkg: String, root: NodeView?, labels: List<String>, w: GuardWords = GuardWords.ENGLISH, winClass: String? = null): String? {
         if (labels.isEmpty() || root == null) return null
         val relevant = pkg in protectedPackages || pkg in storePackages || pkg in dialogPackages
         if (!relevant) return null
         if (pkg == "com.android.systemui" && isShade(root)) return null
-        if (!anyMention(root, listOf("uninstall", "deactivate"))) return null
+        val page = pageOf(pkg, winClass)
+        val removing = page == Page.UNINSTALL || page == Page.APP_INFO || anyMention(root, w.uninstall + w.adminDeactivate)
+        if (!removing) return null
         return labels.firstOrNull { l -> l.length >= 3 && anyMention(root, listOf(l)) }
     }
 
@@ -301,36 +303,150 @@ object GuardPolicy {
         return hit
     }
 
-    fun shouldBounce(pkg: String, root: NodeView?, s: Settings, now: Long, ownLabel: String, adminActive: Boolean = false, notificationAccess: Boolean = false, batteryUnrestricted: Boolean = false): Boolean {
+    /**
+     * Settings pages known by the window's class (SUITE-SPEC §10): an activity's class name is the same in every language, so
+     * these are caught on a phone set to any language. Pages reached inside Settings share one class (SubSettings), so the
+     * words in [GuardWords] (read from Settings' own resources in the phone's language) catch those.
+     */
+    enum class Page { CLOCK, DEBUG, RESET, USERS, ADMIN_LIST, ADMIN_DETAIL, NOTIFICATION_ACCESS, APP_INFO, BATTERY, UNINSTALL }
+
+    private val classPages: List<Pair<String, Page>> = listOf(
+        "DateTimeSettingsActivity" to Page.CLOCK, "datetime." to Page.CLOCK, "TimeZoneSettingsActivity" to Page.CLOCK, "timezone." to Page.CLOCK,
+        "DevelopmentSettingsActivity" to Page.DEBUG, "DevelopmentSettingsDashboardActivity" to Page.DEBUG, "WirelessDebuggingActivity" to Page.DEBUG,
+        "development." to Page.DEBUG,
+        "FactoryResetActivity" to Page.RESET, "MainClear" to Page.RESET, "MasterClear" to Page.RESET, "ResetDashboardActivity" to Page.RESET,
+        "UserSettingsActivity" to Page.USERS, "users.UserSettings" to Page.USERS, "UserDetailsSettings" to Page.USERS,
+        "DeviceAdminSettingsActivity" to Page.ADMIN_LIST, "DeviceAdminAdd" to Page.ADMIN_DETAIL,
+        "NotificationAccessSettingsActivity" to Page.NOTIFICATION_ACCESS, "NotificationAccessDetailsActivity" to Page.NOTIFICATION_ACCESS,
+        "InstalledAppDetails" to Page.APP_INFO, "AppInfoDashboardActivity" to Page.APP_INFO, "ApplicationDetailsActivity" to Page.APP_INFO,
+        "HighPowerApplicationsActivity" to Page.BATTERY, "AppBatteryUsageActivity" to Page.BATTERY, "AdvancedPowerUsageDetail" to Page.BATTERY,
+        "UninstallerActivity" to Page.UNINSTALL, "UninstallUninstalling" to Page.UNINSTALL
+    )
+
+    /** The page a window class names, for a Settings or installer window; null for any other. */
+    fun pageOf(pkg: String, winClass: String?): Page? {
+        if (winClass.isNullOrEmpty() || pkg !in protectedPackages) return null
+        return classPages.firstOrNull { winClass.contains(it.first) }?.second
+    }
+
+    /**
+     * Whether a Settings page or system dialog would switch this app off or loosen the phone's defences.
+     * [w] holds the words those pages use in the phone's language; [winClass] is the class of the window in front.
+     */
+    fun shouldBounce(pkg: String, root: NodeView?, s: Settings, now: Long, ownLabel: String, adminActive: Boolean = false, notificationAccess: Boolean = false,
+                     batteryUnrestricted: Boolean = false, w: GuardWords = GuardWords.ENGLISH, winClass: String? = null): Boolean {
         if (!s.protection) return false
         if (s.unlocked(now)) return false
+        val own = listOf(ownLabel, "focus filter")
         if (isProtectedPackage(pkg)) {
-            val extra = if (pkg in settingsPackages) clockPageNeedles + debugPageNeedles + resetPageNeedles else emptyList()
+            when (pageOf(pkg, winClass)) {
+                Page.CLOCK, Page.DEBUG, Page.RESET, Page.USERS -> return true
+                Page.ADMIN_LIST -> if (adminActive) return true
+                Page.ADMIN_DETAIL -> if (adminActive && (isOwnAdminPage(root, ownLabel) || anyMention(root, own))) return true
+                Page.NOTIFICATION_ACCESS -> if (notificationAccess && s.isOn(Features.MEDIA_ENFORCE) && anyMention(root, own)) return true
+                Page.APP_INFO, Page.UNINSTALL -> if (anyMention(root, listOf(ownLabel))) return true
+                Page.BATTERY -> if (batteryUnrestricted && anyMention(root, listOf(ownLabel))) return true
+                null -> {}
+            }
+            val extra = if (pkg in settingsPackages) w.clock + w.debug + w.reset else emptyList()
             if (anyMention(root, extra)) return true
-            if (pkg in settingsPackages && anyMention(root, usersNeedles)) return true
+            if (pkg in settingsPackages && anyMention(root, w.users)) return true
             // Once the battery is Unrestricted (the app asks for it with Android's own prompt), its page can't restrict it again.
             if (batteryUnrestricted && pkg in settingsPackages && anyMention(root, listOf(ownLabel)) &&
-                anyMention(root, batteryChoiceNeedles) && anyMention(root, batteryOtherNeedles)) return true
-            if (anyMention(root, adminDeactivateNeedles)) return true
+                anyMention(root, w.batteryChoice) && anyMention(root, w.batteryOther)) return true
+            if (anyMention(root, w.adminDeactivate)) return true
             if (adminActive && pkg in settingsPackages && isOwnAdminPage(root, ownLabel)) return true
             // Notification access is what keeps blocked music stopped; switching it off would end that. Only once it has
             // been granted and the media switch is on, so it can still be granted in the first place.
             if (notificationAccess && s.isOn(Features.MEDIA_ENFORCE) && pkg in settingsPackages &&
-                anyMention(root, listOf(ownLabel, "focus filter")) && anyMention(root, notificationAccessNeedles)) return true
-            if (pkg in settingsPackages && anyMention(root, listOf(ownLabel, "focus filter")) && anyMention(root, adminPageNeedles)) return true
-            if (pkg in settingsPackages && anyMention(root, adminPageNeedles) && !anyMention(root, adminParentMarkers)) return true
-            return anyMention(root, listOf(ownLabel)) && anyMention(root, removalNeedles)
+                anyMention(root, own) && anyMention(root, w.notificationAccess)) return true
+            if (pkg in settingsPackages && anyMention(root, own) && anyMention(root, w.adminList)) return true
+            if (pkg in settingsPackages && anyMention(root, w.adminList) && !anyMention(root, w.adminParent)) return true
+            return anyMention(root, listOf(ownLabel)) && anyMention(root, w.removal)
         }
         // The Play listing's title can differ from the app's label, so also match the family name.
-        if (pkg in storePackages) return anyMention(root, listOf(ownLabel, "focus filter")) && anyMention(root, storeNeedles)
+        if (pkg in storePackages) return anyMention(root, own) && anyMention(root, w.uninstall)
         if (pkg in dialogPackages) {
             // The notification shade lists this app's own notifications; that is not a dialog.
             if (pkg == "com.android.systemui" && isShade(root)) return false
-            if (anyMention(root, safeModeNeedles) || anyMention(root, adminDeactivateNeedles)) return true
-            if (anyMention(root, usersNeedles)) return true
-            return anyMention(root, listOf(ownLabel)) && anyMention(root, dialogNeedles)
+            if (anyMention(root, w.safeMode) || anyMention(root, w.adminDeactivate)) return true
+            if (anyMention(root, w.users)) return true
+            return anyMention(root, listOf(ownLabel)) && anyMention(root, w.dialog)
         }
         return false
+    }
+}
+
+/**
+ * The words the guarded Settings pages use, in the phone's language (SUITE-SPEC §10: never English only, or a phone set
+ * to another language would be a way round). [ENGLISH] is the fallback; the Android layer adds the same strings read from
+ * Settings', the installer's and Android's own resources by their resource names, in the current language.
+ */
+data class GuardWords(
+    val clock: List<String>, val debug: List<String>, val reset: List<String>, val users: List<String>,
+    val adminList: List<String>, val adminDeactivate: List<String>, val adminParent: List<String>,
+    val notificationAccess: List<String>, val dialog: List<String>, val batteryChoice: List<String>, val batteryOther: List<String>,
+    val uninstall: List<String>, val safeMode: List<String>, val removal: List<String>
+) {
+    /** Both sets of words: a page matches if it uses either. */
+    operator fun plus(o: GuardWords) = GuardWords(
+        u(clock, o.clock), u(debug, o.debug), u(reset, o.reset), u(users, o.users), u(adminList, o.adminList), u(adminDeactivate, o.adminDeactivate),
+        u(adminParent, o.adminParent), u(notificationAccess, o.notificationAccess), u(dialog, o.dialog), u(batteryChoice, o.batteryChoice),
+        u(batteryOther, o.batteryOther), u(uninstall, o.uninstall), u(safeMode, o.safeMode), u(removal, o.removal)
+    )
+
+    companion object {
+        private fun u(a: List<String>, b: List<String>) = (a + b).map { it.trim() }.filter { it.length >= MIN_NEEDLE }.distinctBy { it.lowercase() }
+        /** Shorter words match too much of an unrelated page. */
+        const val MIN_NEEDLE = 3
+
+        val ENGLISH = GuardWords(
+            clock = GuardPolicy.clockPageNeedles, debug = GuardPolicy.debugPageNeedles, reset = GuardPolicy.resetPageNeedles, users = GuardPolicy.usersNeedles,
+            adminList = GuardPolicy.adminPageNeedles, adminDeactivate = GuardPolicy.adminDeactivateNeedles, adminParent = GuardPolicy.adminParentMarkers,
+            notificationAccess = GuardPolicy.notificationAccessNeedles, dialog = GuardPolicy.dialogNeedles, batteryChoice = GuardPolicy.batteryChoiceNeedles,
+            batteryOther = GuardPolicy.batteryOtherNeedles, uninstall = GuardPolicy.storeNeedles + "uninstall", safeMode = GuardPolicy.safeModeNeedles,
+            removal = GuardPolicy.removalNeedles
+        )
+
+        /**
+         * Where each group's words live, as (package, resource name) pairs; "android" is the system's own. Several names are
+         * listed where Android has renamed one; any that a phone doesn't have are skipped. A string with a placeholder
+         * (%1$s) contributes its longest fixed part.
+         */
+        val RESOURCES: Map<String, List<Pair<String, String>>> = mapOf(
+            "clock" to listOf(S to "date_time_auto", S to "date_time_auto_summaryOn", S to "zone_auto_title", S to "zone_auto",
+                S to "location_time_zone_detection_toggle_title"),
+            "debug" to listOf(S to "enable_adb", S to "enable_adb_wireless", S to "oem_unlock_enable", S to "clear_adb_keys", S to "adb_wireless_settings"),
+            "reset" to listOf(S to "main_clear_title", S to "master_clear_title", S to "main_clear_short_title", S to "main_clear_final_button_text", S to "master_clear_final_button_text"),
+            "users" to listOf(S to "user_add_user_or_profile_menu", S to "user_add_user_menu", S to "guest_new_guest", S to "user_add_user", S to "multiple_users_main_switch_title", S to "user_settings_footer_text"),
+            "adminList" to listOf(S to "manage_device_admin", S to "device_admin_settings_title"),
+            "adminDeactivate" to listOf(S to "remove_device_admin", S to "remove_and_uninstall_device_admin"),
+            "adminParent" to listOf(S to "screen_pinning_title", S to "install_other_apps", S to "manage_trust_agents", S to "encryption_and_credential_settings_title",
+                S to "lockscreen_settings_title"),
+            "notificationAccess" to listOf(S to "manage_notification_access_title", S to "notification_access_detail_switch",
+                S to "notification_listener_security_warning_title", S to "notification_assistant_security_warning_title"),
+            "dialog" to listOf(S to "force_stop", S to "uninstall_text", S to "remove_device_admin",
+                A to "accessibility_shortcut_off", A to "accessibility_shortcut_disabling_service"),
+            "batteryChoice" to listOf(S to "manager_battery_usage_unrestricted_title", S to "manager_battery_usage_unrestricted_only"),
+            "batteryOther" to listOf(S to "manager_battery_usage_optimized_title", S to "manager_battery_usage_optimized_only"),
+            "uninstall" to listOf(S to "uninstall_text", I to "uninstall_application_text", I to "uninstall_application_title", I to "uninstall_update_text"),
+            "safeMode" to listOf(A to "reboot_safemode_title", A to "reboot_safemode_confirm"),
+            "removal" to listOf(S to "force_stop", S to "uninstall_text", S to "clear_user_data_text", S to "clear_storage", S to "remove_device_admin")
+        )
+        const val S = "com.android.settings"
+        const val I = "packageinstaller"
+        const val A = "android"
+
+        /** The longest fixed part of a resource string with placeholders ("Allow notification access for %1$s?" -> "Allow notification access for"). */
+        fun fixedPart(text: String): String =
+            text.split(Regex("%(\\d+\\$)?[sd]")).map { it.trim().trim('?', '"', '“', '”', '«', '»', '„', '.', ':') .trim() }.maxByOrNull { it.length } ?: ""
+
+        /** Builds a word set from resolved strings by group name (what the Android layer read). */
+        fun of(found: Map<String, List<String>>): GuardWords {
+            fun g(k: String) = found[k].orEmpty().map { fixedPart(it) }.filter { it.length >= MIN_NEEDLE }
+            return GuardWords(g("clock"), g("debug"), g("reset"), g("users"), g("adminList"), g("adminDeactivate"), g("adminParent"),
+                g("notificationAccess"), g("dialog"), g("batteryChoice"), g("batteryOther"), g("uninstall"), g("safeMode"), g("removal"))
+        }
     }
 }
 

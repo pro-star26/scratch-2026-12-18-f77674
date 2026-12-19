@@ -117,6 +117,12 @@ fun main() {
     overnightTests()
     helpKeyTests()
     lookTests()
+    partnerTests()
+    warningTests()
+    sessionTests()
+    monthGridTests()
+    setupTests()
+    contrastTests()
     glanceTests()
     ruleCaseTests()
     syncTests()
@@ -423,6 +429,42 @@ fun guard() {
     var s = legacyDefaults().copy(toggles = legacyDefaults().toggles + (Features.GUARD to true))
     val t = 1_000_000L
     val appInfo0 = N(kids = listOf(N(text = "Focus Filter Suite"), N(text = "Force stop"), N(text = "Uninstall")))
+    // SUITE-SPEC §10: a phone in another language. The words come from Settings' own resources in that language.
+    val de = GuardWords.ENGLISH + GuardWords.of(mapOf(
+        "clock" to listOf("Uhrzeit automatisch einstellen"), "debug" to listOf("USB-Debugging", "Kabelloses Debugging"),
+        "reset" to listOf("Alle Daten löschen (auf Werkseinstellungen zurücksetzen)"), "users" to listOf("Gast hinzufügen", "Nutzer hinzufügen"),
+        "removal" to listOf("Beenden erzwingen", "Deinstallieren"), "adminDeactivate" to listOf("App zur Geräteverwaltung deaktivieren"),
+        "uninstall" to listOf("Möchtest du diese App deinstallieren?", "Deinstallieren"), "safeMode" to listOf("Im abgesicherten Modus neu starten"),
+        "notificationAccess" to listOf("Zugriff auf Benachrichtigungen für %1${'$'}s zulassen?")))
+    val g = { root: N -> GuardPolicy.shouldBounce("com.android.settings", root, s, t, label, w = de) }
+    check("languages: German app info (Beenden erzwingen) is blocked", g(N(kids = listOf(N(text = label), N(text = "Beenden erzwingen"), N(text = "Deinstallieren")))))
+    check("languages: German Date & time is blocked", g(N(kids = listOf(N(text = "Datum & Uhrzeit"), N(text = "Uhrzeit automatisch einstellen")))))
+    check("languages: German Developer options is blocked", g(N(kids = listOf(N(text = "USB-Debugging")))))
+    check("languages: German factory reset is blocked", g(N(kids = listOf(N(text = "Alle Daten löschen (auf Werkseinstellungen zurücksetzen)")))))
+    check("languages: German Users page is blocked", g(N(kids = listOf(N(text = "Gast hinzufügen")))))
+    check("languages: German pages that aren't guarded stay open", !g(N(kids = listOf(N(text = "WLAN"), N(text = "Bluetooth")))) && !g(N(kids = listOf(N(text = "Bedienungshilfen"), N(text = label)))))
+    check("languages: German uninstall dialog is blocked", GuardPolicy.shouldBounce("com.google.android.packageinstaller", N(kids = listOf(N(text = label), N(text = "Möchtest du diese App deinstallieren?"))), s, t, label, w = de))
+    check("languages: German safe-mode dialog is blocked", GuardPolicy.shouldBounce("android", N(text = "Im abgesicherten Modus neu starten"), s, t, label, w = de))
+    check("languages: German protect uninstall dialog is blocked", GuardPolicy.shouldBounceProtected("com.google.android.packageinstaller", N(kids = listOf(N(text = "Keep app"), N(text = "Möchtest du diese App deinstallieren?"))), listOf("Keep app"), de) == "Keep app")
+    check("languages: a placeholder string gives its fixed part", GuardWords.fixedPart("Zugriff auf Benachrichtigungen für %1${'$'}s zulassen?") == "Zugriff auf Benachrichtigungen für" && GuardWords.fixedPart("Allow %s?") == "Allow")
+    check("languages: words too short to be safe are dropped", GuardWords.of(mapOf("removal" to listOf("OK", "Aus"))).removal == listOf("Aus") && (GuardWords.ENGLISH + GuardWords.of(mapOf("removal" to listOf("x")))).removal == GuardWords.ENGLISH.removal)
+    check("languages: English stays when the phone's words are added", de.clock.containsAll(GuardWords.ENGLISH.clock) && de.removal.containsAll(GuardWords.ENGLISH.removal))
+    check("languages: every group has resource names to read", listOf("clock", "debug", "reset", "users", "adminList", "adminDeactivate", "adminParent", "notificationAccess", "dialog", "batteryChoice", "batteryOther", "uninstall", "safeMode", "removal").all { GuardWords.RESOURCES[it].orEmpty().isNotEmpty() })
+    // By window class: the same in every language, even with no words at all.
+    val none = GuardWords(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+    val blank = N(kids = listOf(N(text = "Ελληνικά")))
+    val cls = { c: String, root: N -> GuardPolicy.shouldBounce("com.android.settings", root, s, t, label, adminActive = true, w = none, winClass = c) }
+    check("languages: Date & time by class", cls("com.android.settings.Settings${'$'}DateTimeSettingsActivity", blank))
+    check("languages: Developer options by class", cls("com.android.settings.Settings${'$'}DevelopmentSettingsDashboardActivity", blank))
+    check("languages: Users by class", cls("com.android.settings.Settings${'$'}UserSettingsActivity", blank))
+    check("languages: factory reset by class", cls("com.android.settings.Settings${'$'}FactoryResetActivity", blank))
+    check("languages: Device admin list by class (once active)", cls("com.android.settings.Settings${'$'}DeviceAdminSettingsActivity", blank) &&
+        !GuardPolicy.shouldBounce("com.android.settings", blank, s, t, label, adminActive = false, w = none, winClass = "com.android.settings.Settings${'$'}DeviceAdminSettingsActivity"))
+    check("languages: this app's App info by class", cls("com.android.settings.applications.InstalledAppDetailsTop", N(kids = listOf(N(text = label)))) && !cls("com.android.settings.applications.InstalledAppDetailsTop", N(kids = listOf(N(text = "Maps")))))
+    check("languages: the uninstall dialog by class", GuardPolicy.shouldBounce("com.google.android.packageinstaller", N(text = label), s, t, label, w = none, winClass = "com.android.packageinstaller.UninstallerActivity"))
+    check("languages: a page with an unknown class goes by words", !cls("com.android.settings.SubSettings", blank) && GuardPolicy.pageOf("com.android.settings", "com.android.settings.SubSettings") == null)
+    check("languages: classes only count in Settings and the installer", GuardPolicy.pageOf("com.example.x", "x.DateTimeSettingsActivity") == null)
+    check("languages: the unlock window still opens a class-matched page", !GuardPolicy.shouldBounce("com.android.settings", blank, s.copy(unlockUntil = t + 1), t, label, w = none, winClass = "com.android.settings.Settings${'$'}DateTimeSettingsActivity"))
     check("guard: Accessibility list / service page is NOT blocked (lockdown handles switching off)", !GuardPolicy.shouldBounce("com.android.settings", page, s, t, label))
     check("guard: app-info page (Uninstall / Force stop) is blocked", GuardPolicy.shouldBounce("com.android.settings", appInfo0, s, t, label))
     check("guard: leaves unrelated Settings pages alone", !GuardPolicy.shouldBounce("com.android.settings", other, s, t, label))
@@ -2479,7 +2521,7 @@ fun browserTests() {
     check("browser: no effect on the other result fields", RuleText.evaluate(rs, ctx("com.android.chrome")).decision == null && !RuleText.evaluate(rs, ctx("com.android.chrome")).mute)
 
     check("chromium: aliases", ExtGuard.aliases["edge"] == "com.microsoft.emmx" && ExtGuard.aliases["quetta"] == "net.quetta.browser" && ExtGuard.aliases["edge-canary"] == "com.microsoft.emmx.canary")
-    check("chromium: channels by package", ExtGuard.channelFor("com.microsoft.emmx") == "edge" && ExtGuard.channelFor("com.microsoft.emmx.beta") == "edge" && ExtGuard.channelFor("net.quetta.browser") == "chromium")
+    check("chromium: channels by package", ExtGuard.channelFor("com.microsoft.emmx") == "edge" && ExtGuard.channelFor("com.microsoft.emmx.beta") == "edge" && ExtGuard.channelFor("net.quetta.browser") == null)
     val edUa = "Mozilla/5.0 (Linux; Android 16; Pixel 9a) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 EdgA/140.0.0.0"
     val chUa = "Mozilla/5.0 (Linux; Android 16; Pixel 9a) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
     val ffUa = "Mozilla/5.0 (Android 16; Mobile; rv:136.0) Gecko/136.0 Firefox/136.0"
@@ -2491,6 +2533,23 @@ fun browserTests() {
     check("chromium: Firefox keeps its short window", !ExtGuard.ok(mapOf("nightly" to ExtGuard.Beat(now - 60_000, true)), "org.mozilla.fenix", now, now - 200_000))
     check("chromium: Edge's heartbeat doesn't cover Firefox", !ExtGuard.ok(edBeat, "org.mozilla.fenix", now, now - 200_000))
     check("chromium: not allowed in private windows fails", !ExtGuard.ok(mapOf("edge" to ExtGuard.Beat(now - 1000, false)), "com.microsoft.emmx", now, now - 200_000))
+    // SUITE-SPEC §10: the Pixel checks Firefox and Edge; Chrome (and anything else) is never a protected browser.
+    val anyBeat = mapOf("chromium" to ExtGuard.Beat(now - 1000, true), "edge" to ExtGuard.Beat(now - 1000, true), "release" to ExtGuard.Beat(now - 1000, true), "nightly" to ExtGuard.Beat(now - 1000, true))
+    check("browsers: Chrome never passes, whatever heartbeats arrive", !ExtGuard.ok(anyBeat, ExtGuard.CHROME, now, now) && !ExtGuard.isProtected(ExtGuard.CHROME))
+    check("browsers: an unknown package never passes (no heartbeat can be pinned on it)", !ExtGuard.ok(anyBeat, "com.kiwibrowser.browser", now, now) && !ExtGuard.ok(anyBeat, "net.quetta.browser", now, now))
+    check("browsers: Firefox and Edge are the protected ones", ExtGuard.known.all { ExtGuard.isProtected(it.pkg) } && ExtGuard.known.map { it.pkg }.all { it.startsWith("org.mozilla.") || it.startsWith("com.microsoft.emmx") })
+    check("browsers: Edge passes with its heartbeat", ExtGuard.ok(edBeat, "com.microsoft.emmx", now, now, setOf("com.microsoft.emmx")))
+    check("browsers: Edge without the extension is blocked like Firefox without it", !ExtGuard.ok(mapOf("nightly" to ExtGuard.Beat(now - 1000, true)), "com.microsoft.emmx", now, now - 200_000, setOf("com.microsoft.emmx")))
+    check("browsers: an Edge Beta answering can't let Edge through", !ExtGuard.ok(edBeat, "com.microsoft.emmx", now, now, setOf("com.microsoft.emmx", "com.microsoft.emmx.beta")) &&
+        ExtGuard.sharesHeartbeatWith("com.microsoft.emmx", setOf("com.microsoft.emmx", "com.microsoft.emmx.beta")) == listOf("com.microsoft.emmx.beta"))
+    check("browsers: Firefox channels are told apart, so two of them are fine", ExtGuard.ok(mapOf("nightly" to ExtGuard.Beat(now - 1000, true)), "org.mozilla.fenix", now, now, setOf("org.mozilla.fenix", "org.mozilla.firefox")) &&
+        !ExtGuard.ok(mapOf("nightly" to ExtGuard.Beat(now - 1000, true)), "org.mozilla.firefox", now, now - 200_000, setOf("org.mozilla.fenix", "org.mozilla.firefox")))
+    check("browsers: a Chrome heartbeat (no EdgA) doesn't count for Edge", ExtGuard.channelOf("", chUa) != "edge")
+    check("browsers: require browser chrome is refused in the editor but kept from another device", RuleText.parseLine("require browser chrome") is RuleText.Parsed.Error &&
+        RulesMerge.kind("require browser chrome") == RulesMerge.Kind.FOREIGN && RulesMerge.kind("require extension chrome") == RulesMerge.Kind.FOREIGN)
+    check("browsers: naming Chrome's package loads, and is warned about (it stays blocked)", RuleText.parseLine("require extension com.android.chrome") !is RuleText.Parsed.Error &&
+        RuleText.risks(listOf("require extension com.android.chrome"), listOf("require extension com.android.chrome")).any { it.contains("stays blocked") })
+    check("browsers: Chrome is blocked under require browser edge (it's just another browser)", RuleText.evaluate(RuleEffects.rulesOf(listOf("require browser edge")), RuleText.Ctx(ExtGuard.CHROME, null, now, z, false, emptyList(), emptyMap()) { 0L }).browserLock)
     check("known browsers: every alias resolves to its package", ExtGuard.known.all { ExtGuard.aliases[it.alias] == it.pkg } && ExtGuard.knownFor("com.microsoft.emmx")?.chromium == true && ExtGuard.knownFor("org.mozilla.fenix")?.chromium == false)
 
     check("web content: class names", ExtGuard.isWebClass("android.webkit.WebView") && ExtGuard.isWebClass("org.chromium.chrome.browser.customtabs.CustomTabActivity") && ExtGuard.isWebClass("org.mozilla.fenix.customtabs.ExternalAppBrowserActivity"))

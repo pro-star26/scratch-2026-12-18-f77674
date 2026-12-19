@@ -35,6 +35,19 @@
         <intent>
             <action android:name="android.view.InputMethod" />
         </intent>
+        <!-- Settings, the package installer and the protected browsers: the guard reads Settings' and the installer's own
+             words in the phone's language, and checks which Firefox and Edge builds are installed. -->
+        <package android:name="com.android.settings" />
+        <package android:name="com.google.android.settings" />
+        <package android:name="com.google.android.packageinstaller" />
+        <package android:name="com.android.packageinstaller" />
+        <package android:name="org.mozilla.fenix" />
+        <package android:name="org.mozilla.firefox" />
+        <package android:name="org.mozilla.firefox_beta" />
+        <package android:name="com.microsoft.emmx" />
+        <package android:name="com.microsoft.emmx.beta" />
+        <package android:name="com.microsoft.emmx.dev" />
+        <package android:name="com.microsoft.emmx.canary" />
         <!-- Lets App review tell web browsers apart (an app that opens any http link is one). -->
         <intent>
             <action android:name="android.intent.action.VIEW" />
@@ -67,6 +80,10 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Long-press on either Quick Settings tile opens Today. -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
             </intent-filter>
         </activity>
 
@@ -109,7 +126,19 @@
             android:name=".FocusTile"
             android:exported="true"
             android:icon="@drawable/ic_tile"
-            android:label="Focus session"
+            android:label="@string/tile_focus"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Second Quick Settings tile: starts the last session. -->
+        <service
+            android:name=".SessionTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile"
+            android:label="@string/tile_last_session"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -120,7 +149,7 @@
         <receiver
             android:name=".FocusWidget"
             android:exported="true"
-            android:label="Focus session">
+            android:label="@string/widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

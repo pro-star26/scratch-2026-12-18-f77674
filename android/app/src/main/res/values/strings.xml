@@ -2,4 +2,57 @@
 <resources>
     <string name="app_name">Focus Filter Suite</string>
     <string name="service_description">Focus Filter Suite uses this permission to see which app and which screen is in the foreground, so it can block the Instagram and Snapchat sections you choose (such as Reels or Spotlight), enforce the downtime you schedule, and stop its own settings being switched off on impulse. It does not record, store or send what it reads. The app only goes online if you switch on the optional App review, and then it sends the name of each new app you install, with its category and where it was installed from.</string>
+
+    <!-- Browser checks (SUITE-SPEC §10): only Firefox and Edge run the extension on Android. -->
+    <string name="ext_unprotected_title">%1$s can\'t be checked</string>
+    <string name="ext_unprotected_body">A require line names %1$s, but only Firefox and Edge can run the Focus Filter Suite extension on this phone (Chrome on Android can\'t run extensions). So %1$s stays blocked. Change the line in Rules to firefox or edge; that waits for your delay.</string>
+    <string name="ext_twin_title">%1$s can\'t be told apart</string>
+    <string name="ext_twin_body">%1$s is installed too, and its extension sounds exactly like the one in %2$s, so this phone can\'t tell which one is running it. Uninstall %1$s (or install the extension only where you use it and remove the other), and %2$s opens again.</string>
+
+    <!-- Partner approval from any device (SUITE-SPEC §10). -->
+    <string name="partner_no_key_here">This phone has no partner code set, so it can\'t check one. Type the code on the device that asked, or set the same partner key here.</string>
+    <string name="partner_code_wrong">That code isn\'t right (or was already used).</string>
+    <string name="partner_locked_out">Too many wrong codes. Try again in 30 minutes.</string>
+    <string name="partner_approval_sent">Approved. The other device takes it at its next sync.</string>
+    <string name="partner_ask_later">Ask the partner later</string>
+    <string name="partner_code_hint">6-digit code</string>
+    <string name="partner_approve_title">Partner\'s code</string>
+    <string name="partner_approve_body">%1$s\n\nAsk your partner for the 6-digit code from their authenticator app. A code works once.</string>
+    <string name="partner_approve">Approve</string>
+    <string name="partner_after_approval">after approval</string>
+    <string name="partner_type_code">Type the partner\'s code</string>
+    <string name="partner_cancel_change">Cancel this change</string>
+    <string name="partner_other_header">Waiting for the partner on other devices</string>
+    <string name="warnings_channel">Warnings before locks, downtime, sessions and limits</string>
+    <string name="history_clean_days">Clean days</string>
+    <string name="history_clean_days_key">Green: nothing was loosened that day. A dot: something was. Today is circled.</string>
+
+    <!-- Guided setup (SUITE-SPEC §10) and each device's protection health on Today. -->
+    <string name="setup_title">Set up</string>
+    <string name="setup_progress">%1$d of %2$d done</string>
+    <string name="setup_optional">(optional)</string>
+    <string name="setup_done">Done</string>
+    <string name="setup_not_done">not done yet</string>
+    <string name="setup_do">Set up</string>
+    <string name="setup_skip">Skip %1$s</string>
+    <string name="setup_name_title">Name this device</string>
+    <string name="setup_name_body">This name shows on your other devices.</string>
+    <string name="setup_name_hint">Device name</string>
+    <string name="setup_save">Save</string>
+    <string name="health_ok">protection OK</string>
+    <string name="health_warn">protection needs a look</string>
+    <string name="health_off">protection off</string>
+
+    <!-- Quick Settings tiles and the widget. -->
+    <string name="tile_focus">Focus status</string>
+    <string name="tile_last_session">Last session</string>
+    <string name="tile_session">Session</string>
+    <string name="tile_add_session">Add a session in Rules</string>
+    <string name="tile_tap_to_start">Tap to start</string>
+    <string name="tile_running">%1$s left</string>
+    <string name="widget_label">Focus session</string>
+
+    <!-- Accessibility (SUITE-SPEC §10). -->
+    <string name="a11y_selected">selected</string>
+    <string name="a11y_needs_attention">needs attention</string>
 </resources>

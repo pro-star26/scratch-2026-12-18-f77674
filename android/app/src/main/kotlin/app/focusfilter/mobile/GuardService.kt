@@ -114,6 +114,15 @@ class GuardService : AccessibilityService() {
         try { ExtServer.start(this) } catch (e: Throwable) { noteProblem("connect", e) }
         try { connectInner() } catch (e: Throwable) { noteProblem("connect", e) }
         scheduleEval(0)
+        handler.removeCallbacks(warnTick); handler.postDelayed(warnTick, 5_000L)
+    }
+
+    /** The 10 m and 1 m warnings (SUITE-SPEC §10), looked at every 15 seconds while the service runs. */
+    private val warnTick: Runnable = object : Runnable {
+        override fun run() {
+            try { WarningNotifier.check(this@GuardService) } catch (e: Throwable) { noteProblem("warn", e) }
+            if (instance === this@GuardService) handler.postDelayed(this, 15_000L)
+        }
     }
 
     private fun connectInner() {
@@ -352,11 +361,13 @@ class GuardService : AccessibilityService() {
         val missing = if (Lockdown.active(s, now)) LockState.missing(this) - Need.ACCESSIBILITY else emptySet()
 
         // 1. Self-protection: pages that uninstall or force-stop this app, change the clock, or open developer options.
-        if (GuardPolicy.shouldBounce(pkg, root, s, now, getString(R.string.app_name), AdminReceiver.isActive(this), MediaEnforcer.hasAccess(this), batteryUnrestricted())) {
+        val words = SystemWords.get(this)
+        val winClass = if (lastWinPkg == pkg) lastWinClass else null
+        if (GuardPolicy.shouldBounce(pkg, root, s, now, getString(R.string.app_name), AdminReceiver.isActive(this), MediaEnforcer.hasAccess(this), batteryUnrestricted(), words, winClass)) {
             val wait = Engine.formatSeconds(s.delaySeconds(Groups.GUARD))
             blockAndStay(
-                "Protected page",
-                "Settings for Focus Filter Suite are locked. Request an unlock in the app; it opens after your protection delay ($wait)."
+                getString(R.string.ui_protected_page),
+                getString(R.string.ui_settings_for_focus_filter_suite_are, wait)
             )
             return POLL_WHILE_BLOCKED_MS
         }
@@ -365,11 +376,11 @@ class GuardService : AccessibilityService() {
         if (s.rules.isNotEmpty()) {
             val keep = RuleEffects.protectedPackages(s).filter { it != packageName }
             if (keep.isNotEmpty() && (pkg in GuardPolicy.protectedPackages || pkg in GuardPolicy.storePackages || pkg in GuardPolicy.dialogPackages)) {
-                val hit = GuardPolicy.shouldBounceProtected(pkg, root, keep.map { appName(it) })
+                val hit = GuardPolicy.shouldBounceProtected(pkg, root, keep.map { appName(it) }, words, winClass)
                 if (hit != null) {
                     val wait = Engine.formatSeconds(s.delaySeconds(Groups.GUARD))
                     BlockLog.add(this, pkg, "Protected: $hit", "A protect rule locks uninstalling $hit.")
-                    blockAndStay("$hit is protected", "A protect rule keeps $hit installed, so its uninstall screens are locked. To allow it, remove the protect line in Rules; that waits for your protection delay ($wait).")
+                    blockAndStay(getString(R.string.ui_is_protected, hit), getString(R.string.ui_a_protect_rule_keeps_installed_so, hit, wait))
                     return POLL_WHILE_BLOCKED_MS
                 }
             }
@@ -439,7 +450,7 @@ class GuardService : AccessibilityService() {
             idle = minOf(idle, STORY_TICK_MS)
             val region = PublicStories.region(root)
             if (region != null) {
-                cover.show(region.left, region.top, region.right, region.bottom, "Public stories are blocked.\nFriends' stories are above.")
+                cover.show(region.left, region.top, region.right, region.bottom, getString(R.string.ui_public_stories_are_blocked_friends_stories))
             } else cover.hide()
         } else cover.hide()
 
@@ -468,10 +479,10 @@ class GuardService : AccessibilityService() {
                     val key = pkg + "/" + sec.feature
                     if (!IntentSessions.active(this, key, now)) {
                         val rule = RuleEffects.sectionIntentRule(s, pkg, sec.feature, now, zone) ?: ""
-                        val label = Features.label(sec.feature).removePrefix("Block ")
+                        val label = Features.label(sec.feature).removePrefix(getString(R.string.ui_block_3))
                         pinnedPkg = pkg
                         overlay.showIntent(
-                            if (IntentSessions.justEnded(this, key, now)) "Your time in $label is up" else "Before you open $label",
+                            if (IntentSessions.justEnded(this, key, now)) getString(R.string.ui_your_time_in_is_up, label) else getString(R.string.ui_before_you_open, label),
                             rule, IntentSessions.PURPOSES, IntentSessions.MINUTES
                         ) { purpose, minutes -> IntentSessions.start(this, key, purpose, minutes) }
                         return POLL_WHILE_BLOCKED_MS
@@ -485,14 +496,14 @@ class GuardService : AccessibilityService() {
                 val label = if (hit.feature == Features.SC_PUBLIC) "Stories from people you haven't added" else Features.label(hit.feature).removePrefix("Block ")
                 if (limitHit) {
                     overlay.show(
-                        "Daily limit reached",
-                        "You've used your ${s.limits[hit.feature]} min of ${Limits.sectionLabel(hit.feature) ?: label} today. It starts again at midnight.",
-                        listOf(Pair("Continue", { continueFromBlock() }))
+                        getString(R.string.ui_daily_limit_reached),
+                        getString(R.string.ui_you_ve_used_your_min_of, (s.limits[hit.feature]), (Limits.sectionLabel(hit.feature) ?: label)),
+                        listOf(Pair(getString(R.string.ui_continue), { continueFromBlock() }))
                     )
                 } else {
                     val cause = app.focusfilter.core.Why.section(s, pkg, hit.feature, now, usage = if (s.limits.isEmpty()) emptyMap() else UsageStore.snapshot(this, now))
                     BlockLog.add(this, pkg, "$label is blocked", cause)
-                    overlay.show("$label is blocked", cause, listOf(Pair("Continue", { continueFromBlock() })))
+                    overlay.show(getString(R.string.ui_is_blocked, label), cause, listOf(Pair(getString(R.string.ui_continue), { continueFromBlock() })))
                 }
                 if (s.isOn(Features.PAUSE_MEDIA)) MediaGuard.pause(this)
                 // Move to a safe tab behind the block screen (once). The block screen stays until you choose.
@@ -606,7 +617,7 @@ class GuardService : AccessibilityService() {
 
     private fun allowedBrowserNames(s: app.focusfilter.core.Settings): String {
         val names = try { RuleEffects.rulesOf(s.rules).filter { it.action == "require" && it.browserOnly }.flatMap { r -> r.targets.orEmpty().map { appName(it.pkg) } }.distinct() } catch (e: Throwable) { emptyList() }
-        return if (names.isEmpty()) "the browser you chose" else names.joinToString(" or ")
+        return if (names.isEmpty()) getString(R.string.ui_the_browser_you_chose) else names.joinToString(" or ")
     }
 
     /**
@@ -625,7 +636,7 @@ class GuardService : AccessibilityService() {
         if (!hit) return false
         val only = allowedBrowserNames(s)
         BlockLog.add(this, pkg, "Web page inside " + appName(pkg), "A require browser line allows web pages only in $only.")
-        blockAndStay("Web pages open in $only", appName(pkg) + " is showing a web page inside itself. Open the link in $only instead.")
+        blockAndStay(getString(R.string.ui_web_pages_open_in, only), appName(pkg) + getString(R.string.ui_is_showing_a_web_page_inside, only))
         return true
     }
 
@@ -638,24 +649,37 @@ class GuardService : AccessibilityService() {
         // and with `require browser`, no other browser is usable at all.
         if (s.rules.isNotEmpty() && !isSystemExempt(pkg) && s.rules.any { it.trimStart().startsWith("require", ignoreCase = true) }) {
             val eff = try { RuleEffects.forApp(s, pkg, now, java.time.ZoneId.systemDefault(), emptyMap(), emptyList()) } catch (e: Throwable) { null }
+            if (eff?.requireExt == true) ExtServer.refreshInstalled(this)
             if (eff?.requireExt == true && !ExtServer.allowedOrFixing(pkg, now)) {
                 val b = ExtServer.beats[app.focusfilter.core.ExtGuard.channelFor(pkg) ?: ""]
                 val chromium = app.focusfilter.core.ExtGuard.knownFor(pkg)?.chromium == true
+                if (!app.focusfilter.core.ExtGuard.isProtected(pkg)) {
+                    BlockLog.add(this, pkg, appName(pkg) + " can't be checked", "Only Firefox and Edge can run the extension check on this phone.")
+                    blockAndStay(getString(R.string.ext_unprotected_title, appName(pkg)), getString(R.string.ext_unprotected_body, appName(pkg)))
+                    return true
+                }
+                val twins = app.focusfilter.core.ExtGuard.sharesHeartbeatWith(pkg, ExtServer.installed)
+                if (twins.isNotEmpty()) {
+                    val others = twins.joinToString(" and ") { appName(it) }
+                    BlockLog.add(this, pkg, appName(pkg) + " can't be told apart", "$others is installed too and its extension sounds the same.")
+                    blockAndStay(getString(R.string.ext_twin_title, appName(pkg)), getString(R.string.ext_twin_body, others, appName(pkg)))
+                    return true
+                }
                 val ageNote = if (b != null) " Last heard from it " + ((now - b.at) / 1000).coerceAtLeast(0) + " s ago." else " It has not been heard from since this app started."
-                val where = if (chromium) "Extensions in " + appName(pkg) + " settings" else "Firefox → Add-ons"
-                val priv = if (chromium) "allow it in private tabs" else "turn on \"Run in private windows\""
+                val where = if (chromium) getString(R.string.ui_extensions_in) + appName(pkg) + " settings" else getString(R.string.ui_firefox_add_ons)
+                val priv = if (chromium) getString(R.string.ui_allow_it_in_private_tabs) else getString(R.string.ui_turn_on_run_in_private_windows)
                 BlockLog.add(this, pkg, appName(pkg) + " needs the extension", "A require line keeps " + appName(pkg) + " blocked until the Focus Filter Suite extension is running in it." + ageNote)
                 blockAndStay(
-                    appName(pkg) + " needs the extension",
+                    appName(pkg) + getString(R.string.ui_needs_the_extension),
                     if (b != null && !b.privateAllowed) "The Focus Filter Suite extension is running, but it isn't allowed in private tabs. In $where, open Focus Filter Suite and $priv.\n\nThis clears by itself a few seconds after it's fixed. Opening it again gives you a minute inside to fix it (once every 10 minutes)."
-                    else "The Focus Filter Suite extension isn't responding in " + appName(pkg) + ": it may be turned off, removed, or still starting. Turn it on in $where.\n\nThis clears by itself a few seconds after it's back. Your rules are kept, so reinstalling it restores them. Opening it again gives you a minute inside to fix it (once every 10 minutes)."
+                    else getString(R.string.ui_the_focus_filter_suite_extension_isn) + appName(pkg) + getString(R.string.ui_it_may_be_turned_off_removed, where)
                 )
                 return true
             }
             if (eff?.browserLock == true && isBrowserApp(pkg)) {
                 val only = allowedBrowserNames(s)
                 BlockLog.add(this, pkg, appName(pkg) + " can't open web pages", "A require browser line allows only $only to open web pages.")
-                blockAndStay(appName(pkg) + " is blocked", "Web pages only open in $only. To use " + appName(pkg) + " as a browser, change the require browser line in Rules; that waits for your delay.")
+                blockAndStay(appName(pkg) + getString(R.string.ui_is_blocked_2), getString(R.string.ui_web_pages_only_open_in_to, only) + appName(pkg) + getString(R.string.ui_as_a_browser_change_the_require))
                 return true
             }
         }
@@ -670,12 +694,12 @@ class GuardService : AccessibilityService() {
                 if (v.pending) {
                     AppReviewer.reviewAsync(this, setOf(pkg))
                     blockAndStay(
-                        "Checking $name",
-                        if (!s.aiReady) "$name is new. Add your API key in Focus Filter Suite so it can be reviewed; until then it stays blocked."
-                        else "Focus Filter Suite is checking whether $name fits your rules. It stays blocked until it has been checked."
+                        getString(R.string.ui_checking, name),
+                        if (!s.aiReady) getString(R.string.ui_is_new_add_your_api_key, name)
+                        else getString(R.string.ui_focus_filter_suite_is_checking_whether, name)
                     )
                 } else if (pkg in s.userBlocked) {
-                    blockAndStay("$name is blocked", "You blocked it yourself. To use it, unblock it in Focus Filter Suite; that waits for your delay.")
+                    blockAndStay(getString(R.string.ui_is_blocked, name), getString(R.string.ui_you_blocked_it_yourself_to_use))
                 } else {
                     val why = AppReviewer.reason(this, pkg)
                     blockAndStay("$name is blocked", (if (why != null) "$why. " else "It didn't fit your rules. ") + "To use it, ask to allow it in Focus Filter Suite; that waits for your delay.")
@@ -685,26 +709,26 @@ class GuardService : AccessibilityService() {
             is Verdict.RuleBlock -> {
                 val name = appName(pkg)
                 if (v.aiCheck) {
-                    blockAndStay("$name is blocked", "Your AI check found it is in \"${v.why}\".\n\nTo use it, remove that check or add an uncheck line in Written rules; that waits for your delay.")
+                    blockAndStay(getString(R.string.ui_is_blocked, name), getString(R.string.ui_your_ai_check_found_it_is, (v.why)))
                 } else {
-                    blockAndStay("$name is blocked", "Blocked by your rule:\n${v.why}")
+                    blockAndStay(getString(R.string.ui_is_blocked, name), getString(R.string.ui_blocked_by_your_rule, (v.why)))
                 }
                 return true
             }
             is Verdict.LimitReached -> {
-                blockAndStay("Daily limit reached", "You've used your ${v.minutes} min of ${appName(pkg)} today. It starts again at midnight.")
+                blockAndStay(getString(R.string.ui_daily_limit_reached), getString(R.string.ui_you_ve_used_your_min_of, (v.minutes), (appName(pkg))))
                 return true
             }
             is Verdict.Downtime -> {
                 val msg = when {
-                    v.indefinite -> "Your schedules cover the whole clock, so there is no end time."
+                    v.indefinite -> getString(R.string.ui_your_schedules_cover_the_whole_clock)
                     v.until != null -> "Everything is paused until ${SleepSchedule.formatClock(v.until, now)} (in ${SleepSchedule.formatDuration(v.until - now)})."
-                    else -> "Everything is paused."
+                    else -> getString(R.string.ui_everything_is_paused)
                 }
                 // The app and package are named so a page that is blocked by mistake can be reported exactly.
                 val cause = app.focusfilter.core.Why.downtime(s, now, usage = if (s.limits.isEmpty()) emptyMap() else UsageStore.snapshot(this, now))
                 val inHint = try { "\n\nTo use " + appName(pkg) + " during downtime, allow it under \"Allowed during scheduled downtime\" in Focus Filter Suite; that waits " + Engine.formatSeconds(Engine.delaySecondsFor(s, app.focusfilter.core.Change.allow(pkg))) + "." } catch (e: Throwable) { "" }
-                blockAndStay("Downtime", msg + (if (cause.isNotBlank()) "\n\nBecause of:\n$cause" else "") + inHint + "\n\n" + appName(pkg) + " (" + pkg + ")", until = if (v.indefinite) null else v.until)
+                blockAndStay(getString(R.string.ui_downtime), msg + (if (cause.isNotBlank()) getString(R.string.ui_because_of, cause) else "") + inHint + "\n\n" + appName(pkg) + " (" + pkg + ")", until = if (v.indefinite) null else v.until)
                 return true
             }
             is Verdict.Scheduled -> {
@@ -712,7 +736,7 @@ class GuardService : AccessibilityService() {
                 return true
             }
             is Verdict.BlockApp -> {
-                blockAndStay(appName(pkg) + " is blocked", "You switched on \"block the whole app\" for " + appName(pkg) + " in Focus Filter Suite.")
+                blockAndStay(appName(pkg) + getString(R.string.ui_is_blocked_2), getString(R.string.ui_you_switched_on_block_the_whole) + appName(pkg) + getString(R.string.ui_in_focus_filter_suite))
                 return true
             }
             is Verdict.Intent -> {
@@ -721,7 +745,7 @@ class GuardService : AccessibilityService() {
                 val name = appName(pkg)
                 if (v.waitSeconds > 0) {
                     // A `pause` command: wait, then the app opens for a while.
-                    val head = if (IntentSessions.justEnded(this, pkg, now)) "Your time in $name is up" else "Take a moment before $name"
+                    val head = if (IntentSessions.justEnded(this, pkg, now)) getString(R.string.ui_your_time_in_is_up, name) else getString(R.string.ui_take_a_moment_before, name)
                     pinnedPkg = null
                     overlay.showPause(head, v.why, v.waitSeconds) {
                         IntentSessions.grant(this, pkg, v.minutes.coerceAtLeast(1))
@@ -729,7 +753,7 @@ class GuardService : AccessibilityService() {
                     }
                     return true
                 }
-                val headline = if (IntentSessions.justEnded(this, pkg, now)) "Your time in $name is up" else "Before you open $name"
+                val headline = if (IntentSessions.justEnded(this, pkg, now)) getString(R.string.ui_your_time_in_is_up, name) else getString(R.string.ui_before_you_open, name)
                 BlockLog.add(this, pkg, "$name asked what for", v.why)
                 pinnedPkg = null
                 overlay.showIntent(headline, v.why, IntentSessions.PURPOSES, IntentSessions.MINUTES) { purpose, minutes ->
@@ -747,7 +771,7 @@ class GuardService : AccessibilityService() {
 
     /** Self-test: puts the block screen up for a moment to prove it can be drawn. Returns what happened. */
     fun selfTestOverlay(): String = try {
-        overlay.show("Self-test", "This is only a test. It closes by itself.")
+        overlay.show("Self-test", getString(R.string.ui_this_is_only_a_test_it))
         handler.postDelayed({ try { overlay.hide() } catch (e: Throwable) { } }, 1500L)
         "ok"
     } catch (e: Throwable) { "failed: " + (e.message ?: e.javaClass.simpleName) }
@@ -760,7 +784,7 @@ class GuardService : AccessibilityService() {
         } catch (e: Throwable) { "" }
         val lockNote = try {
             val s0 = Store.get(this)
-            if (app.focusfilter.core.Freeze.active(s0, Clock.now())) "\n\nLoosening is locked until " + app.focusfilter.core.Freeze.endLabel(s0) + "." else ""
+            if (app.focusfilter.core.Freeze.active(s0, Clock.now())) getString(R.string.ui_loosening_is_locked_until) + app.focusfilter.core.Freeze.endLabel(s0) + "." else ""
         } catch (e: Throwable) { "" }
         val message = message0 + note + lockNote
         BlockLog.add(this, blockPkg, title, message)
@@ -847,7 +871,7 @@ class GuardService : AccessibilityService() {
             val root = rootInActiveWindow
             val text = if (root == null) "No window available." else describeScreen(root)
             Store.saveDump(this, text)
-            Toast.makeText(this, "Screen captured. Open Focus Filter Suite to share it.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.ui_screen_captured_open_focus_filter_suite), Toast.LENGTH_LONG).show()
         }, delayMs)
     }
 

@@ -17,6 +17,8 @@ import app.focusfilter.core.RuleText
 import app.focusfilter.core.RuleEffects
 import app.focusfilter.core.Look
 import app.focusfilter.core.Limits
+import app.focusfilter.core.Partner
+import app.focusfilter.core.Engine
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -111,6 +113,9 @@ object GistSync {
     fun deviceName(ctx: Context): String = p(ctx).getString("deviceName", null)
         ?: (try { android.provider.Settings.Global.getString(ctx.contentResolver, "device_name") } catch (e: Exception) { null })
         ?: android.os.Build.MODEL ?: "Android phone"
+
+    /** True once a name was chosen here (guided setup step 1), not just the phone's own name. */
+    fun named(ctx: Context): Boolean = p(ctx).contains("deviceName")
 
     fun setDeviceName(ctx: Context, name: String) { p(ctx).edit().putString("deviceName", name.trim().take(60)).apply(); changed(ctx) }
 
@@ -209,7 +214,8 @@ object GistSync {
         val out = HashMap<String, String>()
         for ((k, v) in files) {
             val name = k as? String ?: continue
-            if (name != SuiteSync.RULES_FILE && name != RulesMerge.FILE && name != SuiteSync.SETTINGS_FILE && name != SuiteSync.LOCK_FILE && !SuiteSync.isDeviceFile(name)) continue
+            if (name != SuiteSync.RULES_FILE && name != RulesMerge.FILE && name != SuiteSync.SETTINGS_FILE && name != SuiteSync.LOCK_FILE &&
+                name != Partner.REQUESTS && name != Partner.APPROVALS && !SuiteSync.isDeviceFile(name)) continue
             val f = v as? Map<*, *> ?: continue
             var content = f["content"] as? String
             val raw = f["raw_url"] as? String
@@ -258,6 +264,9 @@ object GistSync {
         // lock.json: a lock that is still ahead starts a downtime until then, at once.
         files[SuiteSync.LOCK_FILE]?.let { SuiteSync.parseLock(it) }?.let { applyLock(ctx, it)?.let { m -> bits.add(m) } }
 
+        // requests.json and approvals.json (SUITE-SPEC §10): this phone's changes waiting for the partner, and approvals.
+        syncPartner(ctx, files[Partner.REQUESTS], files[Partner.APPROVALS], out)?.let { bits.add(it) }
+
         // device-<this phone>.json, and keep everyone's for Today.
         val mine = SuiteSync.deviceFile(deviceId(ctx))
         val myJson = SuiteSync.deviceJson(deviceState(ctx))
@@ -270,6 +279,70 @@ object GistSync {
         val m = if (bits.isEmpty()) "Synced." else "Synced: " + bits.joinToString("; ") + "."
         setStatus(ctx, m, true)
         return m
+    }
+
+    /** Other devices' requests waiting for the partner, from the last sync (shown on Today with an Approve button). */
+    fun otherRequests(ctx: Context): List<Partner.Request> =
+        Partner.parseRequests(p(ctx).getString("partnerRequests", null)).filter { !it.id.startsWith(deviceId(ctx) + ":") }
+
+    private fun syncPartner(ctx: Context, reqText: String?, apprText: String?, out: MutableMap<String, String>): String? {
+        val s = Store.get(ctx)
+        val me = deviceId(ctx)
+        var note: String? = null
+        // Approvals for this phone's own waiting changes: each checked against this phone's own partner key.
+        val waiting = s.pending.filter { it.partner }.associateBy { Partner.requestId(me, it.id) }
+        val approvals = Partner.parseApprovals(apprText)
+        if (s.friendKey.isNotEmpty()) for (a in approvals) {
+            val pend = waiting[a.id] ?: continue
+            val cur = Store.get(ctx)
+            val step = Partner.accept(cur.friendKey, a, waiting.keys, cur.friendLastStep, Clock.now(ctx)) ?: continue
+            if (Store.approveFromSync(ctx, pend.id, step)) note = "approved by the partner"
+        }
+        val after = Store.get(ctx)
+        val now = Clock.now(ctx)
+        val mine = after.pending.filter { it.partner }.map { Partner.Request(Partner.requestId(me, it.id), me, Engine.describe(it.change, now), it.requestedAt) }
+        val remote = Partner.parseRequests(reqText)
+        val merged = Partner.mergeRequests(remote, me, mine)
+        if (reqText == null && mine.isEmpty()) { p(ctx).edit().remove("partnerRequests").apply() }
+        else {
+            val text = Partner.requestsJson(merged)
+            if (merged != remote) out[Partner.REQUESTS] = text
+            p(ctx).edit().putString("partnerRequests", text).apply()
+        }
+        // Approvals this phone typed while offline go out now; old ones are tidied.
+        val queued = Partner.parseApprovals(p(ctx).getString("partnerOutbox", null))
+        if (queued.isNotEmpty() || apprText != null) {
+            val all = Partner.pruneApprovals(approvals + queued, merged.map { it.id }.toSet(), now)
+            if (queued.isNotEmpty() || all.size != approvals.size) out[Partner.APPROVALS] = Partner.approvalsJson(all)
+            p(ctx).edit().remove("partnerOutbox").apply()
+        }
+        return note
+    }
+
+    /**
+     * The partner's code typed here for another device's request: checked against this phone's partner key and, if
+     * valid, sent as an approval at the next sync (the code itself is never written).
+     */
+    fun approveOther(ctx: Context, requestId: String, code: String): String {
+        val s = Store.get(ctx)
+        if (s.friendKey.isEmpty()) return ctx.getString(R.string.partner_no_key_here)
+        val pr = p(ctx)
+        val now = Clock.now(ctx)
+        // The same lockout as codes for this phone's own changes: 5 wrong codes, then none for 30 minutes.
+        if (pr.getLong("partnerLockUntil", 0L) > now) return ctx.getString(R.string.partner_locked_out)
+        // A code is used once: not again here, for this phone's own changes or another device's.
+        val last = maxOf(pr.getLong("partnerOutStep", 0L), s.friendLastStep)
+        val a = Partner.approve(s.friendKey, code, requestId, deviceId(ctx), now, last)
+        if (a == null) {
+            val fails = pr.getInt("partnerFails", 0) + 1
+            if (fails >= 5) pr.edit().putInt("partnerFails", 0).putLong("partnerLockUntil", now + 30 * 60_000L).apply()
+            else pr.edit().putInt("partnerFails", fails).apply()
+            return ctx.getString(R.string.partner_code_wrong)
+        }
+        val box = Partner.parseApprovals(pr.getString("partnerOutbox", null)) + a
+        pr.edit().putString("partnerOutbox", Partner.approvalsJson(box)).putLong("partnerOutStep", a.step).putInt("partnerFails", 0).apply()
+        changed(ctx)
+        return ctx.getString(R.string.partner_approval_sent)
     }
 
     /**

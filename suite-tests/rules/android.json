@@ -40,6 +40,8 @@
   {"line":"session deep 50m block \"social media\" \"games\"","ok":true,"means":"Focus session \"deep\": 50 minutes"},
   {"line":"session morning 90m start 09:00 weekdays block com.instagram.android","ok":true,"means":"Focus session \"morning\": 1 hour 30 minutes, starts by itself at 09:00"},
   {"line":"session deep 50m strict break 5m block com.instagram.android","ok":true,"means":"Focus session \"deep\": 50 minutes, can't be ended early"},
+  {"line":"session deep 50m strict break 5m every 25m block com.instagram.android","ok":true,"means":"Focus session \"deep\": 50 minutes, can't be ended early, a break of 5 minutes every 25 minutes"},
+  {"line":"session study strict block com.instagram.android when calendar \"Study\"","ok":true,"means":"Focus session \"study\": while a \"Study\" calendar event runs, can't be ended early"},
   {"line":"mute com.instagram.android when driving","ok":true,"means":"Silences notifications from Instagram while you are driving"},
   {"line":"require extension firefox-nightly","ok":true,"means":"org.mozilla.fenix is blocked unless your extension is running in it"},
   {"line":"require browser firefox-nightly","ok":true,"means":"Only org.mozilla.fenix can open web pages, with your extension running"},

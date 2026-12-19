@@ -17,6 +17,36 @@ object Streaks {
         return Result(run, best, clean, (today - first + 1).toInt())
     }
 
+    /** A day in the clean-day calendar (SUITE-SPEC §10): clean (green), loosened or not tracked (muted); today is outlined. */
+    enum class Day { CLEAN, LOOSENED, NONE }
+    data class Cell(val day: Int, val state: Day, val today: Boolean)
+
+    /**
+     * The month grid for [year]/[month]: weeks Monday first, null for the blanks before the 1st and after the last day.
+     * A day is clean when tracking had started, it isn't in the future, and nothing was loosened on it.
+     */
+    fun month(loosened: Set<Long>, first: Long, today: Long, year: Int, month: Int): List<List<Cell?>> {
+        val d1 = java.time.LocalDate.of(year, month, 1)
+        val n = d1.lengthOfMonth()
+        val lead = d1.dayOfWeek.value - 1
+        val cells = ArrayList<Cell?>()
+        repeat(lead) { cells.add(null) }
+        for (i in 1..n) {
+            val e = d1.plusDays((i - 1).toLong()).toEpochDay()
+            val st = when { e < first || e > today -> Day.NONE; e in loosened -> Day.LOOSENED; else -> Day.CLEAN }
+            cells.add(Cell(i, st, e == today))
+        }
+        while (cells.size % 7 != 0) cells.add(null)
+        return cells.chunked(7)
+    }
+
+    /** What a screen reader says for the grid: "December 2026: 12 clean days of 19". */
+    fun monthSummary(grid: List<List<Cell?>>, monthName: String): String {
+        val all = grid.flatten().filterNotNull()
+        val counted = all.count { it.state != Day.NONE }
+        return "$monthName: ${all.count { it.state == Day.CLEAN }} clean day" + (if (all.count { it.state == Day.CLEAN } == 1) "" else "s") + " of $counted"
+    }
+
     /** One-line summary for the weekly report. */
     fun report(loosened: Set<Long>, first: Long, today: Long, sessions: Int, sessionMinutes: Int, blocks: Int): List<String> {
         val r = compute(loosened, first, today)

@@ -122,7 +122,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         loadLook()
         CrashLog.install(this)
-        title = "Focus Filter Suite"
+        title = getString(R.string.ui_focus_filter_suite_2)
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
@@ -191,7 +191,7 @@ class MainActivity : Activity() {
         OwnerMode.sync(this, force = true)
         LockService.ensure(this)
         // Opening the app is a moment to make sure blocking is really running (and to put it right if it isn't).
-        try { GuardHealth.check(this, "app opened") } catch (e: Throwable) { }
+        try { GuardHealth.check(this, getString(R.string.ui_app_opened)) } catch (e: Throwable) { }
         handler.postDelayed(refresher, 3000)
         try { GistSync.tick(this) } catch (e: Throwable) { }
         maybeFirstRun()
@@ -249,14 +249,17 @@ class MainActivity : Activity() {
                 .setShortLabel(label)
                 .setIntent(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("shortcut", action))
                 .build()
-            sm.setDynamicShortcuts(listOf(sc("why", "Why was this blocked?", "why"), sc("search", "Search", "search"), sc("downtime", "Downtime", "downtime")))
+            sm.setDynamicShortcuts(listOf(sc("why", getString(R.string.ui_why_was_this_blocked), "why"), sc("search", getString(R.string.ui_search), "search"), sc("downtime", getString(R.string.ui_downtime), "downtime")))
         } catch (e: Throwable) { }
     }
 
     internal fun handleShortcut(i: Intent?) {
+        // Long-press on a Quick Settings tile opens Today (SUITE-SPEC §10).
+        if (i?.action == android.service.quicksettings.TileService.ACTION_QS_TILE_PREFERENCES) { i.action = null; goTab("today"); return }
         val what = i?.getStringExtra("shortcut") ?: return
         i?.removeExtra("shortcut")
         when (what) {
+            "today" -> goTab("today")
             "why" -> showBlockLog()
             "more" -> i?.getStringExtra("pkg")?.takeIf { it.isNotEmpty() }?.let { appDetails(it) } ?: showBlockLog()
             "search" -> showSearch()
@@ -297,8 +300,28 @@ class MainActivity : Activity() {
         return super.dispatchTouchEvent(ev)
     }
 
+    /** The system's text size, for text drawn by hand (TextViews follow it by themselves); capped so it still fits. */
+    internal val drawnTextScale get() = resources.configuration.fontScale.coerceIn(0.85f, 1.3f)
+
+    /** "Remove animations" (Accessibility) or animations off in Developer options: nothing slides, bounces or breathes. */
+    internal val reducedMotion get() = try { AndroidSettings.Global.getFloat(contentResolver, AndroidSettings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f } catch (e: Throwable) { false }
+
+    /**
+     * After each render (SUITE-SPEC §10, accessibility): pictures with no words of their own are hidden from TalkBack
+     * (the row's text says it all), and so are the "›" and "●" marks.
+     */
+    internal fun a11yPass(v: View) {
+        when (v) {
+            is android.widget.ImageView -> if (v.contentDescription.isNullOrEmpty()) v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            is android.widget.TextView -> if (v.text.toString().trim() in setOf("›", "●", "·")) v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            is android.view.ViewGroup -> for (i in 0 until v.childCount) a11yPass(v.getChildAt(i))
+        }
+    }
+
     internal inner class CountdownView(val arcColor: Int, val trackColor: Int, val textColor: Int, val subColor: Int) : View(this@MainActivity) {
-        var frac = 0f; var big = ""; var small = ""
+        var frac = 0f
+        var big = ""; set(x) { field = x; contentDescription = "$x $small".trim() }
+        var small = ""; set(x) { field = x; contentDescription = "$big $x".trim() }
         private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         override fun onMeasure(w: Int, h: Int) { setMeasuredDimension(dp(260), dp(260)) }
         override fun onDraw(c: android.graphics.Canvas) {
@@ -308,9 +331,9 @@ class MainActivity : Activity() {
             paint.color = trackColor; c.drawArc(r, 0f, 360f, false, paint)
             paint.color = arcColor; c.drawArc(r, -90f, 360f * frac.coerceIn(0f, 1f), false, paint)
             paint.style = android.graphics.Paint.Style.FILL; paint.textAlign = android.graphics.Paint.Align.CENTER
-            paint.typeface = Typeface.DEFAULT_BOLD; paint.color = textColor; paint.textSize = dp(46).toFloat()
+            paint.typeface = Typeface.DEFAULT_BOLD; paint.color = textColor; paint.textSize = dp(46) * drawnTextScale
             c.drawText(big, width / 2f, height / 2f + dp(8), paint)
-            paint.typeface = Typeface.DEFAULT; paint.color = subColor; paint.textSize = dp(14).toFloat()
+            paint.typeface = Typeface.DEFAULT; paint.color = subColor; paint.textSize = dp(14) * drawnTextScale
             c.drawText(small, width / 2f, height / 2f + dp(38), paint)
         }
     }
@@ -329,6 +352,7 @@ class MainActivity : Activity() {
 
     internal inner class RingView(val done: Int, val total: Int, val arcColor: Int, val trackColor: Int, val txt: String, val textColor: Int) : View(this@MainActivity) {
         private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        init { contentDescription = "$done of $total" }
         override fun onMeasure(w: Int, h: Int) { setMeasuredDimension(dp(64), dp(64)) }
         override fun onDraw(c: android.graphics.Canvas) {
             val sw = dp(7).toFloat()
@@ -336,7 +360,7 @@ class MainActivity : Activity() {
             paint.style = android.graphics.Paint.Style.STROKE; paint.strokeWidth = sw; paint.strokeCap = android.graphics.Paint.Cap.ROUND
             paint.color = trackColor; c.drawArc(r, 0f, 360f, false, paint)
             paint.color = arcColor; c.drawArc(r, -90f, if (total <= 0) 0f else 360f * done / total, false, paint)
-            paint.style = android.graphics.Paint.Style.FILL; paint.color = textColor; paint.textSize = dp(15).toFloat()
+            paint.style = android.graphics.Paint.Style.FILL; paint.color = textColor; paint.textSize = dp(15) * drawnTextScale
             paint.textAlign = android.graphics.Paint.Align.CENTER; paint.typeface = Typeface.DEFAULT_BOLD
             c.drawText(txt, width / 2f, height / 2f + dp(5), paint)
         }
@@ -356,7 +380,7 @@ class MainActivity : Activity() {
                 setPadding(dp(2), dp(6), dp(2), dp(6))
                 minimumHeight = dp(52)
                 isClickable = true
-                contentDescription = name
+                contentDescription = name + (if (on) ", " + getString(R.string.a11y_selected) else "") + (if (attention) ", " + getString(R.string.a11y_needs_attention) else "")
                 if (on) background = fill((cBlue and 0x00FFFFFF) or 0x26000000, 16)
                 addView(android.widget.ImageView(this@MainActivity).apply {
                     setImageResource(icons.getValue(key))
@@ -375,7 +399,7 @@ class MainActivity : Activity() {
                     render()
                 }
             }
-            if (on && bounceNext) {
+            if (on && bounceNext && !reducedMotion) {
                 item.scaleX = 0.85f; item.scaleY = 0.85f
                 item.animate().scaleX(1f).scaleY(1f).setDuration(240).setInterpolator(android.view.animation.OvershootInterpolator(3f)).start()
             }
@@ -392,6 +416,12 @@ class MainActivity : Activity() {
     /** Blocks per day as bars, with the day's initial under each. */
     internal inner class BarsView(val data: List<Pair<String, Int>>, val barColor: Int, val textColor: Int) : View(this@MainActivity) {
         private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        init {
+            // TalkBack reads the numbers behind the bars: "Fri 3, Sat 0, …".
+            contentDescription = data.joinToString(", ") { (d, v) ->
+                (try { java.time.LocalDate.parse(d).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()) } catch (e: Throwable) { d }) + " " + v
+            }
+        }
         override fun onMeasure(w: Int, h: Int) { setMeasuredDimension(View.MeasureSpec.getSize(w), dp(130)) }
         override fun onDraw(c: android.graphics.Canvas) {
             val n = data.size.coerceAtLeast(1)
@@ -399,7 +429,7 @@ class MainActivity : Activity() {
             val padL = dp(16).toFloat(); val gap = dp(8).toFloat()
             val bw = (width - 2 * padL - gap * (n - 1)) / n
             val base = height - dp(24).toFloat(); val top = dp(18).toFloat()
-            paint.textSize = dp(11).toFloat(); paint.textAlign = android.graphics.Paint.Align.CENTER
+            paint.textSize = dp(11) * drawnTextScale; paint.textAlign = android.graphics.Paint.Align.CENTER
             data.forEachIndexed { i, (d, v) ->
                 val x = padL + i * (bw + gap)
                 val hh = maxOf(dp(2).toFloat(), (base - top) * v / max)
@@ -410,6 +440,53 @@ class MainActivity : Activity() {
                 c.drawText(letter, x + bw / 2, height - dp(8).toFloat(), paint)
                 if (v > 0) c.drawText(v.toString(), x + bw / 2, base - hh - dp(4), paint)
             }
+        }
+    }
+
+    /**
+     * The clean-day calendar (SUITE-SPEC §10): a month grid, clean days in green, others muted, today outlined. A screen
+     * reader hears one sentence for the whole grid ([Streaks.monthSummary]); each day's state is also said by its colour
+     * AND its shape (clean days are filled, loosened ones get a dot), so colour is never the only sign.
+     */
+    internal inner class MonthGridView(val grid: List<List<app.focusfilter.core.Streaks.Cell?>>, summary: String) : View(this@MainActivity) {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        init { contentDescription = summary; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES }
+        private val cell get() = (width - dp(32)) / 7f
+        override fun onMeasure(w: Int, h: Int) {
+            val width = View.MeasureSpec.getSize(w)
+            val c = (width - dp(32)) / 7f
+            setMeasuredDimension(width, (dp(26) + c * grid.size + dp(8)).toInt())
+        }
+        override fun onDraw(c: android.graphics.Canvas) {
+            val size = cell; val left = dp(16).toFloat(); val top = dp(26).toFloat()
+            val scale = resources.configuration.fontScale.coerceIn(0.85f, 1.6f)
+            paint.textAlign = android.graphics.Paint.Align.CENTER
+            paint.textSize = dp(11) * scale
+            paint.color = cSecondary
+            val first = java.time.DayOfWeek.MONDAY
+            for (i in 0 until 7) {
+                val name = first.plus(i.toLong()).getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault())
+                c.drawText(name, left + size * i + size / 2, dp(16).toFloat(), paint)
+            }
+            paint.textSize = dp(13) * scale
+            grid.forEachIndexed { row, week -> week.forEachIndexed { col, d ->
+                if (d == null) return@forEachIndexed
+                val cx = left + size * col + size / 2; val cy = top + size * row + size / 2
+                val r = size * 0.42f
+                paint.style = android.graphics.Paint.Style.FILL
+                when (d.state) {
+                    app.focusfilter.core.Streaks.Day.CLEAN -> { paint.color = cGreen; c.drawCircle(cx, cy, r, paint); paint.color = if (dark) 0xFF000000.toInt() else 0xFFFFFFFF.toInt() }
+                    app.focusfilter.core.Streaks.Day.LOOSENED -> { paint.color = cFill; c.drawCircle(cx, cy, r, paint); paint.color = cSecondary; c.drawCircle(cx, cy + r * 0.62f, dp(2).toFloat(), paint); paint.color = cLabel }
+                    app.focusfilter.core.Streaks.Day.NONE -> paint.color = cSecondary
+                }
+                val fm = paint.fontMetrics
+                c.drawText(d.day.toString(), cx, cy - (fm.ascent + fm.descent) / 2, paint)
+                if (d.today) {
+                    paint.style = android.graphics.Paint.Style.STROKE; paint.strokeWidth = dp(2).toFloat(); paint.color = cLabel
+                    c.drawCircle(cx, cy, r + dp(2), paint)
+                    paint.style = android.graphics.Paint.Style.FILL
+                }
+            } }
         }
     }
 
@@ -459,22 +536,22 @@ class MainActivity : Activity() {
                 val out = pendingRulesExport ?: return
                 contentResolver.openOutputStream(uri, "wt")?.use { it.write(out.toByteArray(Charsets.UTF_8)) }
                 pendingRulesExport = null
-                toast("focus-rules.json saved.")
+                toast(getString(R.string.ui_focus_rules_json_saved))
                 return
             }
             if (requestCode == REQ_EXPORT) {
                 contentResolver.openOutputStream(uri, "wt")?.use { it.write(Transfer.export(Store.get(this)).toByteArray(Charsets.UTF_8)) }
-                toast("Settings saved. The API key is not included.")
+                toast(getString(R.string.ui_settings_saved_the_api_key_is))
             } else if (requestCode == REQ_IMPORT) {
                 val text = contentResolver.openInputStream(uri)?.use { it.readBytes().take(200_000).toByteArray().toString(Charsets.UTF_8) } ?: ""
                 val want = Transfer.read(text)
                 if (want == null) { toast("That isn't a Focus Filter Suite settings file"); return }
                 val cs = Transfer.changes(Store.get(this), want)
-                if (cs.isEmpty()) { toast("Nothing to change: these settings are already in place"); return }
+                if (cs.isEmpty()) { toast(getString(R.string.ui_nothing_to_change_these_settings_are)); return }
                 AlertDialog.Builder(this, dialogTheme)
                     .setTitle("Import ${cs.size} change" + (if (cs.size == 1) "" else "s") + "?")
-                    .setMessage("Stricter settings apply at once. Anything that loosens a setting waits for its normal delay, and the loosening lock still applies.")
-                    .setPositiveButton("Import") { _, _ ->
+                    .setMessage(getString(R.string.ui_stricter_settings_apply_at_once_anything))
+                    .setPositiveButton(getString(R.string.ui_import)) { _, _ ->
                         var done = 0; var queued = 0; var refused = 0
                         for (c in cs) when (Store.request(this, c)) {
                             is Outcome.Applied -> done++
@@ -482,14 +559,14 @@ class MainActivity : Activity() {
                             is Outcome.Rejected -> refused++
                             else -> {}
                         }
-                        toast("Imported: $done applied, $queued waiting" + (if (refused > 0) ", $refused refused" else ""))
+                        toast(getString(R.string.ui_imported_applied_waiting, done, queued) + (if (refused > 0) getString(R.string.ui_refused, refused) else ""))
                         render()
                     }
-                    .setNegativeButton("Cancel", null)
+                    .setNegativeButton(getString(R.string.ui_cancel), null)
                     .display()
             }
         } catch (e: Exception) {
-            toast("That didn't work: " + (e.message ?: e.javaClass.simpleName).take(60))
+            toast(getString(R.string.ui_that_didn_t_work) + (e.message ?: e.javaClass.simpleName).take(60))
         }
     }
 
@@ -539,15 +616,15 @@ class MainActivity : Activity() {
         dockBar.visibility = View.GONE
         root.removeAllViews()
         curBody = null
-        largeTitle("Focus Filter Suite", "Before you continue")
-        header("How this app uses Accessibility")
+        largeTitle(getString(R.string.ui_focus_filter_suite_2), getString(R.string.ui_before_you_continue))
+        header(getString(R.string.ui_how_this_app_uses_accessibility))
         accessibilityCards()
-        root.addView(pill("Agree and continue") {
+        root.addView(pill(getString(R.string.ui_agree_and_continue)) {
             getSharedPreferences("ui", Context.MODE_PRIVATE).edit().putBoolean("disclosure_ok", true).apply()
             render()
         })
-        root.addView(pill("Decline", filled = false) { finish() })
-        footer("If you decline, the app closes and nothing is turned on.")
+        root.addView(pill(getString(R.string.ui_decline), filled = false) { finish() })
+        footer(getString(R.string.ui_if_you_decline_the_app_closes))
         lastSig = signature()
     }
 
@@ -560,6 +637,7 @@ class MainActivity : Activity() {
         loadLook()
         try {
             renderFull()
+            a11yPass(root); a11yPass(bottomBar); a11yPass(dockBar)
         } catch (e: Throwable) {
             try { CrashLog.record(this, e) } catch (x: Throwable) { }
             renderSafe(e)
@@ -573,18 +651,18 @@ class MainActivity : Activity() {
         dockBar.visibility = View.GONE
         root.removeAllViews()
         curBody = null
-        root.addView(label("Something went wrong drawing this screen", 22f, cLabel, true).apply { setPadding(dp(20), dp(24), dp(20), dp(8)) })
-        root.addView(label("Nothing was lost, and blocking keeps working. Copy the text below and send it to be fixed.", 14f, cSecondary).apply { setPadding(dp(20), 0, dp(20), dp(12)) })
+        root.addView(label(getString(R.string.ui_something_went_wrong_drawing_this_screen), 22f, cLabel, true).apply { setPadding(dp(20), dp(24), dp(20), dp(8)) })
+        root.addView(label(getString(R.string.ui_nothing_was_lost_and_blocking_keeps), 14f, cSecondary).apply { setPadding(dp(20), 0, dp(20), dp(12)) })
         val text = (CrashLog.last(this) ?: e.toString())
         root.addView(label(text, 11f).apply { setPadding(dp(20), dp(4), dp(20), dp(12)); typeface = Typeface.MONOSPACE; setTextIsSelectable(true) })
-        root.addView(pill("Copy the error") {
+        root.addView(pill(getString(R.string.ui_copy_the_error)) {
             try {
                 (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
                     .setPrimaryClip(android.content.ClipData.newPlainText("Focus Filter Suite error", text))
-                toast("Copied")
-            } catch (x: Exception) { toast("Couldn't copy. Select the text and copy it.") }
+                toast(getString(R.string.ui_copied_2))
+            } catch (x: Exception) { toast(getString(R.string.ui_couldn_t_copy_select_the_text)) }
         })
-        root.addView(pill("Try again", filled = false) { render() })
+        root.addView(pill(getString(R.string.ui_try_again), filled = false) { render() })
         root.addView(pill("Open Accessibility settings", filled = false) { startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) })
     }
 
@@ -664,7 +742,7 @@ class MainActivity : Activity() {
         } else buildTab(s)
 
         val key = page + ":" + openScreen + ":" + rulesTab()
-        if (shownScreen != null && shownScreen != key) {
+        if (shownScreen != null && shownScreen != key && !reducedMotion) {
             root.alpha = 0f; root.translationX = dp(28) * slideDir.toFloat()
             root.animate().alpha(1f).translationX(0f).setDuration(180).start()
         } else { root.alpha = 1f; root.translationX = 0f }
@@ -676,16 +754,16 @@ class MainActivity : Activity() {
         val now = Clock.now()
         drawn.clear()
         largeTitle(pages.first { it.first == page }.second, when (page) {
-            "today" -> java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM"))
-            "rules" -> when (rulesTab()) { 0 -> "Tightening is instant. Loosening waits."; 1 -> downtimeSubtitle(s, now); else -> "New apps are held until checked." }
-            "protection" -> "What stops you undoing your rules."
-            "history" -> "What was blocked, and why."
-            else -> "Look, AI and backup."
+            "today" -> java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern(getString(R.string.ui_eeee_d_mmmm)))
+            "rules" -> when (rulesTab()) { 0 -> getString(R.string.ui_tightening_is_instant_loosening_waits); 1 -> downtimeSubtitle(s, now); else -> getString(R.string.ui_new_apps_are_held_until_checked) }
+            "protection" -> getString(R.string.ui_what_stops_you_undoing_your_rules)
+            "history" -> getString(R.string.ui_what_was_blocked_and_why)
+            else -> getString(R.string.ui_look_ai_and_backup)
         })
         when (page) {
             "today" -> pageToday(s)
             "rules" -> {
-                root.addView(subTabs(listOf("Written", "Downtime", "Apps"), rulesTab()) { i ->
+                root.addView(subTabs(listOf(getString(R.string.ui_written), getString(R.string.ui_downtime), getString(R.string.ui_apps)), rulesTab()) { i ->
                     slideDir = if (i > rulesTab()) 1 else -1
                     goTab("rules", i)
                 }, LinearLayout.LayoutParams(match, wrap).apply { setMargins(dp(20), dp(4), dp(20), dp(8)) })
@@ -729,12 +807,12 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- Today
     /** Every tab's sections, in their standard order. Each can be moved (Settings > Arrange, or the link under a page). */
     internal val pageSections = linkedMapOf(
-        "today" to ("Today" to listOf("hero" to "Status at a glance", "devices" to "All devices", "status" to "Status", "stats" to "Next downtime and blocks", "waiting" to "Waiting to apply", "screen" to "Screen time today", "quick" to "Quick actions", "weekly" to "Weekly report (Sundays)")),
+        "today" to ("Today" to listOf("hero" to "Status at a glance", "setup" to "Guided setup", "devices" to "All devices", "status" to "Status", "stats" to "Next downtime and blocks", "waiting" to "Waiting to apply", "partner" to "Waiting for the partner on other devices", "screen" to "Screen time today", "quick" to "Quick actions", "weekly" to "Weekly report (Sundays)")),
         "rules" to ("Rules: Written" to listOf("sessions" to "Focus sessions", "rules" to "Rules that are on", "paused" to "Paused rules", "foreign" to "Not on this device")),
         "downtime" to ("Rules: Downtime" to listOf("schedule" to "Schedule", "open" to "What stays open", "while" to "While it runs")),
         "apps" to ("Rules: Apps" to listOf("review" to "App review", "blocked" to "Blocked", "approved" to "Approved", "setup" to "Set up")),
         "protection" to ("Protection" to listOf("state" to "Checks", "phone" to "This device", "browser" to "Browsers", "partner" to "Partner", "harder" to "Making loosening harder")),
-        "history" to ("History" to listOf("numbers" to "Today's numbers", "alldevices" to "This week, all devices", "week" to "Last 7 days", "recent" to "Recent blocks", "checked" to "Who checked", "more" to "More")),
+        "history" to ("History" to listOf("numbers" to "Today's numbers", "calendar" to "Clean days", "alldevices" to "This week, all devices", "week" to "Last 7 days", "recent" to "Recent blocks", "checked" to "Who checked", "more" to "More")),
         "settings" to ("Settings" to listOf("look" to "Look", "sync" to "Sync", "ai" to "AI", "data" to "Data", "help" to "Help")),
         "tabs" to ("Tabs along the bottom" to pages)
     )
@@ -777,7 +855,7 @@ class MainActivity : Activity() {
         fun close() {
             if (closing) return
             closing = true
-            outer.animate().translationY(dp(56).toFloat()).alpha(0f).setDuration(160).withEndAction { try { dlg.dismiss() } catch (e: Throwable) { } }.start()
+            outer.animate().translationY(dp(56).toFloat()).alpha(0f).setDuration(if (reducedMotion) 0L else 160L).withEndAction { try { dlg.dismiss() } catch (e: Throwable) { } }.start()
         }
         val back: () -> Unit = onBack ?: { close() }
         fun barButton(text: String, strong: Boolean, end: Boolean, run: () -> Unit) = label(text, 16f, cBlue, strong).apply {
@@ -815,7 +893,7 @@ class MainActivity : Activity() {
             val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
             dlg.window?.insetsController?.setSystemBarsAppearance(if (dark) 0 else mask, mask)
         }
-        outer.animate().translationY(0f).alpha(1f).setDuration(220).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        outer.animate().translationY(0f).alpha(1f).setDuration(if (reducedMotion) 0L else 220L).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
         return Page(dlg, body) { close() }
     }
 

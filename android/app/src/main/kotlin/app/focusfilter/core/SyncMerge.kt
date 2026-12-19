@@ -28,6 +28,7 @@ object RulesMerge {
         if (t.isEmpty()) return Kind.BAD
         val parsed = try { RuleText.parseAll(all.map { it.trim() }.filter { it.isNotEmpty() && it != t } + t).last().parsed } catch (e: Exception) { RuleText.Parsed.Error("") }
         if (parsed !is RuleText.Parsed.Error) return Kind.HERE
+        if (parsed.message == RuleText.CHROME_NOT_HERE) return Kind.FOREIGN   // a Mac's `require browser chrome`
         return if (foreignShape(t)) Kind.FOREIGN else Kind.BAD
     }
 

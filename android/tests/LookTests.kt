@@ -7,7 +7,12 @@ fun lookTests() {
     check("durations: 12 m", D.format(12 * 60_000L) == "12 m")
     check("durations: 1 h 5 m", D.format(65 * 60_000L) == "1 h 5 m")
     check("durations: 2 d 3 h", D.format((51 * 60 + 20) * 60_000L) == "2 d 3 h")
-    check("durations: largest two units only", D.format((3600 + 61) * 1000L) == "1 h 1 m")
+    check("durations: largest two units only", D.format((3600 + 60) * 1000L) == "1 h 1 m")
+    check("durations: a part minute counts as a whole one (12 m 5 s is 13 m)", D.format((12 * 60 + 5) * 1000L) == "13 m")
+    check("durations: 59 m 1 s is 1 h", D.format((59 * 60 + 1) * 1000L) == "1 h")
+    check("durations: 1 h 0 m 1 s is 1 h 1 m", D.format((3600 + 1) * 1000L) == "1 h 1 m")
+    check("durations: 60 s exactly is 1 m, 61 s is 2 m", D.format(60_000L) == "1 m" && D.format(61_000L) == "2 m")
+    check("durations: under a minute shows seconds", D.format(30_000L) == "30 s" && D.format(58_400L) == "59 s" && D.format(59_400L) == "1 m")
     check("durations: a zero second unit is left out", D.format(3 * 3600_000L) == "3 h" && D.format(2 * 86_400_000L) == "2 d")
     check("durations: zero and negative", D.format(0L) == "0 s" && D.format(-5_000L) == "0 s")
     check("durations: part of a second counts as one (never shows 0 s while time is left)", D.format(1L) == "1 s")
@@ -52,4 +57,19 @@ fun glanceTests() {
     check("glance: words", Glance.State.values().map { it.word } == listOf("Free", "Locked", "Waiting"))
     check("waiting rows: Applies in 12 m", Glance.appliesIn(now + 12 * 60_000L, now) == "Applies in 12 m")
     check("waiting rows: partner words", Glance.WAITING_FOR_PARTNER == "Waiting for partner")
+}
+
+/** SUITE-SPEC §10: muted text is at least 4.5:1 on cards, in both themes (WCAG contrast). */
+fun contrastTests() {
+    fun lum(c: Int): Double {
+        fun ch(v: Int): Double { val x = v / 255.0; return if (x <= 0.03928) x / 12.92 else Math.pow((x + 0.055) / 1.055, 2.4) }
+        return 0.2126 * ch((c shr 16) and 255) + 0.7152 * ch((c shr 8) and 255) + 0.0722 * ch(c and 255)
+    }
+    fun ratio(a: Int, b: Int): Double { val la = lum(a); val lb = lum(b); return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05) }
+    for ((name, p) in listOf("light" to SuiteColors.LIGHT, "dark" to SuiteColors.DARK)) {
+        check("contrast: muted text on cards, $name (${"%.2f".format(ratio(p.muted, p.surface))}:1)", ratio(p.muted, p.surface) >= 4.5)
+        check("contrast: muted text on the page, $name", ratio(p.muted, p.background) >= 4.5)
+        check("contrast: body text on cards, $name", ratio(p.text, p.surface) >= 7.0)
+        check("contrast: state colours on cards, $name", listOf(p.red, p.orange, p.green, p.accent).all { ratio(it, p.surface) >= 4.5 })
+    }
 }
