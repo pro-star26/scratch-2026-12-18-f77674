@@ -9,8 +9,12 @@ final class SuiteFormatTests: XCTestCase {
         XCTAssertEqual(SuiteFormat.duration(12 * 60), "12 m")
         XCTAssertEqual(SuiteFormat.duration(3900), "1 h 5 m")
         XCTAssertEqual(SuiteFormat.duration(History.d2h3), "2 d 3 h")
-        XCTAssertEqual(SuiteFormat.duration(History.d2h3 + 3599), "2 d 3 h")
-        XCTAssertEqual(SuiteFormat.duration(725), "12 m 5 s")
+        XCTAssertEqual(SuiteFormat.duration(History.d2h3 + 3540), "2 d 3 h")       // 59 m more: still two units
+        XCTAssertEqual(SuiteFormat.duration(History.d2h3 + 3599), "2 d 4 h")       // the last minute rounds up
+        XCTAssertEqual(SuiteFormat.duration(725), "13 m")              // a part minute rounds up, as on Pixel and in the extension
+        XCTAssertEqual(SuiteFormat.duration(59), "59 s")
+        XCTAssertEqual(SuiteFormat.duration(61), "2 m")
+        XCTAssertEqual(SuiteFormat.duration(3601), "1 h 1 m")
         XCTAssertEqual(SuiteFormat.duration(3600), "1 h")
         XCTAssertEqual(SuiteFormat.duration(86_400), "1 d")
         XCTAssertEqual(SuiteFormat.duration(0), "0 s")

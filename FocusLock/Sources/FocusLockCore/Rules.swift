@@ -1056,6 +1056,7 @@ public enum RuleParser {
                 break optionLoop
             }
         }
+        if breakMinutes != nil && !strict { throw RuleError("A break only goes in a strict session, e.g. session \(name) \(tokens[2]) strict break 5m") }
         var targets: [RuleTarget] = []
         if !rest.isEmpty {
             guard rest.first?.lowercased() == "block", rest.count > 1 else { throw RuleError(usage) }

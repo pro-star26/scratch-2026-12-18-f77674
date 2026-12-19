@@ -72,7 +72,21 @@ public enum SuiteGrammar {
 
         switch word {
         case "block", "allow", "unblock", "unallow", "intent", "protect", "keepalive", "mute":
+            // The extension's `block search WORDS…`: searches for those words.
+            if (word == "block" || word == "unblock"), head.first?.lowercased() == "search" {
+                guard head.count >= 2 else { return nil }
+                return "Blocking searches is for the browser extension."
+            }
+            // The extension's `block youtube.com except khanacademy.org`.
+            var head = head
+            var except = false
+            if let e = head.firstIndex(where: { $0.lowercased() == "except" }), word == "block" || word == "allow" || word == "unblock" {
+                guard e > 0, e + 1 < head.count, head[(e + 1)...].allSatisfy(isWhat) else { return nil }
+                head = Array(head[..<e])
+                except = true
+            }
             guard !head.isEmpty, head.allSatisfy(isWhat) else { return nil }
+            if except { return "Exceptions written with except are for the browser extension." }
             if (word == "protect" || word == "keepalive") && condition != nil { return nil }
             if word == "keepalive" { return "Keeping an app running is for Android." }
             if word == "mute" { return "Muting notifications is for Android." }
@@ -87,6 +101,18 @@ public enum SuiteGrammar {
             guard rest.count >= 2, RuleParser.parseDuration(rest.last!, max: 7 * 1440) != nil, rest.dropLast().allSatisfy(isWhat) else { return nil }
             if head.contains(where: { $0.lowercased() == "week" }) { return "Weekly limits work on Android." }
             return why ?? whatWhy(Array(rest.dropLast())) ?? "Written for another device."
+        case "ask":
+            // The extension's `ask reddit.com, youtube.com [pause 10s] [every 30m]`.
+            var rest = head
+            var i = rest.count - 2
+            while i >= 1 {
+                let w = rest[i].lowercased()
+                if w == "pause" { guard isSecondsUpTo120(rest[i + 1]) else { return nil }; rest.removeSubrange(i...(i + 1)) }
+                else if w == "every" { guard RuleParser.parseDuration(rest[i + 1]) != nil else { return nil }; rest.removeSubrange(i...(i + 1)) }
+                i -= 1
+            }
+            guard !rest.isEmpty, rest.allSatisfy(isWhat) else { return nil }
+            return "Asking first on websites is for the browser extension."
         case "pause":
             // pause TARGET 10s [for 10m]
             var rest = head
@@ -110,6 +136,7 @@ public enum SuiteGrammar {
             if head.first?.lowercased() == "until" { return head.count == 2 && isDate(head[1]) ? "Written for another device." : nil }
             var rest = head
             if rest.last?.lowercased() == "pause" { rest.removeLast() }
+            if let range = rest.first.flatMap({ RuleParser.parseTimeRange($0) }), range.0 == range.1 { return nil }   // never ends
             guard !rest.isEmpty, isCondition(rest, names: names) else { return nil }
             return conditionWhy(rest) ?? "Written for another device."
         case "define":
@@ -144,25 +171,28 @@ public enum SuiteGrammar {
               let minutes = RuleParser.parseDuration(tokens[2], max: 24 * 60 + 1), (1...(24 * 60)).contains(minutes) else { return nil }
         var rest = Array(tokens[3...]).map { $0 }
         var hasOnly = false
+        var strict = false, hasBreak = false
         while let next = rest.first?.lowercased() {
             switch next {
-            case "strict": rest.removeFirst()
+            case "strict": strict = true; rest.removeFirst()
             case "start":
                 guard rest.count >= 2, RuleParser.minutesOfDay(rest[1]) != nil else { return nil }
                 rest.removeFirst(2)
                 if let days = rest.first?.lowercased(), isDays(days) { rest.removeFirst() }
             case "break":
                 guard rest.count >= 2, let m = RuleParser.parseDuration(rest[1]), m <= 15 else { return nil }
+                hasBreak = true
                 rest.removeFirst(2)
             case "only", "block":
                 hasOnly = next == "only"
-                if rest.last?.lowercased() == "strict" { rest.removeLast() }
+                if rest.last?.lowercased() == "strict" { strict = true; rest.removeLast() }
                 guard rest.count >= 2, rest.dropFirst().allSatisfy(isWhat) else { return nil }
                 rest = []
             default:
                 return nil
             }
         }
+        if hasBreak && !strict { return nil }      // a break only goes in a strict session
         return hasOnly ? "A session that allows only some apps is for Android." : "Written for another device."
     }
 
@@ -178,7 +208,10 @@ public enum SuiteGrammar {
     /// The Pixel app's names for apps and their sections (`instagram`, `instagram/reels`).
     static let aliases: Set<String> = ["instagram", "snapchat"]
     static let sections: Set<String> = ["reels", "explore", "stories", "home", "public", "spotlight", "messages"]
-    static let hideNames: Set<String> = ["reels", "explore", "instagram-stories", "instagram-home", "snapchat-stories", "public-stories", "spotlight"]
+    /// Pixel sections and the extension's page features (`hide shorts`).
+    static let hideNames: Set<String> = ["reels", "explore", "instagram-stories", "instagram-home", "snapchat-stories", "public-stories", "spotlight",
+                                         "shorts", "youtube-home", "youtube-sidebar", "youtube-comments", "youtube-previews",
+                                         "reddit-home", "reddit-subreddits", "reddit-sidebar"]
 
     /// An app, package, site, section (instagram/reels), quoted category, app:X or everything.
     static func isWhat(_ token: String) -> Bool {
@@ -190,15 +223,26 @@ public enum SuiteGrammar {
         if lower.hasPrefix("app:") { return lower.count > 4 }
         return lower.split(separator: ",").allSatisfy { piece in
             let parts = piece.split(separator: "/").map(String.init)
-            if parts.count == 2 { return aliases.contains(parts[0]) && sections.contains(parts[1]) }
+            if parts.count == 2, aliases.contains(parts[0]) { return sections.contains(parts[1]) }
+            // A website with a path, like reddit.com/r/learnmath (the extension blocks parts of sites).
+            if parts.count >= 2, parts[0].contains("."), isName(parts[0]) { return parts.dropFirst().allSatisfy { !$0.isEmpty } }
             return parts.count == 1 && (aliases.contains(parts[0]) || (parts[0].contains(".") && isName(parts[0])))
         }
     }
 
+    /// The Pixel's `pause` wait: 3 to 120 seconds.
     static func isSeconds(_ token: String) -> Bool {
         let s = token.lowercased()
-        guard s.hasSuffix("s"), let n = Int(s.dropLast()) else { return RuleParser.parseDuration(token) != nil }
-        return (1...600).contains(n)
+        guard s.hasSuffix("s"), let n = Int(s.dropLast()) else { return false }
+        return (3...120).contains(n)
+    }
+
+    /// The extension's `ask … pause 10s`: 0 to 120 seconds (or `2m`).
+    static func isSecondsUpTo120(_ token: String) -> Bool {
+        let s = token.lowercased()
+        if s.hasSuffix("m"), let n = Int(s.dropLast()) { return (0...2).contains(n) }
+        guard let n = Int(s.hasSuffix("s") ? String(s.dropLast()) : s) else { return false }
+        return (0...120).contains(n)
     }
 
     static func isDate(_ token: String) -> Bool {
@@ -256,10 +300,17 @@ public enum SuiteGrammar {
                     i += 2
                     continue
                 }
-                guard isWhat(target), next()?.lowercased() == "over", i + 1 < tokens.count else { return false }
-                let amount = tokens[i + 1]
-                guard t == "strikes" ? Int(amount) != nil : RuleParser.parseDuration(amount, max: 7 * 1440) != nil else { return false }
-                i += 2
+                guard isWhat(target) else { return false }
+                if t == "strikes", let n = next().flatMap({ Int($0) }) {
+                    // The extension's `strikes x.com 3`.
+                    guard (1...1000).contains(n) else { return false }
+                    i += 1
+                } else {
+                    guard next()?.lowercased() == "over", i + 1 < tokens.count else { return false }
+                    let amount = tokens[i + 1]
+                    guard t == "strikes" ? Int(amount) != nil : RuleParser.parseDuration(amount, max: 7 * 1440) != nil else { return false }
+                    i += 2
+                }
                 if next()?.lowercased() == "per", i + 1 < tokens.count, ["week", "day"].contains(tokens[i + 1].lowercased()) { i += 2 }
             case "app":
                 guard let target = next(), isWhat(target) else { return false }
