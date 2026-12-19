@@ -33,5 +33,12 @@
   {"line": "block reddit.com when wekdays", "ok": false, "means": "a misspelt condition"},
   {"line": "limit app:Steam", "ok": false, "means": "a limit with no time"},
   {"line": "block reddit.com when 25:00-26:00", "ok": false, "means": "a time that doesn't exist"},
-  {"line": "session deep forever", "ok": false, "means": "a session with no length"}
+  {"line": "session deep forever", "ok": false, "means": "a session with no length"},
+  {"line": "define onpower = charging", "ok": true, "means": "a named condition the Mac can't check (kept for Android)"},
+  {"line": "block reddit.com when onpower", "ok": true, "means": "uses a name defined for another device (kept, not refused)"},
+  {"line": "allow youtube.com when onpower and weekends", "ok": true, "means": "a loosening line that uses a name from another device"},
+  {"line": "define plugged = onpower and weekdays", "ok": true, "means": "a name built on a name from another device"},
+  {"line": "lock when plugged", "ok": true, "means": "a lock that uses a name from another device"},
+  {"line": "downtime onpower", "ok": true, "means": "downtime that follows a name from another device"},
+  {"line": "block reddit.com when unplugged", "ok": false, "means": "a name that is defined nowhere"}
 ]

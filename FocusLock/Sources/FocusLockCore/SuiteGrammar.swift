@@ -34,8 +34,9 @@ public enum SuiteGrammar {
         var tokens = RuleParser.tokenize(RuleParser.stripComment(trimmed))
         guard let first = tokens.first?.lowercased() else { return nil }
         guard peelTail(&tokens) else { return nil }
-        let names = Set(defs.keys)
-        guard let why = check(first, tokens, names: names) else { return nil }
+        let foreign = Set(defs.keys.filter { $0.hasPrefix(RuleParser.foreignPrefix) }.map { String($0.dropFirst(RuleParser.foreignPrefix.count)) })
+        let names = Set(defs.keys).union(foreign)
+        guard let why = check(first, tokens, names: names, foreign: foreign) else { return nil }
         return ElsewhereLine(text: trimmed, word: first, loosening: looseningWords.contains(first), why: why)
     }
 
@@ -63,12 +64,12 @@ public enum SuiteGrammar {
     }
 
     /// nil = not a correct line; otherwise why the Mac doesn't run it.
-    static func check(_ word: String, _ tokens: [String], names: Set<String>) -> String? {
+    static func check(_ word: String, _ tokens: [String], names: Set<String>, foreign: Set<String> = []) -> String? {
         let whenIndex = tokens.indices.dropFirst().first { tokens[$0].lowercased() == "when" }
         let head = Array(tokens[1..<(whenIndex ?? tokens.count)])
         let condition = whenIndex.map { Array(tokens[($0 + 1)...]) }
         if let condition = condition, !isCondition(condition, names: names) { return nil }
-        let why = condition.flatMap { conditionWhy($0) }
+        let why = condition.flatMap { conditionWhy($0) ?? foreignWhy($0, foreign: foreign) }
 
         switch word {
         case "block", "allow", "unblock", "unallow", "intent", "protect", "keepalive", "mute":
@@ -130,7 +131,7 @@ public enum SuiteGrammar {
             return why ?? "Checks on apps from another device."
         case "downtime":
             guard condition == nil, head.count >= 1, isCondition(head, names: names) else { return nil }
-            return conditionWhy(head) ?? "Written for another device."
+            return conditionWhy(head) ?? foreignWhy(head, foreign: foreign) ?? "Written for another device."
         case "lock":
             if head.isEmpty { return condition == nil ? nil : (why ?? "Written for another device.") }
             if head.first?.lowercased() == "until" { return head.count == 2 && isDate(head[1]) ? "Written for another device." : nil }
@@ -138,10 +139,10 @@ public enum SuiteGrammar {
             if rest.last?.lowercased() == "pause" { rest.removeLast() }
             if let range = rest.first.flatMap({ RuleParser.parseTimeRange($0) }), range.0 == range.1 { return nil }   // never ends
             guard !rest.isEmpty, isCondition(rest, names: names) else { return nil }
-            return conditionWhy(rest) ?? "Written for another device."
+            return conditionWhy(rest) ?? foreignWhy(rest, foreign: foreign) ?? "Written for another device."
         case "define":
             guard tokens.count > 3, tokens[2] == "=", isName(tokens[1].lowercased()), isCondition(Array(tokens[3...]), names: names) else { return nil }
-            return conditionWhy(Array(tokens[3...])) ?? "Written for another device."
+            return conditionWhy(Array(tokens[3...])) ?? foreignWhy(Array(tokens[3...]), foreign: foreign) ?? "Written for another device."
         case "open":
             guard head.map({ $0.lowercased() }).joined(separator: " ").replacingOccurrences(of: "/", with: " ") == "instagram messages" else { return nil }
             return "Opening an app on one page is for Android."
@@ -339,6 +340,12 @@ public enum SuiteGrammar {
         if words.contains("per") { return "Weekly counts are for Android." }
         if let i = words.firstIndex(of: "strikes"), i + 1 < tokens.count, Int(tokens[i + 1]) == nil { return "Counting tries per app is for Android." }
         return nil
+    }
+
+    /// A condition that uses a name defined for another device (`define x = charging`, then `when x`).
+    static func foreignWhy(_ tokens: [String], foreign: Set<String>) -> String? {
+        guard let name = tokens.map({ $0.lowercased() }).first(where: { foreign.contains($0) }) else { return nil }
+        return "It uses \(name), which is defined for another device."
     }
 
     static func whatWhy(_ head: [String]) -> String? {

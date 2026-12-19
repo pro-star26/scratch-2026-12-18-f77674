@@ -1083,10 +1083,22 @@ public enum RuleParser {
     /// Named conditions from `define` lines, in order. A name defined twice means "either".
     public static func buildDefs(_ lines: [String]) -> RuleDefs {
         var defs: RuleDefs = [:]
-        for line in lines {
-            if case .define(let name, let when) = parseLine(line, defs: defs) { defs[name, default: []].append(when) }
-        }
+        for line in lines { noteDefine(parseLine(line, defs: defs), into: &defs) }
         return defs
+    }
+
+    /// A `define` the Mac can't evaluate (e.g. `define x = charging`) is kept for another device; its name is noted
+    /// under `foreignPrefix` + name, so `when x` lines are kept as "not on this device" too instead of refused.
+    public static let foreignPrefix = "~"
+
+    static func noteDefine(_ parsed: RuleLine, into defs: inout RuleDefs) {
+        switch parsed {
+        case .define(let name, let when): defs[name, default: []].append(when)
+        case .elsewhere(let other) where other.word == "define":
+            let tokens = tokenize(stripComment(other.text))
+            if tokens.count > 1 { defs[foreignPrefix + tokens[1].lowercased(), default: []] = [] }
+        default: break
+        }
     }
 
     /// Every line, parsed in place (a `define` only sees the names above it).
@@ -1097,7 +1109,7 @@ public enum RuleParser {
         return lines.map { line in
             let isDefine = line.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("define")
             let parsed = parseLine(expandGroups(line, table: groups), defs: isDefine ? progressive : allDefs)
-            if case .define(let name, let when) = parsed { progressive[name, default: []].append(when) }
+            noteDefine(parsed, into: &progressive)
             return parsed
         }
     }
