@@ -131,6 +131,11 @@ eq("locked with no known end", S.glance({ ruleLockUntil: Infinity }, T0).left, n
 eq("waiting", S.glance({ waitingUntil: T0 + 120000 }, T0), { state: "waiting", word: "Waiting", tone: "orange", until: T0 + 120000, left: 120000 });
 eq("waiting for a partner (no time)", S.glance({ waiting: true }, T0).state, "waiting");
 eq("ended things are free", S.glance({ lockUntil: T0 - 1, sessionUntil: T0 }, T0).state, "free");
+var TT = { parsedRules: function (ls) { return ls.map(function (l) { return { action: l }; }); }, downtimeActive: function (rules, c) { return rules.some(function (r) { return r.action === "downtime"; }) && c.now < T0 + 1800000; } };
+self.FFSRules = { matches: function () { return false; } };
+eq("glance here: downtime ends in 30 m", (function () { var g = S.glanceHere(TT, ["downtime"], null, null, [], null, T0); return [g.state, g.left]; })(), ["locked", 1800000]);
+eq("glance here: a focus session", S.glanceHere(TT, [], null, { until: T0 + 600000, endAt: null }, [], null, T0).left, 600000);
+eq("glance here: waiting, a held change has no time", [S.glanceHere(TT, [], null, null, [{ applyAt: T0 + 60000 }, { applyAt: T0 + 5000 }], function (p) { return p.applyAt === T0 + 5000; }, T0).left, S.glanceHere(TT, [], null, null, [{ applyAt: T0 - 5 }], null, T0).left], [60000, null]);
 eq("firstOff", [S.firstOff(function (t) { return t < T0 + 150000; }, T0, 3600000, 60000), S.firstOff(function () { return false; }, T0, 1, 1), S.firstOff(function () { return true; }, T0, 120000, 60000)], [T0 + 180000, 0, Infinity]);
 
 print(n + " checks, " + fails + " failed");

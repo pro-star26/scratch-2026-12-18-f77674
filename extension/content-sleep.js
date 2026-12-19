@@ -92,13 +92,13 @@
 
     const wrap = el(
       "div",
-      "position:absolute;inset:0;background:#000;color:#fff;display:flex;flex-direction:column;" +
+      "position:absolute;inset:0;background:#111113;color:#f4f4f6;display:flex;flex-direction:column;" +
         "align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box;" +
         "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;visibility:visible;opacity:1;"
     );
-    titleEl = el("div", "font-size:28px;font-weight:500;margin-bottom:10px;", "Downtime");
-    subEl = el("div", "font-size:15px;color:rgba(255,255,255,.6);line-height:1.5;max-width:420px;");
-    countdownEl = el("div", "font-size:clamp(56px,14vw,96px);font-weight:200;font-variant-numeric:tabular-nums;line-height:1.1;margin-bottom:10px;");
+    titleEl = el("div", "font-size:17px;font-weight:600;margin-bottom:10px;", "Downtime");
+    subEl = el("div", "font-size:15px;color:#a4a4ab;line-height:1.45;max-width:420px;");
+    countdownEl = el("div", "font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2;margin-bottom:10px;");
     footEl = el(
       "div",
       "font-size:11px;color:rgba(255,255,255,.35);margin-top:28px;max-width:360px;line-height:1.5;",
@@ -109,6 +109,7 @@
     wrap.appendChild(subEl);
     wrap.appendChild(footEl);
     root.appendChild(wrap);
+    try { FFSLook.blockLook((k) => { wrap.style.background = k.bg; wrap.style.setProperty("--ffs-accent", k.accent); wrap.style.setProperty("--ffs-on-accent", k.onAccent); }); } catch (e) { /* suite dark */ }
   }
 
   function ensureOverlay() {

@@ -243,6 +243,30 @@
     }
     return { state: "free", word: "Free", tone: "muted", until: null, left: null };
   }
+  // The inputs of glance() for this browser: T = FFSRulesText, lines = the rule lines, lock = the "Lock everywhere"
+  // state, intent = the focus session, pending = waiting changes, held(p) = true while a partner holds one.
+  function glanceHere(T, lines, lock, intent, pending, held, nowMs) {
+    var rules = [];
+    try { rules = T.parsedRules(lines || []); } catch (e) { rules = []; }
+    var ctx = function (t) { return { now: t, host: "", path: "/", sleepActive: false, usageSeconds: function () { return 0; }, aiOut: false }; };
+    var down = function (t) { try { return T.downtimeActive(rules, ctx(t)); } catch (e) { return false; } };
+    var locks = rules.filter(function (r) { return r.action === "lock"; });
+    var ruleLock = function (t) {
+      if (!locks.length) return false;
+      var c = ctx(t); c.sleepActive = down(t);
+      return locks.some(function (r) { try { return FFSRules.matches(r.when, c); } catch (e) { return false; } });
+    };
+    var sEnd = intent ? Math.min(intent.until || 0, intent.endAt || Infinity) : 0;
+    var waits = (pending || []).filter(Boolean), dueTimes = waits.filter(function (p) { return !(held && held(p)); }).map(function (p) { return p.applyAt || 0; }).filter(function (t) { return t > nowMs; });
+    return glance({
+      lockUntil: lockedUntil(lock, nowMs),
+      ruleLockUntil: rules.some(function (r) { return r.action === "lock"; }) ? firstOff(ruleLock, nowMs, 86400000, 60000) : 0,
+      downtimeUntil: rules.some(function (r) { return r.action === "downtime"; }) ? firstOff(down, nowMs, 86400000, 60000) : 0,
+      sessionUntil: sEnd > nowMs ? sEnd : 0,
+      waitingUntil: dueTimes.length ? Math.min.apply(null, dueTimes) : 0,
+      waiting: waits.length > 0
+    }, nowMs);
+  }
   // the first moment (stepping by stepMs, up to horizonMs ahead) when isOn(t) is false; Infinity if never
   function firstOff(isOn, nowMs, horizonMs, stepMs) {
     if (!isOn(nowMs)) return 0;
@@ -356,7 +380,7 @@
     parseSettingsFile: parseSettingsFile, settingsFile: settingsFile, mergeDelays: mergeDelays, mergeSettings: mergeSettings,
     parseLock: parseLock, lockFile: lockFile, applyLock: applyLock, lockedUntil: lockedUntil, newLock: newLock, uuid: uuid,
     deviceFileName: deviceFileName, deviceFile: deviceFile, parseDevice: parseDevice, deviceRow: deviceRow, ago: ago,
-    glance: glance, firstOff: firstOff, myDays: myDays, weekAll: weekAll, cleanDays: cleanDays, dayKeyOf: dayKeyOf,
+    glance: glance, glanceHere: glanceHere, firstOff: firstOff, myDays: myDays, weekAll: weekAll, cleanDays: cleanDays, dayKeyOf: dayKeyOf,
     notifyWeakens: notifyWeakens, partnerWeakens: partnerWeakens, guardRules: guardRules,
     lockedNow: function (nowMs) { return lockedUntil(cachedLock, typeof nowMs === "number" ? nowMs : Date.now()); },
     _setCachedLock: function (s) { cachedLock = s; }

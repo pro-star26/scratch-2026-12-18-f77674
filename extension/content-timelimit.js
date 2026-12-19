@@ -86,18 +86,18 @@
     const root = host.attachShadow({ mode: "closed" });
     const wrap = el(
       "div",
-      "position:absolute;inset:0;background:#000;color:#fff;display:flex;flex-direction:column;" +
+      "position:absolute;inset:0;background:#111113;color:#f4f4f6;display:flex;flex-direction:column;" +
         "align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box;" +
         "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;visibility:visible;opacity:1;"
     );
-    titleEl = el("div", "font-size:28px;font-weight:500;margin-bottom:10px;", "Daily limit reached");
+    titleEl = el("div", "font-size:17px;font-weight:600;margin-bottom:10px;", "Daily limit reached");
     wrap.appendChild(titleEl);
     ruleEl = el("div", "font-size:12px;color:rgba(255,255,255,.45);margin-top:8px;max-width:420px;word-break:break-word;");
-    subEl = el("div", "font-size:15px;color:rgba(255,255,255,.6);line-height:1.5;max-width:420px;");
-    countdownEl = el("div", "font-size:clamp(56px,14vw,96px);font-weight:200;font-variant-numeric:tabular-nums;line-height:1.1;margin-bottom:10px;");
+    subEl = el("div", "font-size:15px;color:#a4a4ab;line-height:1.45;max-width:420px;");
+    countdownEl = el("div", "font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2;margin-bottom:10px;");
     const back = el(
       "button",
-      "margin-top:22px;padding:10px 18px;border-radius:8px;border:1px solid #35353a;background:#1f1f22;color:#fff;font-size:14px;cursor:pointer;",
+      "margin-top:22px;min-height:40px;padding:8px 18px;border-radius:10px;border:0;background:var(--ffs-accent,#4a9cff);color:var(--ffs-on-accent,#000);font-size:15px;font-weight:600;cursor:pointer;",
       "Go back"
     );
     back.type = "button";
@@ -109,6 +109,7 @@
     );
     [countdownEl, subEl, ruleEl, back, foot].forEach((n) => wrap.appendChild(n));
     root.appendChild(wrap);
+    try { FFSLook.blockLook((k) => { wrap.style.background = k.bg; wrap.style.setProperty("--ffs-accent", k.accent); wrap.style.setProperty("--ffs-on-accent", k.onAccent); }); } catch (e) { /* suite dark */ }
     setInterval(() => { if (host && host.isConnected) updateText(); }, 1000); // keeps the countdown live
   }
 

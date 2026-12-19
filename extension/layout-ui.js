@@ -170,7 +170,7 @@
     // ---- Today: the same sections, in the same order, as the Pixel app's Today (drawn by today-ui.js)
     const todayView = makeView("today", "Today", SUBTITLES.today);
     const todayBlocks = {};
-    ["devices", "status", "stats", "waiting", "time", "quick", "weekly"].forEach((id) => { todayBlocks[id] = block(todayView, id); });
+    ["hero", "devices", "status", "stats", "waiting", "time", "quick", "weekly"].forEach((id) => { todayBlocks[id] = block(todayView, id); });
 
     // ---- Rules
     const rules = makeView("rules", "Rules", SUBTITLES.rules);

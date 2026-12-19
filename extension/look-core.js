@@ -65,7 +65,11 @@ var FFSLook = (typeof FFSLook !== "undefined" && FFSLook) || (function () {
   function load(cb) {
     try { chrome.storage.local.get(KEY, function (o) { cb(normalize(o && o[KEY])); }); } catch (e) { cb(normalize(null)); }
   }
-  var api = { KEY: KEY, ACCENTS: ACCENTS, NAMES: NAMES, SIZES: SIZES, DEFAULTS: DEFAULTS, nearestAccent: nearestAccent, normalize: normalize, apply: apply, load: load, readable: readable };
+  // Block screens (SUITE-SPEC.md §8): the suite's dark background (pure black if chosen under Look) and the dark accent
+  function blockLook(cb) {
+    load(function (p) { var a = ACCENTS[p.accent][1]; cb({ bg: p.blackBlock ? "#000000" : "#111113", accent: a, onAccent: readable(a), muted: "#a4a4ab", line: "#35353a", surface: "#1f1f22" }); });
+  }
+  var api = { blockLook: blockLook, KEY: KEY, ACCENTS: ACCENTS, NAMES: NAMES, SIZES: SIZES, DEFAULTS: DEFAULTS, nearestAccent: nearestAccent, normalize: normalize, apply: apply, load: load, readable: readable };
   try { if (typeof self !== "undefined") self.FFSLook = api; } catch (e) { /* ignore */ }
   return api;
 })();

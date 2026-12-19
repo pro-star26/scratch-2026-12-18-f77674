@@ -64,7 +64,7 @@ form#search {
 #rff-block-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(10, 10, 10, 0.97);
+  background: #111113;
   color: #fff;
   z-index: 2147483647;
   display: flex;
@@ -88,16 +88,17 @@ form#search {
   line-height: 1.4;
 }
 #rff-block-overlay #rff-block-back {
-  background: #ff4500;
-  color: #fff;
+  background: #4a9cff;
+  color: #000;
+  font-weight: 600;
   border: none;
   padding: 11px 20px;
-  border-radius: 6px;
+  border-radius: 10px;
   font-size: 14px;
   cursor: pointer;
 }
 #rff-block-overlay #rff-block-back:hover {
-  background: #d93a00;
+  background: #3a8cef;
 }
 
 /* ---------- Debug report (open any page with #rff-debug) ---------- */

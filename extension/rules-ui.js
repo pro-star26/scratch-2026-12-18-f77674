@@ -1381,7 +1381,7 @@ function replayReasons(el, lines) {
 async function runSelfTest() {
   const out = document.getElementById("selftest-out");
   out.innerHTML = "";
-  const add = (state, text) => { const d = document.createElement("div"); d.className = "ffs-preview-line"; d.textContent = (state === "ok" ? "\u2713 " : state === "warn" ? "! " : "\u2717 ") + text; d.style.color = state === "ok" ? "" : state === "warn" ? "#a15c00" : "#b00020"; out.appendChild(d); };
+  const add = (state, text) => { const d = document.createElement("div"); d.className = "ffs-preview-line"; d.textContent = (state === "ok" ? "\u2713 " : state === "warn" ? "! " : "\u2717 ") + text; d.style.color = state === "ok" ? "" : state === "warn" ? "var(--orange, #9a5200)" : "var(--red, #c4231a)"; out.appendChild(d); };
   const lines = activeRuleLines();
   // 1. rules parse
   try {

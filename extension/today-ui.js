@@ -108,6 +108,24 @@
   }
 
   // ---------- sections
+  // The hero (SUITE-SPEC.md §8): status word in its colour (Free / Locked / Waiting), time left, and one primary
+  // button: Start focus when free, Lock everywhere otherwise. The toolbar badge shows the same state.
+  function hero(into, ctx) {
+    const S = window.FFSSuite; if (!S) return;
+    const held = (p) => { try { return typeof partnerCfg !== "undefined" && partnerCfg && !!FFSPartner.holdingReason(p, ctx.now, partnerCfg); } catch (e) { return false; } };
+    const g = S.glanceHere(T(), ctx.ls.filter((l) => !/^\s*#/.test(l)), ctx.st.ffs_lock_v1, ctx.st.ffs_intent, waitingList(), held, ctx.now);
+    const c = el("div", "ffs-hero2 " + g.tone);
+    const mid = el("div", "ffs-hero2-mid");
+    mid.appendChild(el("div", "ffs-hero2-word", g.word));
+    if (g.left !== null) mid.appendChild(el("div", "ffs-hero-left", FFSFormat.left(g.left)));
+    mid.appendChild(el("div", "ffs-hero2-sub", g.state === "free" ? "Nothing is locked or waiting." : g.state === "waiting" ? (g.left !== null ? "Until the next change applies." : "Waiting for partner.") : g.until ? "Until " + when(g.until, ctx.now) + "." : "No end in the next day."));
+    c.appendChild(mid);
+    const b = el("button", "ffs-primary", g.state === "free" ? "Start focus" : "Lock everywhere"); b.type = "button";
+    b.addEventListener("click", () => { if (g.state === "free") goto("rules/session"); else lockDialog(into, !!(ctx.st.ffs_gist_cfg && ctx.st.ffs_gist_cfg.token && ctx.st.ffs_gist_cfg.id)); });
+    c.appendChild(b);
+    into.appendChild(c);
+  }
+
   function status(into, ctx) {
     const { now, rules, ls, st } = ctx;
     const issues = [];
@@ -382,7 +400,7 @@
       let rules = [];
       try { rules = T().parsedRules(ls.filter((l) => !/^\s*#/.test(l))); } catch (e) { rules = []; }
       const ctx = { now, rules, ls, st, hist: st.ffs_history_v1 || {}, priv: await privateAllowed() };
-      const parts = { devices, status, stats, waiting, time, quick, weekly };
+      const parts = { hero, devices, status, stats, waiting, time, quick, weekly };
       Object.keys(parts).forEach((id) => {
         if (!slots[id]) return;
         // don't redraw a section while its dialog is open (the user is typing a reason)

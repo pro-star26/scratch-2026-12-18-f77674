@@ -50,7 +50,7 @@
     if (kind === "blocked") { try { chrome.runtime.sendMessage({ type: "ffs-strike", host: location.hostname, href: location.href }, () => { void chrome.runtime.lastError; }); } catch (e) { /* ignore */ } }
     const ov = document.createElement("div");
     ov.id = "ffs-intent-overlay";
-    ov.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;font-family:system-ui,sans-serif;";
+    ov.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:#111113;color:#f4f4f6;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;font-family:system-ui,sans-serif;";
     const inner = document.createElement("div");
     inner.style.cssText = "max-width:440px;";
     const mk = (css, text) => { const d = document.createElement("div"); d.style.cssText = css; d.textContent = text; return d; };
@@ -65,7 +65,7 @@
     const back = document.createElement("button");
     back.type = "button";
     back.textContent = "Go back";
-    back.style.cssText = "margin-top:22px;padding:10px 18px;border-radius:8px;border:1px solid #35353a;background:#1f1f22;color:#fff;font-size:14px;cursor:pointer;";
+    back.style.cssText = "margin-top:22px;padding:10px 18px;border-radius:10px;border:0;background:#1f1f22;color:#f4f4f6;font-size:15px;cursor:pointer;";
     back.addEventListener("click", () => { try { history.back(); } catch (e) { /* ignore */ } });
     inner.appendChild(back);
     if (kind === "failed") {

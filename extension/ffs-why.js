@@ -52,7 +52,8 @@ function ffsLockEnds(lines, now) {
 
 // "What happens next" on a block screen: which rule did it, how long loosening it would wait, whether
 // a removal is already counting down, and a way to open the settings. Read-only; never changes a rule.
-async function ffsBlockDetails(inner, ruleNote, beforeEl) {
+// leftEl (optional): where the block screen shows the time left, in title size.
+async function ffsBlockDetails(inner, ruleNote, beforeEl, leftEl) {
   try {
     if (!inner || inner.querySelector(".ffs-next-box")) return;
     const st = await chrome.storage.sync.get(["sites", "pending", "partner"]);
@@ -74,7 +75,12 @@ async function ffsBlockDetails(inner, ruleNote, beforeEl) {
     const rl = Array.isArray(rules.lines) ? rules.lines : [];
     const now = Date.now();
     const ends = ffsBlockEnds(note, rl, now, location.hostname, location.pathname);
-    if (ends) lines.unshift(ends.when ? "This block ends at " + ends.when + " (in " + ends.left + ")." : "This block has no end in the next 8 days.");
+    if (ends) lines.unshift(ends.when ? "This block ends at " + ends.when + "." : "This block has no end in the next 8 days.");
+    if (leftEl && ends && ends.at) {
+      leftEl.hidden = false;
+      const tick = () => { const ms = ends.at - Date.now(); leftEl.textContent = ms > 0 ? FFSFormat.left(ms) : "0 m"; };
+      tick(); setInterval(tick, 15000);
+    }
     const lk = ffsLockEnds(rl, now);
     if (lk) lines.push(lk.when ? "A lock is on, so a loosening can't even be started until " + lk.when + " (in " + lk.left + ")." : "A lock is on and has no end in the next 90 days, so a loosening can't be started.");
     const pt = st.partner;
@@ -82,11 +88,11 @@ async function ffsBlockDetails(inner, ruleNote, beforeEl) {
     if (!lines.length) return;
     const box = document.createElement("div");
     box.className = "ffs-next-box";
-    box.style.cssText = "margin:0 auto 14px;max-width:420px;text-align:left;font-size:13px;line-height:1.45;color:rgba(255,255,255,.75);border-left:3px solid #4a9cff;padding:2px 0 2px 10px;";
+    box.style.cssText = "margin:0 auto 14px;max-width:420px;text-align:left;font-size:13px;line-height:1.45;color:#a4a4ab;border-left:2px solid var(--ffs-accent, #4a9cff);padding:2px 0 2px 10px;";
     lines.forEach((t) => { const d = document.createElement("div"); d.textContent = t; box.appendChild(d); });
     const a = document.createElement("button");
     a.type = "button"; a.textContent = "Open settings";
-    a.style.cssText = "margin-top:6px;background:none;border:none;color:#4a9cff;text-decoration:underline;font-size:13px;cursor:pointer;padding:0;";
+    a.style.cssText = "margin-top:6px;background:none;border:none;color:var(--ffs-accent, #4a9cff);text-decoration:underline;font-size:13px;cursor:pointer;padding:0;";
     a.addEventListener("click", () => { try { chrome.runtime.sendMessage({ type: "ffs-open-settings" }, () => { void chrome.runtime.lastError; }); } catch (e) { /* ignore */ } });
     box.appendChild(a);
     if (beforeEl && beforeEl.parentNode === inner) inner.insertBefore(box, beforeEl); else inner.appendChild(box);
