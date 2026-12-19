@@ -120,7 +120,7 @@ internal fun MainActivity.commandState(s: Settings, command: String): Pair<Strin
     val lt = r.limitTarget
     if (r.action == "limit" && lt != null && r.minutes > 0) {
         val left = r.minutes * 60_000L - (usage[lt.key] ?: 0L)
-        return if (left <= 0L) "Blocking now" to cRed else (fmtMs(left + 59_999L) + " left") to cSecondary
+        return if (left <= 0L) "Blocking now" to cRed else (fmtMs(left) + " left") to cSecondary
     }
     return when (r.action) {
         "block", "hide" -> {

@@ -86,7 +86,7 @@ internal fun MainActivity.launcherApps(): List<Pair<String, String>> = try {
         .filter { it.first != packageName }.distinctBy { it.first }
 } catch (e: Throwable) { emptyList() }
 
-internal fun MainActivity.fmtMs(ms: Long): String { val m = ms / 60_000L; return if (m >= 60) "${m / 60} h ${m % 60} m" else "$m m" }
+internal fun MainActivity.fmtMs(ms: Long): String = Durations.format(ms)
 
 /** Foreground time per app since midnight, from Android's usage stats (needs Usage access). */
 internal fun MainActivity.screenTimeToday(): Map<String, Long> {

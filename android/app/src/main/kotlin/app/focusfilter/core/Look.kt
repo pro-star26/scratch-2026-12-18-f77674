@@ -45,11 +45,15 @@ object Look {
 
 /** The one duration and time formatter (SUITE-SPEC §8): `45 s`, `12 m`, `1 h 5 m`, `2 d 3 h`; times `21:30`. */
 object Durations {
-    /** The largest two units; a zero second unit is left out. Negative counts as 0. */
+    /**
+     * SUITE-SPEC §10, the same on all three tools: under a minute in seconds (a part second counts as one);
+     * otherwise rounded UP to whole minutes (12 m 5 s is `13 m`), then the largest two of d, h, m with a zero second
+     * unit left out. Negative counts as 0.
+     */
     fun format(ms: Long): String {
         val s = (ms.coerceAtLeast(0L) + 999L) / 1000L
         if (s < 60) return "$s s"
-        val m = s / 60
+        val m = (s + 59L) / 60L
         if (m < 60) return "$m m"
         val h = m / 60
         if (h < 24) return "$h h" + (m % 60).let { if (it == 0L) "" else " $it m" }
