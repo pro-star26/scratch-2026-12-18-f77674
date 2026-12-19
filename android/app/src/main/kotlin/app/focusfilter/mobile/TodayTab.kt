@@ -55,7 +55,7 @@ internal fun MainActivity.showSessionScreen(name: String) {
     col.addView(status)
     val mine = s0.rules.filter { l -> val x = l.lowercase(); !x.startsWith("#") && (x.contains("focus") || x.contains(name.lowercase())) }.take(6)
     if (mine.isNotEmpty()) {
-        col.addView(label("WHAT IT BLOCKS", 11f, cSecondary, true).apply { setPadding(0, dp(22), 0, dp(4)); letterSpacing = 0.08f })
+        col.addView(label("What it blocks", Look.CAPTION, cSecondary).apply { setPadding(0, dp(22), 0, dp(4)) })
         col.addView(label(mine.joinToString("\n"), 12f, cLabel).apply { typeface = Typeface.MONOSPACE; gravity = Gravity.CENTER })
     }
     val strict = s0.sessions[name]?.strict == true

@@ -258,6 +258,7 @@ class MainActivity : Activity() {
         i?.removeExtra("shortcut")
         when (what) {
             "why" -> showBlockLog()
+            "more" -> i?.getStringExtra("pkg")?.takeIf { it.isNotEmpty() }?.let { appDetails(it) } ?: showBlockLog()
             "search" -> showSearch()
             "downtime" -> goTab("rules", 1)
             "session" -> Store.get(this).sessions.entries.firstOrNull { it.value.endAt > Clock.now() }?.let { showSessionScreen(it.key) }

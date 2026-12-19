@@ -768,7 +768,15 @@ class GuardService : AccessibilityService() {
         blockPkg?.let { MediaEnforcer.silence(this, it) }
         // The "why did you open this?" prompt is for blocks you can see the reason for, not for the Firefox set-up screen.
         val ask: ((String) -> Unit)? = if (actions.isNotEmpty()) null else { choice -> BlockLog.addAnswer(this, blockPkg, choice) }
-        overlay.show(title, message, actions, ask, iconPkg = blockPkg, until = until)
+        val pkgForMore = blockPkg
+        // Ask for more time: opens this app on the blocked app's page, where asking to allow it waits the delay as usual.
+        val more: () -> Unit = {
+            try {
+                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    .putExtra("shortcut", "more").putExtra("pkg", pkgForMore ?: ""))
+            } catch (e: Throwable) { noteProblem("more", e) }
+        }
+        overlay.show(title, message, actions, ask, iconPkg = blockPkg, until = until, askMore = more)
     }
 
     /** Continue: leave the blocked section for Messages (Instagram) or a safe screen, not back into the video. */

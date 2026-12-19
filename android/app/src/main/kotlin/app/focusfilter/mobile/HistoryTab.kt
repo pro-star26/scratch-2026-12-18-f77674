@@ -174,9 +174,9 @@ internal fun MainActivity.appDetails(pkg: String) {
     col.addView(label("Screen time today: " + (if (used != null) fmtMs(used) else if (LockState.usageGranted(this)) "none" else "turn on usage access to see this"), 14f, cLabel).apply { setPadding(0, dp(14), 0, 0) })
     col.addView(label("Categories: " + (if (tags.isEmpty()) "none known (press Check my apps now)" else tags.joinToString(", ")), 14f, cSecondary).apply { setPadding(0, dp(6), 0, 0) })
     val mine = RuleText.parseAll(s.rules).filter { li -> (li.parsed as? RuleText.Parsed.RuleLine)?.rule?.targets?.any { it.pkg == pkg } == true }.map { it.line }
-    col.addView(label("RULES THAT NAME IT", 11f, cSecondary, true).apply { setPadding(0, dp(16), 0, dp(2)); letterSpacing = 0.08f })
+    col.addView(label("Rules that name it", Look.CAPTION, cSecondary).apply { setPadding(0, dp(16), 0, dp(2)) })
     col.addView(label(if (mine.isEmpty()) "None" else mine.joinToString("\n"), 13f, if (mine.isEmpty()) cSecondary else cLabel).apply { if (mine.isNotEmpty()) typeface = Typeface.MONOSPACE })
-    col.addView(label("RIGHT NOW", 11f, cSecondary, true).apply { setPadding(0, dp(16), 0, dp(2)); letterSpacing = 0.08f })
+    col.addView(label("Right now", Look.CAPTION, cSecondary).apply { setPadding(0, dp(16), 0, dp(2)) })
     col.addView(label(diagnose(pkg), 14f, cLabel))
     col.addView(label("In a rule: block $pkg when 22:00-07:00", 12f, cSecondary).apply { setPadding(0, dp(14), 0, 0) })
     AlertDialog.Builder(this, dialogTheme)
