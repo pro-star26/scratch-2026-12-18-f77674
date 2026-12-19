@@ -319,6 +319,8 @@
     var locked = d.locked && (!d.lockUntil || d.lockUntil > nowMs);
     var state = locked ? "locked" : d.downtime ? "downtime" : "fine";
     var status = locked ? "Locked" + (d.lockUntil ? " until " + hhmm(d.lockUntil) : "") : d.downtime ? "Downtime" : d.protection === "off" ? "Protection off" : d.protection === "warn" ? "Needs attention" : "Fine";
+    // SUITE-SPEC §10: each device's protection health shows on Today, also while it is locked or in downtime
+    if ((locked || d.downtime) && d.protection !== "ok") status += d.protection === "off" ? " · protection off" : " · needs attention";
     var seen = d.at === null ? "never seen" : stale ? "not seen for " + ago(age) : "last seen " + ago(age) + (age < 60000 ? "" : " ago");
     return { id: d.id, name: d.name + (d.id === selfId ? " (this browser)" : ""), kind: d.kind, state: stale ? "stale" : state, stale: stale, status: status, seen: seen, warn: d.protection !== "ok" };
   }

@@ -148,4 +148,9 @@ eq("glance here: a focus session", S.glanceHere(TT, [], null, { until: T0 + 6000
 eq("glance here: waiting, a held change has no time", [S.glanceHere(TT, [], null, null, [{ applyAt: T0 + 60000 }, { applyAt: T0 + 5000 }], function (p) { return p.applyAt === T0 + 5000; }, T0).left, S.glanceHere(TT, [], null, null, [{ applyAt: T0 - 5 }], null, T0).left], [60000, null]);
 eq("firstOff", [S.firstOff(function (t) { return t < T0 + 150000; }, T0, 3600000, 60000), S.firstOff(function () { return false; }, T0, 1, 1), S.firstOff(function () { return true; }, T0, 120000, 60000)], [T0 + 180000, 0, Infinity]);
 
+// protection health on Today (SUITE-SPEC §10): shown even while a device is locked
+var nowR = Date.now();
+eq("locked and needs attention", S.deviceRow({ id: "a", name: "Mac", kind: "mac", at: nowR, locked: true, lockUntil: null, downtime: false, protection: "warn" }, nowR, "b").status, "Locked · needs attention");
+eq("downtime and protection off", S.deviceRow({ id: "a", name: "Pixel", kind: "android", at: nowR, locked: false, downtime: true, protection: "off" }, nowR, "b").status, "Downtime · protection off");
+eq("fine is fine", S.deviceRow({ id: "a", name: "Pixel", kind: "android", at: nowR, locked: false, downtime: false, protection: "ok" }, nowR, "b").status, "Fine");
 print(n + " checks, " + fails + " failed");
