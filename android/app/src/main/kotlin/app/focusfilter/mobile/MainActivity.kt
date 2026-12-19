@@ -413,6 +413,53 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * The clean-day calendar (SUITE-SPEC §10): a month grid, clean days in green, others muted, today outlined. A screen
+     * reader hears one sentence for the whole grid ([Streaks.monthSummary]); each day's state is also said by its colour
+     * AND its shape (clean days are filled, loosened ones get a dot), so colour is never the only sign.
+     */
+    internal inner class MonthGridView(val grid: List<List<app.focusfilter.core.Streaks.Cell?>>, summary: String) : View(this@MainActivity) {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        init { contentDescription = summary; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES }
+        private val cell get() = (width - dp(32)) / 7f
+        override fun onMeasure(w: Int, h: Int) {
+            val width = View.MeasureSpec.getSize(w)
+            val c = (width - dp(32)) / 7f
+            setMeasuredDimension(width, (dp(26) + c * grid.size + dp(8)).toInt())
+        }
+        override fun onDraw(c: android.graphics.Canvas) {
+            val size = cell; val left = dp(16).toFloat(); val top = dp(26).toFloat()
+            val scale = resources.configuration.fontScale.coerceIn(0.85f, 1.6f)
+            paint.textAlign = android.graphics.Paint.Align.CENTER
+            paint.textSize = dp(11) * scale
+            paint.color = cSecondary
+            val first = java.time.DayOfWeek.MONDAY
+            for (i in 0 until 7) {
+                val name = first.plus(i.toLong()).getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault())
+                c.drawText(name, left + size * i + size / 2, dp(16).toFloat(), paint)
+            }
+            paint.textSize = dp(13) * scale
+            grid.forEachIndexed { row, week -> week.forEachIndexed { col, d ->
+                if (d == null) return@forEachIndexed
+                val cx = left + size * col + size / 2; val cy = top + size * row + size / 2
+                val r = size * 0.42f
+                paint.style = android.graphics.Paint.Style.FILL
+                when (d.state) {
+                    app.focusfilter.core.Streaks.Day.CLEAN -> { paint.color = cGreen; c.drawCircle(cx, cy, r, paint); paint.color = if (dark) 0xFF000000.toInt() else 0xFFFFFFFF.toInt() }
+                    app.focusfilter.core.Streaks.Day.LOOSENED -> { paint.color = cFill; c.drawCircle(cx, cy, r, paint); paint.color = cSecondary; c.drawCircle(cx, cy + r * 0.62f, dp(2).toFloat(), paint); paint.color = cLabel }
+                    app.focusfilter.core.Streaks.Day.NONE -> paint.color = cSecondary
+                }
+                val fm = paint.fontMetrics
+                c.drawText(d.day.toString(), cx, cy - (fm.ascent + fm.descent) / 2, paint)
+                if (d.today) {
+                    paint.style = android.graphics.Paint.Style.STROKE; paint.strokeWidth = dp(2).toFloat(); paint.color = cLabel
+                    c.drawCircle(cx, cy, r + dp(2), paint)
+                    paint.style = android.graphics.Paint.Style.FILL
+                }
+            } }
+        }
+    }
+
     internal fun tickLive() {
         for ((tv, f) in live) try { val x = f(); if (tv.text.toString() != x) tv.text = x } catch (e: Throwable) { }
     }
@@ -734,7 +781,7 @@ class MainActivity : Activity() {
         "downtime" to ("Rules: Downtime" to listOf("schedule" to "Schedule", "open" to "What stays open", "while" to "While it runs")),
         "apps" to ("Rules: Apps" to listOf("review" to "App review", "blocked" to "Blocked", "approved" to "Approved", "setup" to "Set up")),
         "protection" to ("Protection" to listOf("state" to "Checks", "phone" to "This device", "browser" to "Browsers", "partner" to "Partner", "harder" to "Making loosening harder")),
-        "history" to ("History" to listOf("numbers" to "Today's numbers", "alldevices" to "This week, all devices", "week" to "Last 7 days", "recent" to "Recent blocks", "checked" to "Who checked", "more" to "More")),
+        "history" to ("History" to listOf("numbers" to "Today's numbers", "calendar" to "Clean days", "alldevices" to "This week, all devices", "week" to "Last 7 days", "recent" to "Recent blocks", "checked" to "Who checked", "more" to "More")),
         "settings" to ("Settings" to listOf("look" to "Look", "sync" to "Sync", "ai" to "AI", "data" to "Data", "help" to "Help")),
         "tabs" to ("Tabs along the bottom" to pages)
     )

@@ -120,6 +120,7 @@ fun main() {
     partnerTests()
     warningTests()
     sessionTests()
+    monthGridTests()
     glanceTests()
     ruleCaseTests()
     syncTests()

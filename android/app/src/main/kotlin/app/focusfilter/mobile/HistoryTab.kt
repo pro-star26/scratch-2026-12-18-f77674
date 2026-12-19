@@ -49,6 +49,17 @@ internal fun MainActivity.pageHistory(s: Settings) {
             Triple("Days without loosening", st.current.toString(), "best ${st.best}") to (if (st.current > 0) cGreen else cLabel))
     }
 
+    // SUITE-SPEC §10: the clean-day calendar for this month.
+    section("calendar") {
+        val today = java.time.LocalDate.now()
+        val grid = Streaks.month(ReportStore.loosened(this), ReportStore.first(this, now), today.toEpochDay(), today.year, today.monthValue)
+        val monthName = today.month.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, java.util.Locale.getDefault()) + " " + today.year
+        header(getString(R.string.history_clean_days), monthName)
+        val cc = card()
+        cc.addView(MonthGridView(grid, Streaks.monthSummary(grid, monthName)))
+        cc.add(rowShell().apply { addView(label(getString(R.string.history_clean_days_key), Look.CAPTION, cSecondary)) })
+    }
+
     // SUITE-SPEC §9: every device's `days` added up, shown once two or more devices send them.
     section("alldevices") {
         val now = Clock.now()

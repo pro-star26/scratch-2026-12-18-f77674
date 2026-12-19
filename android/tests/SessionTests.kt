@@ -52,3 +52,19 @@ fun sessionTests() {
     check("breaks: the next one 25 m after the last ended", Engine.sweep(b1, now + 49 * 60_000L).sessions["deep"]?.breakUntil == now + 30 * 60_000L &&
         Engine.sweep(b1.copy(sessions = mapOf("deep" to Session(now + 90 * 60_000L, true, now + 30 * 60_000L))), now + 55 * 60_000L).sessions["deep"]?.breakUntil == now + 60 * 60_000L)
 }
+
+/** SUITE-SPEC §10: the clean-day month grid in History. */
+fun monthGridTests() {
+    val first = java.time.LocalDate.of(2026, 12, 3).toEpochDay()
+    val today = java.time.LocalDate.of(2026, 12, 19).toEpochDay()
+    val loose = setOf(java.time.LocalDate.of(2026, 12, 10).toEpochDay())
+    val g = Streaks.month(loose, first, today, 2026, 12)
+    check("month grid: weeks of seven, Monday first (1 Dec 2026 is a Tuesday)", g.all { it.size == 7 } && g[0][0] == null && g[0][1]?.day == 1)
+    val cells = g.flatten().filterNotNull()
+    check("month grid: every day of the month once", cells.map { it.day } == (1..31).toList())
+    check("month grid: before tracking and the future are muted", cells.first { it.day == 2 }.state == Streaks.Day.NONE && cells.first { it.day == 20 }.state == Streaks.Day.NONE)
+    check("month grid: a loosened day isn't clean", cells.first { it.day == 10 }.state == Streaks.Day.LOOSENED)
+    check("month grid: quiet days are clean, today included", cells.first { it.day == 11 }.state == Streaks.Day.CLEAN && cells.first { it.day == 19 }.let { it.today && it.state == Streaks.Day.CLEAN })
+    check("month grid: only today is outlined", cells.count { it.today } == 1)
+    check("month grid: what a screen reader says", Streaks.monthSummary(g, "December 2026") == "December 2026: 16 clean days of 17")
+}

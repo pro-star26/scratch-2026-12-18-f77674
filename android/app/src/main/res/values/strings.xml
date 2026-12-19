@@ -24,4 +24,6 @@
     <string name="partner_cancel_change">Cancel this change</string>
     <string name="partner_other_header">Waiting for the partner on other devices</string>
     <string name="warnings_channel">Warnings before locks, downtime, sessions and limits</string>
+    <string name="history_clean_days">Clean days</string>
+    <string name="history_clean_days_key">Green: nothing was loosened that day. A dot: something was. Today is circled.</string>
 </resources>
