@@ -538,13 +538,14 @@ object RuleText {
                             }
                             "break" -> {
                                 val bl = rest.getOrNull(i + 1) ?: fail("`break` needs a length, e.g. break 5m.")
-                                breakMin = parseDuration(bl, 15) ?: fail("\"$bl\" isn't a break length (use 5m, up to 15m).")
+                                breakMin = parseDuration(bl, 60) ?: fail("\"$bl\" isn't a break length (use 5m, up to 60m).")
                                 i++; mode = ""
                                 // `break 5m every 25m`: a break after every 25 minutes of the session, by itself.
                                 if (rest.getOrNull(i + 1)?.lowercase() == "every") {
                                     val ev = rest.getOrNull(i + 2) ?: fail("`every` needs a length, e.g. break 5m every 25m.")
                                     breakEvery = parseDuration(ev, 1440) ?: fail("\"$ev\" isn't a length (use 25m).")
-                                    if (breakEvery < 10) fail("Breaks can come every 10 minutes at most often.")
+                                    // Same limits as the Mac (every 5 m at most often), so a synced line always loads here.
+                                    if (breakEvery < 5) fail("Breaks can come every 5 minutes at most often.")
                                     i += 2
                                 }
                             }
@@ -554,6 +555,8 @@ object RuleText {
                         }
                         i++
                     }
+                    // A break taken by hand stays short (up to 15 m); breaks that come by themselves may be up to 60 m, as on the Mac.
+                    if (breakMin > 15 && breakEvery == 0) fail("A break taken by hand can be up to 15m. Longer breaks need `every`, e.g. break 30m every 60m.")
                     if (breakMin > 0 && breakEvery == 0 && !strict) fail("`break` only makes sense in a strict session (an ordinary one can be ended without it).")
                     if (startMin >= 0 && cal != null) fail("A session starts at a time or by the calendar, not both.")
                     val bt = if (blockT.isEmpty()) null else parseTargets(blockT, "session … block")
