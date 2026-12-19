@@ -49,11 +49,11 @@ struct HistoryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HelpText("Every change to your rules, newest first. Undo puts the lines back; putting back something stricter is instant, putting back something looser waits the Rules delay like any other change.")
-            if !message.isEmpty { Text(message).font(.callout).foregroundColor(Theme.orange) }
+            if !message.isEmpty { Text(message).font(Theme.body).foregroundColor(Theme.orange) }
             List(entries) { entry in
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.summary).font(.body)
+                        Text(entry.summary).font(Theme.body)
                         HelpText("\(entry.at.formatted(date: .abbreviated, time: .shortened)) - \(entry.source)\(entry.undone ? " - undone" : "")")
                     }
                     Spacer()
@@ -104,13 +104,13 @@ struct StatsView: View {
             if let report = report {
                 VStack(alignment: .leading, spacing: 18) {
                     summary(report)
-                    Text("Minutes per day").font(.headline)
+                    Text("Minutes per day").font(Theme.headline)
                     Chart(report.days, id: \.day) { day in
                         BarMark(x: .value("Day", String(day.day.suffix(5))), y: .value("Minutes", day.minutes))
                     }
                     .frame(height: 160)
                     if !report.apps.isEmpty {
-                        Text("Where the week went (this week and last)").font(.headline)
+                        Text("Where the week went (this week and last)").font(Theme.headline)
                         let top = Array(report.apps.prefix(8))
                         Chart {
                             ForEach(top, id: \.name) { app in
@@ -125,7 +125,7 @@ struct StatsView: View {
                         .frame(height: CGFloat(top.count) * 46 + 40)
                     }
                     if !report.goals.isEmpty {
-                        Text("Goals").font(.headline)
+                        Text("Goals").font(Theme.headline)
                         ForEach(report.goals, id: \.label) { goal in
                             HStack {
                                 Image(systemName: goal.met ? "checkmark.circle.fill" : "xmark.circle.fill")
@@ -137,7 +137,7 @@ struct StatsView: View {
                         }
                     }
                     if !report.intents.isEmpty {
-                        Text("What you opened things for").font(.headline)
+                        Text("What you opened things for").font(Theme.headline)
                         Chart(report.intents, id: \.app) { stat in
                             BarMark(x: .value("Sessions", stat.sessions), y: .value("App", stat.app))
                         }
@@ -179,8 +179,8 @@ struct StatsView: View {
 
     private func stat(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading) {
-            Text(value).font(.title2).bold()
-            Text(label).font(.caption).foregroundColor(Theme.muted)
+            Text(value).font(Theme.title).bold()
+            Text(label).font(Theme.caption).foregroundColor(Theme.muted)
         }
     }
 
@@ -209,16 +209,16 @@ struct PartnerView: View {
                 HelpText("A partner password is held by someone else. With it set, every change that loosens Focus Filter Suite needs the password as well as the delay: the delay runs first, then the change waits for your partner to type it. Making things stricter never needs it.")
                 if !message.isEmpty { Text(message).foregroundColor(Theme.orange) }
                 if !info.isSet {
-                    Text("Set it with your partner next to you, and don't keep a note of it.").font(.headline)
+                    Text("Set it with your partner next to you, and don't keep a note of it.").font(Theme.headline)
                     SecureField("Password", text: $password)
                     SecureField("Again", text: $confirm)
                     TextField("Partner's email (optional, for your weekly report)", text: $email)
                     Button("Set the partner password") { set(currentPassword: "") }
                         .disabled(password.count < 4 || password != confirm)
                 } else {
-                    Text("A partner password is set.").font(.headline)
+                    Text("A partner password is set.").font(Theme.headline)
                     if !info.waitingForPartner.isEmpty {
-                        Text("Waiting for the partner to approve:").font(.headline)
+                        Text("Waiting for the partner to approve:").font(Theme.headline)
                         ForEach(info.waitingForPartner) { change in
                             HStack {
                                 Text(change.summary)
@@ -231,7 +231,7 @@ struct PartnerView: View {
                     if let address = info.email {
                         Button("Email my weekly report to \(address)") { emailReport(address) }
                     }
-                    Text("Change it (needs the current one)").font(.headline)
+                    Text("Change it (needs the current one)").font(Theme.headline)
                     SecureField("Current password", text: $current)
                     SecureField("New password", text: $password)
                     SecureField("New password again", text: $confirm)
@@ -321,7 +321,7 @@ struct LocalAIView: View {
                 Text("Local, Claude only if it is off").tag(false)
                 Text("Local first, Claude when unsure").tag(true)
             }
-            .pickerStyle(.segmented).labelsHidden().disabled(!enabled)
+            .pickerStyle(.radioGroup).horizontalRadioGroupLayout().labelsHidden().disabled(!enabled)
             if !message.isEmpty { Text(message).foregroundColor(Theme.orange) }
             HStack {
                 Button("Check connection") { check() }

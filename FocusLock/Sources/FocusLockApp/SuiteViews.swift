@@ -7,18 +7,144 @@ private func onMainThread(_ work: @escaping () -> Void) {
     if Thread.isMainThread { work() } else { DispatchQueue.main.async(execute: work) }
 }
 
+/// 24-hour `21:30`, with the weekday in front when it isn't today.
 private func clock(_ date: Date) -> String {
+    if Calendar.current.isDateInToday(date) { return SuiteFormat.time(date) }
     let f = DateFormatter()
-    f.dateFormat = Calendar.current.isDateInToday(date) ? "HH:mm" : "EEE HH:mm"
-    return f.string(from: date)
+    f.dateFormat = "EEE"
+    return f.string(from: date) + " " + SuiteFormat.time(date)
 }
 
-private func span(_ seconds: TimeInterval) -> String {
-    let minutes = Int(max(0, seconds) / 60)
-    if minutes < 1 { return "less than a minute" }
-    if minutes < 60 { return "\(minutes) min" }
-    if minutes < 48 * 60 { return "\(minutes / 60) h" + (minutes % 60 == 0 || minutes >= 600 ? "" : " \(minutes % 60) min") }
-    return "\(minutes / (24 * 60)) days"
+private func span(_ seconds: TimeInterval) -> String { SuiteFormat.duration(seconds) }
+
+// MARK: - Today hero (SUITE-SPEC.md §8)
+
+/// The three states at a glance, the same everywhere: free (muted), locked (red), waiting (orange).
+enum GlanceState: Equatable {
+    case free, locked, waiting
+
+    static func of(_ status: EngineStatus?) -> GlanceState {
+        guard let s = status else { return .free }
+        if s.isLocked { return .locked }
+        return s.pending.isEmpty ? .free : .waiting
+    }
+
+    var word: String { self == .locked ? "Locked" : self == .waiting ? "Waiting" : "Free" }
+    var color: Color { self == .locked ? Theme.red : self == .waiting ? Theme.orange : Theme.muted }
+}
+
+/// One card at the top of Today: the status word in its colour, time left, and one primary button.
+struct TodayHero: View {
+    @ObservedObject var model: SettingsModel
+    @State private var lockOpen = false
+    @State private var newSession = false
+    @State private var syncOn = false
+
+    private var state: GlanceState { GlanceState.of(model.status) }
+
+    private var timeLeft: String? {
+        guard let s = model.status else { return nil }
+        switch state {
+        case .locked: return [s.timerRemaining, s.scheduleEndsIn].compactMap { $0 }.max().map { SuiteFormat.duration($0) + " left" }
+        case .waiting:
+            let soonest = s.pending.filter { $0.awaitingPartner != true }.map { $0.remaining }.min()
+            return soonest.map { SuiteFormat.appliesIn($0) } ?? SuiteFormat.waitingForPartner
+        case .free:
+            if let ends = s.focusSessions?.compactMap({ $0.endsAt }).max() { return "Focus until " + clock(ends) }
+            return nil
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(model.status == nil ? "Offline" : state.word).font(Theme.title).foregroundColor(state.color)
+                if let left = timeLeft { Text(left).font(Theme.mono).foregroundColor(Theme.text) }
+                if !model.statusDetail.isEmpty { Text(model.statusDetail).font(Theme.caption).foregroundColor(Theme.muted) }
+            }
+            Spacer(minLength: 8)
+            if state == .free {
+                Button("Start focus") { startFocus() }.buttonStyle(.borderedProminent).controlSize(.large)
+            } else {
+                Button("Lock everywhere") { lockOpen = true }.buttonStyle(.borderedProminent).controlSize(.large)
+            }
+        }
+        .disabled(model.status == nil)
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Theme.cardRadius).fill(Theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).stroke(Theme.line))
+        .sheet(isPresented: $lockOpen) { LockEverywhereSheet(model: model, syncOn: syncOn) {} }
+        .sheet(isPresented: $newSession) { NewSessionSheet(model: model) }
+        .onAppear {
+            model.daemon.request("syncInfo", as: SyncInfo.self) { result in
+                onMainThread { if case .success(let info) = result { syncOn = info.enabled } }
+            }
+        }
+    }
+
+    /// Starts the first focus session written under Rules, or opens the editor to write one.
+    private func startFocus() {
+        guard let session = model.status?.focusSessions?.first(where: { $0.endsAt == nil }) else { newSession = true; return }
+        model.daemon.request("startSession", body: ["name": session.name], as: EngineStatus.self) { result in
+            onMainThread {
+                switch result {
+                case .success(let status): model.status = status
+                case .failure(let error): model.flash(String(describing: error), error: true)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - History: this week, all devices (SUITE-SPEC.md §9)
+
+struct WeekAcrossDevicesCard: View {
+    @ObservedObject var model: SettingsModel
+    @StateObject private var store = SyncInfoStore()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("This week, all devices").font(Theme.headline)
+            if let info = store.info, info.enabled, !info.devices.isEmpty {
+                let week = WeekAcrossDevices.build(info.devices, today: Self.dayKey(info.now))
+                FlowRow(spacing: 24) {
+                    stat(SuiteFormat.minutes(week.total.focusMinutes), "focus")
+                    stat("\(week.total.blocked)", "blocked")
+                    stat(SuiteFormat.minutes(week.total.limitedMinutes), "on limited apps")
+                }
+                ForEach(week.rows) { row in
+                    HStack {
+                        Text(row.name).lineLimit(1)
+                        Spacer()
+                        Text("\(SuiteFormat.minutes(row.total.focusMinutes)) focus, \(row.total.blocked) blocked, \(SuiteFormat.minutes(row.total.limitedMinutes)) limited")
+                            .font(Theme.mono).foregroundColor(Theme.muted)
+                    }
+                }
+            } else {
+                Text("Set up sync to add up your devices.").foregroundColor(Theme.muted)
+                Button("Set up sync") { model.section = .settings; model.settingsPage = .sync }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Theme.cardRadius).fill(Theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).stroke(Theme.line))
+        .onAppear { store.start(model.daemon) }
+        .onDisappear { store.stop() }
+    }
+
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(value).font(Theme.headline).monospacedDigit()
+            Text(label).font(Theme.caption).foregroundColor(Theme.muted)
+        }
+    }
+
+    static func dayKey(_ date: Date) -> String {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
 }
 
 // MARK: - Today: all devices (SUITE-SPEC.md §6)
@@ -52,7 +178,7 @@ struct DevicesCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("All devices").font(.headline)
+                Text("All devices").font(Theme.headline)
                 Spacer()
                 Button {
                     lockOpen = true
@@ -67,7 +193,7 @@ struct DevicesCard: View {
                     DeviceRow(device: device, now: info.now, isThisMac: device.id == info.deviceID)
                 }
                 if info.devices.isEmpty { Text("No device has written to the gist yet.").foregroundColor(Theme.muted) }
-                if let error = info.lastError { Label(error, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundColor(Theme.orange) }
+                if let error = info.lastError { Label(error, systemImage: "exclamationmark.triangle.fill").font(Theme.caption).foregroundColor(Theme.orange) }
             } else {
                 HStack {
                     Text("Set up sync to see your phone and browsers here.").foregroundColor(Theme.muted)
@@ -76,8 +202,8 @@ struct DevicesCard: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line))
+        .background(RoundedRectangle(cornerRadius: Theme.cardRadius).fill(Theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).stroke(Theme.line))
         .onAppear { store.start(model.daemon) }
         .onDisappear { store.stop() }
         .sheet(isPresented: $lockOpen) {
@@ -118,11 +244,11 @@ struct DeviceRow: View {
             Image(systemName: icon).frame(width: 20).foregroundColor(stale ? Theme.muted : Theme.text)
             VStack(alignment: .leading, spacing: 1) {
                 Text(device.name + (isThisMac ? " (this Mac)" : "")).fontWeight(.medium).lineLimit(1)
-                Text(device.app).font(.caption).foregroundColor(Theme.muted).lineLimit(1)
+                Text(device.app).font(Theme.caption).foregroundColor(Theme.muted).lineLimit(1)
             }
             Spacer(minLength: 8)
             Text(state.0).foregroundColor(stale ? Theme.muted : state.1).lineLimit(1).fixedSize()
-            Text(lastSeen).font(.caption).foregroundColor(Theme.muted).frame(minWidth: 110, alignment: .trailing).fixedSize()
+            Text(lastSeen).font(Theme.caption).foregroundColor(Theme.muted).frame(minWidth: 110, alignment: .trailing).fixedSize()
         }
     }
 
@@ -146,7 +272,7 @@ struct LockEverywhereSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Lock everywhere").font(.title3).bold()
+            Text("Lock everywhere").font(Theme.headline).bold()
             HelpText(syncOn
                      ? "Locks this Mac and every device that syncs through your gist until the time below. It can't be ended early, on any device: deleting the file doesn't unlock."
                      : "Locks this Mac now. Sync isn't set up, so your other devices won't hear about it (Settings > Sync).")
@@ -160,8 +286,8 @@ struct LockEverywhereSheet: View {
             .fixedSize()
             TextField("Why (optional, shown on your devices)", text: $reason)
             Text("Until about \(clock(Date().addingTimeInterval(TimeInterval(minutes * 60)))). Save your work first: this Mac locks full screen.")
-                .font(.caption).foregroundColor(Theme.orange)
-            if !message.isEmpty { Text(message).font(.caption).foregroundColor(Theme.red) }
+                .font(Theme.caption).foregroundColor(Theme.orange)
+            if !message.isEmpty { Text(message).font(Theme.caption).foregroundColor(Theme.red) }
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -203,26 +329,27 @@ struct FocusSessionsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Focus sessions").font(.headline)
+                Text("Focus sessions").font(Theme.headline)
                 Spacer()
-                Button("New session...") { newOpen = true }.fixedSize().disabled(model.status == nil)
+                if !sessions.isEmpty { Button("New session...") { newOpen = true }.fixedSize().disabled(model.status == nil) }
             }
             if sessions.isEmpty {
-                HelpText("A focus session blocks what you name for a set time once you start it. Make one with New session, or write `session deep 50m block app:Steam, reddit.com` under Rules.")
+                Text("No focus sessions yet.").foregroundColor(Theme.muted)
+                Button("Add session") { newOpen = true }.disabled(model.status == nil)
             }
             ForEach(sessions) { session in
                 FlowRow(spacing: 8) {
                     Image(systemName: session.endsAt != nil ? "timer" : "play.circle")
                         .foregroundColor(session.endsAt != nil ? Theme.accent : Theme.muted)
                     Text(session.name).fontWeight(.medium)
-                    Text(RuleParser.formatDuration(session.minutes) + (session.strict ? ", strict" : "")).foregroundColor(Theme.muted)
-                    if !session.blocks.isEmpty { Text("blocks " + session.blocks).font(.caption).foregroundColor(Theme.muted).lineLimit(1) }
+                    Text(SuiteFormat.minutes(session.minutes) + (session.strict ? ", strict" : "")).foregroundColor(Theme.muted)
+                    if !session.blocks.isEmpty { Text("blocks " + session.blocks).font(Theme.caption).foregroundColor(Theme.muted).lineLimit(1) }
                     if let ends = session.endsAt {
                         Text("until " + clock(ends)).foregroundColor(Theme.accent)
                         if session.strict {
-                            Text("can't be ended early").font(.caption).foregroundColor(Theme.muted)
+                            Text("can't be ended early").font(Theme.caption).foregroundColor(Theme.muted)
                         } else if session.endingEarly {
-                            Text("ending early after your delay").font(.caption).foregroundColor(Theme.orange)
+                            Text("ending early after your delay").font(Theme.caption).foregroundColor(Theme.orange)
                         } else {
                             Button("End early...") { end(session) }.controlSize(.small)
                         }
@@ -280,24 +407,27 @@ struct NewSessionSheet: View {
     }
 
     private var problem: String? {
-        if case .error(let message)? = RuleParser.parseAll([line]).first { return message }
-        return nil
+        switch RuleParser.parseAll([line]).first {
+        case .error(let message)?: return message
+        case .elsewhere(let other)?: return other.label
+        default: return nil
+        }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("New focus session").font(.title3).bold()
+            Text("New focus session").font(Theme.headline).bold()
             TextField("Name (one word, like deep or study)", text: $name)
-            MinutesField("Length (minutes)", value: $minutes, presets: [25, 50, 90])
+            MinutesField("Length (minutes)", value: $minutes, presets: [])
             TextField("Block (apps and websites, like app:Steam, reddit.com)", text: $blocks)
             Toggle("Strict: can't be ended early, and nothing that loosens can be started while it runs", isOn: $strict)
             GroupBox {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(line).font(.system(.body, design: .monospaced)).textSelection(.enabled)
+                    Text(line).font(Theme.mono).textSelection(.enabled)
                     if let problem = problem {
-                        Label(problem, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundColor(Theme.orange)
+                        Label(problem, systemImage: "exclamationmark.triangle.fill").font(Theme.caption).foregroundColor(Theme.orange)
                     } else {
-                        Text("Adding it is instant. Start it from Today whenever you like.").font(.caption).foregroundColor(Theme.muted)
+                        Text("Adding it is instant. Start it from Today whenever you like.").font(Theme.caption).foregroundColor(Theme.muted)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -323,7 +453,7 @@ struct StreakCard: View {
     var body: some View {
         if let streak = model.status?.streak {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Streak").font(.headline)
+                Text("Streak").font(Theme.headline)
                 FlowRow(spacing: 24) {
                     stat("\(streak.current)", streak.current == 1 ? "day without loosening" : "days without loosening")
                     stat("\(streak.best)", "best so far")
@@ -337,8 +467,8 @@ struct StreakCard: View {
 
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(value).font(.title2.weight(.semibold)).monospacedDigit()
-            Text(label).font(.caption).foregroundColor(Theme.muted)
+            Text(value).font(Theme.title).monospacedDigit()
+            Text(label).font(Theme.caption).foregroundColor(Theme.muted)
         }
     }
 }
@@ -355,17 +485,17 @@ struct SyncSettingsView: View {
 
     var body: some View {
         Form {
-            Section("Sync with your other devices") {
+            HeaderSection("Sync with your other devices") {
                 HelpText("Uses the same private GitHub gist and token as the browser extension and the Pixel app. Locks and longer delays arrive at once; anything looser waits out this Mac's own delay, and the gist can never end a lock.")
                 if let info = store.info {
                     LabeledContent("Sync") {
                         Text(info.enabled ? (info.disablePending ? "on (turning off after your delay)" : "on") : "off")
                             .foregroundColor(info.enabled ? Theme.green : Theme.muted)
                     }
-                    if let id = info.gistID { LabeledContent("Gist") { Text(id).textSelection(.enabled).font(.system(.body, design: .monospaced)) } }
+                    if let id = info.gistID { LabeledContent("Gist") { Text(id).textSelection(.enabled).font(Theme.mono) } }
                     if let last = info.lastSync { LabeledContent("Last synced") { Text(clock(last)) } }
-                    if let device = info.deviceID { LabeledContent("This Mac in the gist") { Text(DeviceRecord.fileName(device)).font(.system(.caption, design: .monospaced)) } }
-                    if let error = info.lastError { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundColor(Theme.orange).font(.caption) }
+                    if let device = info.deviceID { LabeledContent("This Mac in the gist") { Text(DeviceRecord.fileName(device)).font(Theme.mono) } }
+                    if let error = info.lastError { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundColor(Theme.orange).font(Theme.caption) }
                 }
             }
             Section(store.info?.hasCredentials == true ? "Change the token" : "Set it up") {
@@ -379,9 +509,9 @@ struct SyncSettingsView: View {
                     Button("Sync now") { syncNow() }.disabled(working || store.info?.enabled != true)
                     Button("Turn sync off...") { turnOff() }.disabled(working || store.info?.enabled != true || store.info?.disablePending == true)
                 }
-                if !message.isEmpty { Text(message).font(.caption).foregroundColor(Theme.orange) }
+                if !message.isEmpty { Text(message).font(Theme.caption).foregroundColor(Theme.orange) }
             }
-            Section("Follow a shared rules file") {
+            HeaderSection("Follow a shared rules file") {
                 HelpText("Or, without a token: paste the raw link to someone's focus-rules.json and it is read every 30 minutes (rules only, no devices or locks).")
                 Button("Follow a shared link...") { model.onAction?("gist") }.fixedSize().disabled(model.status == nil)
             }
@@ -443,21 +573,21 @@ struct DataSettingsView: View {
 
     var body: some View {
         Form {
-            Section("Settings backup") {
+            HeaderSection("Settings backup") {
                 HelpText("Export saves your rules, delays and protected extensions to a file. Import only adds: it never removes or loosens anything, and a shorter delay in the file still waits. The AI key is not included.")
                 FlowRow {
                     Button("Export settings...") { model.exportSettings() }.disabled(!reachable)
                     Button("Import settings...") { model.importSettings() }.disabled(!reachable)
                 }
             }
-            Section("Your rules as a shared file") {
+            HeaderSection("Your rules as a shared file") {
                 HelpText("focus-rules.json is the format the browser extension and the Pixel app read too.")
                 FlowRow {
                     Button("Export focus-rules.json...") { model.onAction?("export") }.disabled(!reachable)
                     Button("Import focus-rules.json...") { model.onAction?("import-rules") }.disabled(!reachable)
                 }
             }
-            Section("Records") {
+            HeaderSection("Records") {
                 FlowRow {
                     Button("Weekly report...") { model.onShowReport?() }.disabled(!reachable)
                     Button("Why was this blocked?...") { model.onShowBlockLog?() }.disabled(!reachable)
@@ -478,7 +608,7 @@ struct ThisDeviceView: View {
 
     var body: some View {
         Form {
-            Section("This Mac") {
+            HeaderSection("This Mac") {
                 Toggle("Keep Focus Filter Suite's own files locked down", isOn: Binding(
                     get: { model.status?.protectionOn ?? true },
                     set: { model.setProtection($0) }
@@ -491,7 +621,7 @@ struct ThisDeviceView: View {
                         .disabled(!reachable || isLocked || model.status?.pendingUninstall != nil)
                 }
             }
-            Section("Waiting changes") {
+            HeaderSection("Waiting changes") {
                 WaitingBox(model: model, areas: LockArea.tabs)
                 if (model.status?.pending ?? []).isEmpty { Text("Nothing is waiting.").foregroundColor(Theme.muted) }
             }
@@ -508,11 +638,11 @@ struct LooseningHarderView: View {
 
     var body: some View {
         Form {
-            Section("The delay") {
+            HeaderSection("The delay") {
                 WaitingBox(model: model, areas: [.rules])
                 DelayBar(model: model, area: .rules, what: "removing a rule, or adding an allow, unblock or uncheck rule")
             }
-            Section("More friction") {
+            HeaderSection("More friction") {
                 row("No loosening at set times", "A `lock` line: while it holds, nothing that loosens can be started, and with `pause` waiting changes stand still.") {
                     model.section = .rules; model.showNewRule = true
                 }
@@ -550,7 +680,7 @@ struct SharingSections: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Divider().padding(.vertical, 6)
-            Text("Share rules").font(.headline)
+            Text("Share rules").font(Theme.headline)
             HelpText("Bring rules in from the browser extension or a file, or send yours out. Anything that loosens your rules waits out your delay, like any other change.")
             FlowRow {
                 Button("Import from the browser extension...") { model.onAction?("import-extension") }

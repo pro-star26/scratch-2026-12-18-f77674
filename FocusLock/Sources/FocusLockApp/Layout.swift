@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import FocusLockCore
 
 /// Help under a control: one plain sentence, and the rest behind "More" (SUITE-SPEC.md §2).
 struct HelpText: View {
@@ -11,42 +12,24 @@ struct HelpText: View {
         (first, rest) = HelpText.split(text)
     }
 
-    /// The first sentence, and everything after it. A sentence ends at ". ", "? " or "! " (not inside `code`).
-    static func split(_ text: String) -> (String, String) {
-        let chars = Array(text)
-        var inCode = false
-        var i = 0
-        while i < chars.count - 1 {
-            if chars[i] == "`" { inCode.toggle() }
-            if !inCode, ".?!".contains(chars[i]), chars[i + 1] == " ",
-               // not "e.g. " or "i.e. ", and not a number like "1. "
-               !(i >= 3 && String(chars[(i - 3)...i]).lowercased().hasSuffix("e.g.")),
-               !(i >= 3 && String(chars[(i - 3)...i]).lowercased().hasSuffix("i.e.")) {
-                let head = String(chars[...i]).trimmingCharacters(in: .whitespaces)
-                let tail = String(chars[(i + 1)...]).trimmingCharacters(in: .whitespaces)
-                return (head, tail)
-            }
-            i += 1
-        }
-        return (text, "")
-    }
+    static func split(_ text: String) -> (String, String) { HelpRule.split(text) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(.init(first))
-                .font(.caption)
+                .font(Theme.caption)
                 .foregroundColor(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             if !rest.isEmpty {
                 if open {
                     Text(.init(rest))
-                        .font(.caption)
+                        .font(Theme.caption)
                         .foregroundColor(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Button(open ? "Less" : "More") { open.toggle() }
                     .buttonStyle(.link)
-                    .font(.caption)
+                    .font(Theme.caption)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -88,6 +71,24 @@ struct FlowRow: Layout {
             view.place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: ProposedViewSize(size))
             x += size.width + spacing
             lineHeight = max(lineHeight, size.height)
+        }
+    }
+}
+#endif
+#if os(macOS)
+/// A form section with the suite's header: sentence case, caption size, muted, never all caps (SUITE-SPEC.md §8).
+struct HeaderSection<Content: View>: View {
+    let title: String
+    let content: Content
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+    var body: some View {
+        Section {
+            content
+        } header: {
+            Text(title).font(Theme.caption).foregroundColor(Theme.muted).textCase(nil)
         }
     }
 }

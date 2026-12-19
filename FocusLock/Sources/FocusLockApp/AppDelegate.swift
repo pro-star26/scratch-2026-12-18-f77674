@@ -37,6 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppearanceChoice.apply(UserDefaults.standard.string(forKey: "appearance") ?? AppearanceChoice.system.rawValue)
+        toast.onShow = { [weak self] text in self?.model.flash(text, error: false) }
+        toast.onNotify = { [weak self] title, message in self?.notifier.notify(title: title, message: message) }
         // Only one copy should run. If another is already up (for example the login agent's copy),
         // ask it to show its settings window and quit this one.
         let myPID = ProcessInfo.processInfo.processIdentifier
@@ -524,8 +526,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let notify = WarningPreferences.notifications(defaults)
         for warning in warnings where !shownWarnings.contains(warning.key) {
             shownWarnings.insert(warning.key)
-            toast.show(title: warning.title, message: warning.message)
-            if notify { notifier.notify(title: warning.title, message: warning.message) }
+            toast.show(title: warning.title, message: warning.message, notify: notify)
         }
         if shownWarnings.count > 300 { shownWarnings.removeAll() }
     }
@@ -579,7 +580,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func updateStatusIcon(_ state: MenuBarIcon.State) {
         guard statusIconState != state, let button = statusItem?.button else { return }
         statusIconState = state
-        button.image = MenuBarIcon.image(state)     // a template image: follows the menu bar's light / dark look
+        button.image = MenuBarIcon.image(state)     // a template image, tinted with the state's colour
+        button.contentTintColor = MenuBarIcon.tint(state)
         button.imagePosition = .imageOnly
         button.title = ""
         button.toolTip = MenuBarIcon.description(state)
@@ -630,8 +632,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             for change in waiting.prefix(3) {
                 let line = NSMenuItem(
                     title: change.awaitingPartner == true
-                        ? "\(change.summary) - waiting for your partner"
-                        : "\(change.summary) - \(OverlayController.format(change.remaining))",
+                        ? "\(change.summary) - \(SuiteFormat.waitingForPartner)"
+                        : "\(change.summary) - \(SuiteFormat.appliesIn(change.remaining))",
                     action: nil, keyEquivalent: ""
                 )
                 line.isEnabled = false

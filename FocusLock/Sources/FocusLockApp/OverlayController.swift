@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import FocusLockCore
 
 final class OverlayWindow: NSWindow {
     // Borderless windows refuse key status by default, which would stop the button working.
@@ -7,17 +8,33 @@ final class OverlayWindow: NSWindow {
     override var canBecomeMain: Bool { true }
 }
 
-/// Full-screen black cover on every display, shown for "full lock". The controls live on the
-/// first screen only. There is no unlock button: a running lock cannot be ended early.
+/// Where the block screen's look is chosen (Settings > Look).
+enum BlockScreenStyle {
+    static let blackKey = "blockScreenPureBlack"
+    /// The suite's dark background #111113, or pure black when chosen under Look.
+    static var background: NSColor {
+        UserDefaults.standard.bool(forKey: blackKey) ? .black : Theme.hex(0x111113)
+    }
+}
+
+/// The block screen for a full lock (SUITE-SPEC.md §8), on every display; the controls are on the first screen.
+/// Centred: icon, "This Mac is blocked", the reason, time left in title size with tabular digits, then Why, and one
+/// quiet link "Ask for more time" when the lock is downtime (a loosening request that waits the delay as usual).
+/// A running timer lock can't be ended early, so it has no link. There is no "Go back": with the whole Mac locked
+/// there is nothing to go back to.
 final class OverlayController: NSObject {
     private var windows: [OverlayWindow] = []
-    private let titleLabel = NSTextField(labelWithString: "Locked")
-    private let countdownLabel = NSTextField(labelWithString: "--:--")
-    private let reasonLabel = NSTextField(labelWithString: "")
+    private let iconView = NSImageView()
+    private let titleLabel = NSTextField(labelWithString: "This Mac is blocked")
+    private let countdownLabel = NSTextField(labelWithString: "")
+    private let reasonLabel = NSTextField(wrappingLabelWithString: "")
+    private let whyLabel = NSTextField(wrappingLabelWithString: "")
     private let errorLabel = NSTextField(labelWithString: "")
-    private let endButton = NSButton(title: "End downtime early...", target: nil, action: nil)
+    private let whyButton = NSButton(title: "Why", target: nil, action: nil)
+    private let endButton = NSButton(title: "Ask for more time", target: nil, action: nil)
     private let cancelEndButton = NSButton(title: "Cancel", target: nil, action: nil)
     private let endLabel = NSTextField(labelWithString: "")
+    private var why = ""
 
     /// Set by the app: ask the daemon to end the downtime / cancel that request.
     var onEndDowntime: (() -> Void)?
@@ -25,19 +42,40 @@ final class OverlayController: NSObject {
 
     var isVisible: Bool { !windows.isEmpty }
 
+    private static let white = Theme.hex(0xF4F4F6)
+    private static let muted = Theme.hex(0xA4A4AB)
+
     override init() {
         super.init()
-        titleLabel.font = .systemFont(ofSize: 28, weight: .medium)
-        titleLabel.textColor = .white
-        countdownLabel.font = .monospacedDigitSystemFont(ofSize: 96, weight: .ultraLight)
-        countdownLabel.textColor = .white
-        reasonLabel.font = .systemFont(ofSize: 15)
-        reasonLabel.textColor = NSColor.white.withAlphaComponent(0.6)
+        iconView.image = NSImage(named: NSImage.applicationIconName)
+        iconView.imageScaling = .scaleProportionallyUpOrDown
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+        iconView.widthAnchor.constraint(equalToConstant: 64).isActive = true
+        iconView.heightAnchor.constraint(equalToConstant: 64).isActive = true
+        titleLabel.font = .systemFont(ofSize: 17, weight: .semibold)      // headline
+        titleLabel.textColor = Self.white
+        reasonLabel.font = .systemFont(ofSize: 15)                         // body, muted
+        reasonLabel.textColor = Self.muted
+        reasonLabel.alignment = .center
+        reasonLabel.preferredMaxLayoutWidth = 420
+        countdownLabel.font = .monospacedDigitSystemFont(ofSize: 28, weight: .semibold)   // title, tabular digits
+        countdownLabel.textColor = Self.white
+        whyLabel.font = .systemFont(ofSize: 13)
+        whyLabel.textColor = Self.muted
+        whyLabel.alignment = .center
+        whyLabel.preferredMaxLayoutWidth = 420
+        whyLabel.isHidden = true
         errorLabel.font = .systemFont(ofSize: 13)
-        errorLabel.textColor = Theme.ns.red
-        endLabel.font = .systemFont(ofSize: 15)
-        endLabel.textColor = NSColor.white.withAlphaComponent(0.8)
-        endButton.bezelStyle = .rounded
+        errorLabel.textColor = Theme.hex(0xFF6961)
+        endLabel.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular)
+        endLabel.textColor = Theme.hex(0xFFA53D)                           // waiting: orange
+        whyButton.bezelStyle = .rounded
+        whyButton.target = self
+        whyButton.action = #selector(whyTapped)
+        endButton.isBordered = false
+        endButton.attributedTitle = NSAttributedString(string: "Ask for more time", attributes: [
+            .foregroundColor: Self.muted, .font: NSFont.systemFont(ofSize: 13), .underlineStyle: NSUnderlineStyle.single.rawValue,
+        ])
         endButton.target = self
         endButton.action = #selector(endTapped)
         cancelEndButton.bezelStyle = .rounded
@@ -48,6 +86,10 @@ final class OverlayController: NSObject {
         endLabel.isHidden = true
     }
 
+    @objc private func whyTapped() {
+        whyLabel.stringValue = why
+        whyLabel.isHidden.toggle()
+    }
     @objc private func endTapped() { onEndDowntime?() }
     @objc private func cancelTapped() { onCancelEnd?() }
 
@@ -88,14 +130,17 @@ final class OverlayController: NSObject {
     /// `canEnd`: only downtime (a schedule) is running, so it can be asked to end early.
     /// `endWaiting`: seconds left of the delay of a request that has been made, if any.
     func update(remaining: TimeInterval?, reason: String, canEnd: Bool = false, endWaiting: TimeInterval? = nil) {
-        countdownLabel.stringValue = remaining.map(Self.format) ?? "--:--"
-        reasonLabel.stringValue = reason
+        countdownLabel.stringValue = remaining.map { SuiteFormat.duration($0) + " left" } ?? ""
+        reasonLabel.stringValue = Self.plainReason(reason)
+        why = canEnd
+            ? "Downtime from your schedule. Asking for more time is a loosening, so it waits your delay like any other."
+            : "A lock that was started on purpose. It can't be ended early, on this Mac or through sync."
         let waiting = endWaiting != nil
         endButton.isHidden = !(canEnd && !waiting)
         cancelEndButton.isHidden = !waiting
         endLabel.isHidden = !waiting
         if let left = endWaiting {
-            endLabel.stringValue = "Downtime ends early in \(Self.format(left))"
+            endLabel.stringValue = SuiteFormat.appliesIn(left)
         }
     }
 
@@ -104,12 +149,13 @@ final class OverlayController: NSObject {
         errorLabel.stringValue = message
     }
 
-    static func format(_ seconds: TimeInterval) -> String {
-        let total = max(0, Int(seconds.rounded(.up)))
-        let h = total / 3600
-        let m = (total % 3600) / 60
-        let s = total % 60
-        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%02d:%02d", m, s)
+    static func format(_ seconds: TimeInterval) -> String { SuiteFormat.duration(seconds) }
+
+    /// The engine's reason without its internal prefixes ("rule: ...").
+    static func plainReason(_ reason: String) -> String {
+        var text = reason
+        if text.hasPrefix("rule:") { text = "Rule: " + text.dropFirst(5).trimmingCharacters(in: .whitespaces) }
+        return text.isEmpty ? "Everything is blocked until the time below." : text
     }
 
     // MARK: - Private
@@ -121,7 +167,7 @@ final class OverlayController: NSObject {
         for (index, screen) in NSScreen.screens.enumerated() {
             let window = OverlayWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
             window.level = .screenSaver
-            window.backgroundColor = .black
+            window.backgroundColor = BlockScreenStyle.background
             window.isOpaque = true
             window.hasShadow = false
             window.isReleasedWhenClosed = false
@@ -138,10 +184,11 @@ final class OverlayController: NSObject {
     }
 
     private func install(controlsIn container: NSView) {
-        let stack = NSStackView(views: [titleLabel, countdownLabel, reasonLabel, endButton, endLabel, cancelEndButton, errorLabel])
+        let stack = NSStackView(views: [iconView, titleLabel, reasonLabel, countdownLabel, whyButton, whyLabel, endButton, endLabel, cancelEndButton, errorLabel])
         stack.orientation = .vertical
         stack.alignment = .centerX
-        stack.spacing = 14
+        stack.spacing = 12
+        stack.setCustomSpacing(20, after: countdownLabel)
         stack.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(stack)
         NSLayoutConstraint.activate([

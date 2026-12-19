@@ -4,10 +4,14 @@ import SwiftUI
 import UniformTypeIdentifiers
 import FocusLockCore
 
+/// The one status message at the bottom of the window (SUITE-SPEC.md §8): at most one action, Undo or Cancel.
 struct Banner: Identifiable, Equatable {
     let id = UUID()
     let text: String
     let isError: Bool
+    var actionTitle: String? = nil
+    var action: (() -> Void)? = nil
+    static func == (a: Banner, b: Banner) -> Bool { a.id == b.id }
 }
 
 /// Everything the settings window shows and does. All of it runs on the main thread.
@@ -109,7 +113,7 @@ final class SettingsModel: ObservableObject {
         guard let s = status else { return "Can't reach the Focus Filter Suite service" }
         if s.isLocked {
             let left = [s.timerRemaining, s.scheduleEndsIn].compactMap { $0 }.max()
-            return "Locked" + (left.map { " - \(OverlayController.format($0)) left" } ?? "")
+            return "Locked" + (left.map { " - \(SuiteFormat.duration($0)) left" } ?? "")
         }
         return "Not locked"
     }
@@ -873,10 +877,11 @@ final class SettingsModel: ObservableObject {
 
     // MARK: - Banner
 
-    func flash(_ text: String, error: Bool) {
-        let shown = Banner(text: text, isError: error)
+    /// Shows a message in the bottom bar. `cancel` adds a Cancel button (for a change that just started waiting).
+    func flash(_ text: String, error: Bool, cancel: (() -> Void)? = nil) {
+        let shown = Banner(text: text, isError: error, actionTitle: cancel == nil ? nil : "Cancel", action: cancel)
         banner = shown
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + (cancel == nil ? 6 : 12)) { [weak self] in
             if self?.banner?.id == shown.id { self?.banner = nil }
         }
     }

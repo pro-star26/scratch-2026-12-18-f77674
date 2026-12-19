@@ -1,8 +1,9 @@
 #if os(macOS)
 import AppKit
 
-/// The menu-bar padlock. A template image (black + alpha, `isTemplate`), so macOS tints it for a light or dark menu
-/// bar and for the highlighted state. 18 pt square and drawn as vectors, so it is sharp at 1x and @2x (and any scale).
+/// The menu-bar padlock. A template image (black + alpha, `isTemplate`) tinted with the suite's three states
+/// (SUITE-SPEC.md §8): free muted, locked red, waiting orange. 18 pt square and drawn as vectors, so it is sharp at
+/// 1x and @2x (and any scale).
 enum MenuBarIcon {
     enum State: Equatable {
         /// Nothing locked, nothing waiting: an open padlock.
@@ -32,11 +33,20 @@ enum MenuBarIcon {
         return image
     }
 
+    /// free (muted), locked (red), waiting (orange): the same three states on every app.
+    static func tint(_ state: State) -> NSColor {
+        switch state {
+        case .unlocked: return Theme.ns.muted
+        case .locked: return Theme.ns.red
+        case .waiting: return Theme.ns.orange
+        }
+    }
+
     static func description(_ state: State) -> String {
         switch state {
-        case .unlocked: return "Focus Filter Suite"
+        case .unlocked: return "Focus Filter Suite: free"
         case .locked: return "Focus Filter Suite: locked"
-        case .waiting: return "Focus Filter Suite: a change is waiting"
+        case .waiting: return "Focus Filter Suite: waiting"
         }
     }
 

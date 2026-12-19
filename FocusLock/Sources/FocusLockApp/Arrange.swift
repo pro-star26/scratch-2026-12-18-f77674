@@ -94,7 +94,7 @@ struct LocalModelWarning: View {
                 }
                 URLSession.shared.dataTask(with: url) { _, response, _ in
                     DispatchQueue.main.async {
-                        message = response != nil ? "" : "The local model isn't running. With an API key saved, AI checks are going to Claude, which costs money; without one they are off. Focus Filter Suite is trying to start it; if this stays, check that Ollama is installed."
+                        message = response != nil ? "" : "The local model isn't running, so AI checks go to Claude (with a key) or are off. If this stays, check that Ollama is installed."
                     }
                 }.resume()
             }
@@ -111,18 +111,18 @@ struct AIAnswersCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let a = answers, a.local + a.claude > 0 {
-                Text("Who checked, last 7 days").font(.headline)
+                Text("Who checked, last 7 days").font(Theme.headline)
                 HStack(spacing: 24) {
                     figure(a.local, "local model (free)")
                     figure(a.claude, "Claude (costs money)")
                 }
                 if let saved = a.saved, a.local > 0 {
                     Text(saved < 0.01 ? "Local saved under 1c (estimate)" : String(format: "Local saved about $%.2f (estimate)", saved))
-                        .font(.caption).foregroundColor(Theme.muted)
+                        .font(Theme.caption).foregroundColor(Theme.muted)
                 }
                 if let who = a.lastWho, let at = a.lastAt {
                     Text("Last check: " + (who == "local" ? "local model" : "Claude") + " at " + at.formatted(date: .omitted, time: .shortened))
-                        .font(.caption).foregroundColor(Theme.muted)
+                        .font(Theme.caption).foregroundColor(Theme.muted)
                 }
             }
         }
@@ -132,8 +132,8 @@ struct AIAnswersCard: View {
 
     private func figure(_ number: Int, _ what: String) -> some View {
         VStack(alignment: .leading) {
-            Text("\(number)").font(.title2).bold()
-            Text(what).font(.caption).foregroundColor(Theme.muted)
+            Text("\(number)").font(Theme.title).bold()
+            Text(what).font(Theme.caption).foregroundColor(Theme.muted)
         }
     }
 

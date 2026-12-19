@@ -5,45 +5,59 @@ import FocusLockCore
 
 // MARK: - Window root
 
-struct OfflineBanner: View {
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundColor(Theme.orange)
-            Text("Can't reach the Focus Filter Suite background service. Locks and settings won't work until it is running.")
-                .font(.callout)
-            Spacer()
-        }
-        .padding(10)
-        .background(Theme.orange.opacity(0.15))
-    }
-}
-
+/// The window's one status bar, at the bottom (SUITE-SPEC.md §8). It shows, in this order: the service being
+/// unreachable, the latest message (with at most one action, Undo or Cancel), or unsaved changes with Save. There are
+/// no other toasts or notice bars.
 struct SaveBar: View {
     @ObservedObject var model: SettingsModel
 
+    static func shows(_ model: SettingsModel) -> Bool { model.status == nil || model.banner != nil || model.isDirty }
+
     var body: some View {
         HStack(spacing: 12) {
-            if let banner = model.banner {
-                Text(banner.text)
-                    .foregroundColor(banner.isError ? Theme.red : Theme.muted)
+            if model.status == nil {
+                Circle().fill(Theme.orange).frame(width: 8, height: 8)
+                Text("Can't reach the background service, so locks and settings won't work.").foregroundColor(Theme.text)
+                Spacer()
+            } else if let banner = model.banner {
+                Text(banner.text).foregroundColor(banner.isError ? Theme.red : Theme.text).lineLimit(2)
+                Spacer()
+                if let title = banner.actionTitle, let action = banner.action {
+                    Button(title) { action(); model.banner = nil }
+                }
             } else if model.isDirty {
-                Text("You have unsaved changes")
-                    .foregroundColor(Color.secondary)
-            }
-            Spacer()
-            if model.isDirty {
+                Text("Unsaved changes").foregroundColor(Theme.text)
+                Spacer()
                 Button("Revert") { model.revert() }
-                Button("Save...") { model.save() }
-                    .keyboardShortcut(.defaultAction)
+                Button("Save...") { model.save() }.keyboardShortcut(.defaultAction)
             }
         }
+        .font(Theme.body)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+        .background(Theme.surface)
     }
 }
 
 // MARK: - Small shared controls
+
+/// An empty list (SUITE-SPEC.md §8): one sentence and one button that opens the matching editor. No templates.
+struct EmptyState: View {
+    let text: String
+    let button: String?
+    let action: () -> Void
+    init(_ text: String, button: String?, action: @escaping () -> Void) {
+        self.text = text; self.button = button; self.action = action
+    }
+    var body: some View {
+        VStack(spacing: 10) {
+            Text(text).foregroundColor(Theme.muted)
+            if let button = button { Button(button, action: action) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(20)
+    }
+}
 
 struct MinutesField: View {
     let title: String
@@ -88,12 +102,12 @@ struct PendingTag: View {
         if let change = change {
             HStack(spacing: 6) {
                 Image(systemName: "clock")
-                Text("\(verb) in \(OverlayController.format(change.remaining))")
+                Text(SuiteFormat.appliesIn(change.remaining))
                     .monospacedDigit()
                 Button("Cancel") { model.cancelChange(change.id) }
                     .controlSize(.small)
             }
-            .font(.caption)
+            .font(Theme.caption)
             .foregroundColor(Theme.orange)
         }
     }
@@ -115,20 +129,20 @@ struct WaitingBox: View {
         if !changes.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Waiting for the delay")
-                    .font(.caption.weight(.semibold))
+                    .font(Theme.caption.weight(.semibold))
                     .foregroundColor(Theme.muted)
                 ForEach(changes) { change in
                     HStack {
                         Image(systemName: "clock")
                         Text(change.summary)
                         Spacer()
-                        Text(OverlayController.format(change.remaining))
+                        Text(SuiteFormat.appliesIn(change.remaining))
                             .monospacedDigit()
                             .foregroundColor(Theme.orange)
                         Button("Cancel") { model.cancelChange(change.id) }
                             .controlSize(.small)
                     }
-                    .font(.callout)
+                    .font(Theme.body)
                 }
             }
             .padding(12)
@@ -155,7 +169,7 @@ struct PausedRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                 if let subtitle = subtitle {
-                    Text(subtitle).font(.caption).foregroundColor(Theme.muted)
+                    Text(subtitle).font(Theme.caption).foregroundColor(Theme.muted)
                 }
             }
             Spacer()
@@ -182,7 +196,7 @@ struct PausedBox<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Paused - not blocking anything. Restore is instant.")
-                .font(.caption)
+                .font(Theme.caption)
                 .foregroundColor(Theme.muted)
             content
         }
@@ -282,10 +296,10 @@ struct DownloadGuardEditor: View {
                 .disabled(!hasKey && !saved.enabled)
             HelpText("When yt-dlp starts, Focus Filter Suite pauses it, looks the video up, and asks the AI whether it is in one of the categories below. If it is, the download is stopped; if not, it carries on. A download that can't be checked (no key, offline, a batch file, a search) is stopped. Only the video's title, channel and description are sent.")
 
-            Text("Categories to block").font(.subheadline.weight(.semibold))
+            Text("Categories to block").font(Theme.caption.weight(.semibold))
             if saved.rules.isEmpty && saved.ghosts.isEmpty {
                 Text("None yet. Add what you don't want to download, in plain words.")
-                    .font(.caption)
+                    .font(Theme.caption)
                     .foregroundColor(Theme.muted)
             }
             ForEach(saved.rules, id: \.self) { rule in
@@ -294,8 +308,8 @@ struct DownloadGuardEditor: View {
                     Text(rule)
                     Spacer()
                     if let waiting = waitingDeactivation(rule) {
-                        Text("Deactivating in \(OverlayController.format(waiting.remaining))")
-                            .font(.caption)
+                        Text(SuiteFormat.appliesIn(waiting.remaining))
+                            .font(Theme.caption)
                             .monospacedDigit()
                             .foregroundColor(Theme.orange)
                         Button("Keep") { model.cancelChange(waiting.id) }.controlSize(.small)
@@ -312,7 +326,7 @@ struct DownloadGuardEditor: View {
                 HStack(spacing: 8) {
                     Image(systemName: "circle.dashed").foregroundColor(Theme.muted)
                     Text(ghost).foregroundColor(Theme.muted)
-                    Text("not checked").font(.caption).foregroundColor(Theme.muted)
+                    Text("not checked").font(Theme.caption).foregroundColor(Theme.muted)
                     Spacer()
                     Button("Activate") {
                         model.updateDownloadGuard(DownloadGuardUpdate(addRules: [ghost]))
@@ -336,7 +350,7 @@ struct DownloadGuardEditor: View {
             }
             HelpText("Adding or re-activating a category is instant. Deactivating one waits the download delay, then it stays here greyed out so you can switch it back on. A deactivated category can be deleted.")
 
-            Text("When it applies").font(.subheadline.weight(.semibold))
+            Text("When it applies").font(Theme.caption.weight(.semibold))
             if windows.isEmpty {
                 HelpText("All the time. Add a schedule to check downloads only at set times (that waits the download delay). It always applies during a lock.")
             }
@@ -451,7 +465,7 @@ struct LockSections: View {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(model.statusHeadline)
-                        .font(.title2.weight(.semibold))
+                        .font(Theme.title)
                     if !model.statusDetail.isEmpty {
                         Text(model.statusDetail)
                             .foregroundColor(Theme.muted)
@@ -460,14 +474,14 @@ struct LockSections: View {
                 .padding(.vertical, 4)
             }
 
-            Section("Waiting changes") {
+            HeaderSection("Waiting changes") {
                 if let pending = model.status?.pending, !pending.isEmpty {
                     ForEach(pending) { change in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(change.summary)
-                                Text("In \(OverlayController.format(change.remaining))")
-                                    .font(.caption)
+                                Text(SuiteFormat.appliesIn(change.remaining))
+                                    .font(Theme.caption)
                                     .foregroundColor(Theme.muted)
                             }
                             Spacer()
@@ -481,7 +495,7 @@ struct LockSections: View {
                 HelpText("Anything that makes Focus Filter Suite stricter happens straight away. Anything that makes it looser (removing a schedule, app, website or protected extension, shortening the delay, uninstalling) waits for the delay of the tab it belongs to (set at the bottom of each tab, none by default). Cancelling a waiting change is instant.")
             }
 
-            Section("Settings backup") {
+            HeaderSection("Settings backup") {
                 HelpText("Export saves your schedules, apps, websites, extensions, per-item schedules and delays to a file. Import adds what is in a file to what you already have: it never removes or changes anything. A shorter delay in the file still waits for its delay. The AI key and AI settings are not included.")
                 FlowRow {
                     Button("Export settings...") { model.exportSettings() }
@@ -491,13 +505,13 @@ struct LockSections: View {
                 }
             }
 
-            Section("Protection") {
+            HeaderSection("Protection") {
                 Toggle("Keep Focus Filter Suite's own files locked down all the time", isOn: Binding(
                     get: { model.status?.protectionOn ?? true },
                     set: { model.setProtection($0) }
                 ))
                 .disabled(!reachable)
-                HelpText("On: Focus Filter Suite's files can't be deleted or changed, even by an administrator, and a second background service restarts Focus Filter Suite if it is stopped. That holds all the time, and always during a lock. Turning it on is instant. Turning it off is a looser change: it waits the longest delay of all the tabs (\(model.longestDelayText)). Removing Focus Filter Suite works the same way: ask below and it happens after that delay, if nothing is locked then.")
+                HelpText("On: its files can't be deleted or changed, even by an administrator, and a second service restarts it if stopped. That holds all the time, and always during a lock. Turning it on is instant. Turning it off is a looser change: it waits the longest delay of all the tabs (\(model.longestDelayText)). Removing Focus Filter Suite works the same way: ask below and it happens after that delay, if nothing is locked then.")
                 Button("Show recent tamper events") { model.showEvents() }
                     .disabled(!reachable)
                 Button("Uninstall Focus Filter Suite...") { model.uninstall() }
@@ -527,18 +541,7 @@ struct SchedulesTab: View {
     var body: some View {
         VStack(spacing: 0) {
             if model.draft.schedules.isEmpty {
-                VStack(spacing: 8) {
-                    Image(systemName: "calendar.badge.clock")
-                        .font(.system(size: 34))
-                        .foregroundColor(Theme.muted)
-                    Text("No schedules yet")
-                        .font(.headline)
-                    Text("Add a downtime window, like every night from 22:00 to 07:00, and Focus Filter Suite locks by itself.")
-                        .multilineTextAlignment(.center)
-                        .foregroundColor(Theme.muted)
-                        .frame(maxWidth: 360)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                EmptyState("No schedules yet.", button: "Add schedule") { editing = model.newSchedule() }
             } else {
                 List {
                     ForEach(model.draft.schedules) { schedule in
@@ -557,7 +560,7 @@ struct SchedulesTab: View {
                 }
                 Spacer()
                 Text("Schedules lock the apps and websites you chose. Press Save to apply changes.")
-                    .font(.caption)
+                    .font(Theme.caption)
                     .foregroundColor(Theme.muted)
             }
             .padding(12)
@@ -584,7 +587,7 @@ struct ScheduleSections: View {
 
     var body: some View {
         Group {
-            Section("Schedules") {
+            HeaderSection("Schedules") {
                 if model.draft.schedules.isEmpty {
                     Text("No schedules yet. Add a downtime window, like every night from 22:00 to 07:00, and Focus Filter Suite locks by itself.")
                         .foregroundColor(Theme.muted)
@@ -596,7 +599,7 @@ struct ScheduleSections: View {
                     Button { editing = model.newSchedule() } label: { Label("Add schedule", systemImage: "plus") }
                     Spacer()
                     Text("Schedules lock the apps and websites you chose. Press Save to apply changes.")
-                        .font(.caption).foregroundColor(Theme.muted)
+                        .font(Theme.caption).foregroundColor(Theme.muted)
                 }
                 WaitingBox(model: model, areas: [.schedules])
                 DelayBar(model: model, area: .schedules, what: "removing or loosening a schedule")
@@ -632,9 +635,9 @@ struct ScheduleRow: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(schedule.name)
-                    .font(.headline)
+                    .font(Theme.headline)
                 Text(summary)
-                    .font(.callout)
+                    .font(Theme.body)
                     .foregroundColor(Theme.muted)
                 PendingTag(model: model, verb: "Loosening", change: model.pendingChange { action in
                     switch action {
@@ -707,7 +710,7 @@ struct ScheduleEditor: View {
                 Section {
                     TextField("Name", text: $schedule.name)
                 }
-                Section("Days") {
+                HeaderSection("Days") {
                     HStack(spacing: 6) {
                         ForEach(ScheduleText.weekdayOrder, id: \.self) { day in
                             Toggle(ScheduleText.shortNames[day] ?? "", isOn: dayBinding(day))
@@ -721,7 +724,7 @@ struct ScheduleEditor: View {
                     }
                     .controlSize(.small)
                 }
-                Section("Time") {
+                HeaderSection("Time") {
                     DatePicker("Start", selection: timeBinding(\.startMinute), displayedComponents: .hourAndMinute)
                     DatePicker("End", selection: timeBinding(\.endMinute), displayedComponents: .hourAndMinute)
                     if schedule.startMinute == schedule.endMinute {
@@ -732,7 +735,7 @@ struct ScheduleEditor: View {
                             .foregroundColor(Theme.muted)
                     }
                     Text("Time zone: \(schedule.timeZoneID)")
-                        .font(.caption)
+                        .font(Theme.caption)
                         .foregroundColor(Theme.muted)
                 }
             }
@@ -782,7 +785,7 @@ struct ItemWindowsSection: View {
         VStack(alignment: .leading, spacing: 4) {
             if windows.isEmpty {
                 Text(note)
-                    .font(.caption)
+                    .font(Theme.caption)
                     .foregroundColor(Theme.muted)
             }
             ForEach(windows) { window in
@@ -795,7 +798,7 @@ struct ItemWindowsSection: View {
                         .labelsHidden()
                         .controlSize(.small)
                         Text(ItemSchedules.describe(window))
-                            .font(.caption)
+                            .font(Theme.caption)
                             .opacity(window.schedule.enabled ? 1 : 0.55)
                         Spacer()
                         Button("Edit") { editing = window }
@@ -880,18 +883,7 @@ struct AppsTab: View {
     var body: some View {
         VStack(spacing: 0) {
             if model.draft.blockedApps.isEmpty {
-                VStack(spacing: 8) {
-                    Image(systemName: "square.grid.2x2")
-                        .font(.system(size: 34))
-                        .foregroundColor(Theme.muted)
-                    Text("No apps blocked")
-                        .font(.headline)
-                    Text("Add the apps you want closed during a lock, like games or chat apps.")
-                        .multilineTextAlignment(.center)
-                        .foregroundColor(Theme.muted)
-                        .frame(maxWidth: 360)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                EmptyState("No apps blocked yet.", button: "Add app") { model.chooseApps() }
             } else {
                 List {
                     ForEach(model.draft.blockedApps, id: \.self) { app in
@@ -900,9 +892,9 @@ struct AppsTab: View {
                                 .frame(width: 28, height: 28)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(app.displayName)
-                                    .font(.headline)
+                                    .font(Theme.headline)
                                 Text(subtitle(app))
-                                    .font(.caption)
+                                    .font(Theme.caption)
                                     .foregroundColor(Theme.muted)
                                 PendingTag(model: model, verb: "Unblocking",
                                            change: model.pendingChange { $0 == .removeApp(app) })
@@ -992,14 +984,14 @@ struct ExtensionsTab: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Keep a browser extension installed")
-                    .font(.headline)
+                    .font(Theme.headline)
                 HStack {
                     TextField("Paste the add-on's page address (addons.mozilla.org, the Chrome Web Store or Edge Add-ons)", text: $pageURL)
                     Button(looking ? "Looking..." : "Look up", action: lookUp)
                         .disabled(pageURL.trimmingCharacters(in: .whitespaces).isEmpty || looking)
                 }
                 Text("That fills in the ID, name and install address below. Or type them in yourself.")
-                    .font(.caption).foregroundColor(Theme.muted)
+                    .font(Theme.caption).foregroundColor(Theme.muted)
                 TextField("Add-on ID (Firefox: name@example.com) or Chrome extension ID (32 letters)", text: $addonID)
                 TextField("Name (optional)", text: $name)
                 HStack {
@@ -1023,19 +1015,12 @@ struct ExtensionsTab: View {
                     set: { model.setHeartbeatGuard($0) }
                 ))
                 .disabled(model.status == nil)
-                HelpText("Only for extensions built to check in with Focus Filter Suite. Firefox is watched from the start; Zen and Chrome-style browsers are watched once their extension has checked in once. A browser with no check-in for about 90 seconds is closed. Switching this on is instant; switching it off waits this page's delay.")
+                HelpText("Only for extensions built to check in with Focus Filter Suite; a browser silent for about 90 seconds is closed. Firefox is watched from the start; Zen and Chrome-style browsers are watched once their extension has checked in once. Switching this on is instant; switching it off waits this page's delay.")
             }
             .padding(12)
             Divider()
             if model.draft.protectedExtensions.isEmpty {
-                VStack(spacing: 8) {
-                    Image(systemName: "puzzlepiece.extension")
-                        .font(.system(size: 34))
-                        .foregroundColor(Theme.muted)
-                    Text("No protected extensions")
-                        .font(.headline)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                EmptyState("No protected extensions yet.", button: nil) {}
             } else {
                 List {
                     ForEach(model.draft.protectedExtensions) { item in
@@ -1045,7 +1030,7 @@ struct ExtensionsTab: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.name)
                                 Text(item.id)
-                                    .font(.caption)
+                                    .font(Theme.caption)
                                     .foregroundColor(Theme.muted)
                                 PendingTag(model: model, verb: "Unprotecting",
                                            change: model.pendingChange { $0 == .removeExtension(item.id) })
@@ -1064,7 +1049,7 @@ struct ExtensionsTab: View {
                 }
             }
             Divider()
-            HelpText("Focus Filter Suite tells Firefox to install these itself, which removes the Remove and Disable buttons. If one still goes missing, or isn't allowed in private windows, Firefox is closed until it is back. Firefox only installs signed extensions, so use a file signed on addons.mozilla.org. Adding one is instant; removing one waits for this tab's delay. With no schedule an extension is protected all the time; with schedules, only while one is open (and during any lock). Press Save to apply.")
+            HelpText("Firefox is told to install these itself, so they can't be removed or disabled. If one still goes missing, or isn't allowed in private windows, Firefox is closed until it is back. Firefox only installs signed extensions, so use a file signed on addons.mozilla.org. Adding one is instant; removing one waits for this tab's delay. With no schedule an extension is protected all the time; with schedules, only while one is open (and during any lock). Press Save to apply.")
                 .padding(10)
             Divider()
             if !model.draft.pausedExtensions.isEmpty {
@@ -1130,21 +1115,21 @@ struct CurfewTab: View {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     if let ends = model.status?.curfewEndsIn {
-                        Text("Curfew is on").font(.title2.weight(.semibold))
+                        Text("Curfew is on").font(Theme.title)
                         Text(curfewActiveText(ends))
                             .foregroundColor(Theme.muted)
                     } else if saved.enabled {
-                        Text("Curfew is set, not active right now").font(.title2.weight(.semibold))
+                        Text("Curfew is set, not active right now").font(Theme.title)
                         Text(ScheduleText.window(start: saved.startMinute, end: saved.endMinute))
                             .foregroundColor(Theme.muted)
                     } else {
-                        Text("Curfew is off").font(.title2.weight(.semibold))
+                        Text("Curfew is off").font(Theme.title)
                     }
                 }
                 .padding(.vertical, 4)
             }
 
-            Section("Curfew hours") {
+            HeaderSection("Curfew hours") {
                 Toggle("Curfew on", isOn: $enabled)
                 DatePicker("From", selection: timeBinding($startMinute), displayedComponents: .hourAndMinute)
                 DatePicker("Until", selection: timeBinding($endMinute), displayedComponents: .hourAndMinute)
@@ -1153,7 +1138,7 @@ struct CurfewTab: View {
                 }
                 Toggle("Block starting looser changes during these hours", isOn: $blocksLoosening)
                 Toggle("Pause waiting delays during these hours", isOn: $pausesDelays)
-                HelpText("Block starting: during these hours you can't start anything that loosens Focus Filter Suite (removing a schedule, app, website or extension, loosening a schedule, shortening any delay, uninstalling). Stricter changes still work. Pause delays: a change that is already waiting stops counting down during these hours and carries on afterwards (nothing is lost). Turning the curfew on, widening it or switching a toggle on is instant. Turning it off, narrowing it or switching a toggle off waits the delay below, and can be started at any time.")
+                HelpText("Block starting: during these hours nothing that loosens Focus Filter Suite can be started; stricter changes still work. That covers removing a schedule, app, website or extension, loosening a schedule, shortening any delay and uninstalling. Pause delays: a change that is already waiting stops counting down during these hours and carries on afterwards (nothing is lost). Turning the curfew on, widening it or switching a toggle on is instant. Turning it off, narrowing it or switching a toggle off waits the delay below, and can be started at any time.")
                 Button("Apply") {
                     model.setCurfew(CurfewSettings(enabled: enabled, startMinute: startMinute, endMinute: endMinute, timeZoneID: saved.timeZoneID,
                                                blocksLoosening: blocksLoosening, pausesDelays: pausesDelays))
@@ -1161,7 +1146,7 @@ struct CurfewTab: View {
                 .disabled(!reachable || !changed || startMinute == endMinute)
             }
 
-            Section("Delay") {
+            HeaderSection("Delay") {
                 WaitingBox(model: model, areas: [.curfew])
                 DelayBar(model: model, area: .curfew, what: "turning off or narrowing the curfew")
             }
@@ -1235,25 +1220,23 @@ struct AITab: View {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(saved.enabled ? "AI filter is on" : "AI filter is off")
-                        .font(.title2.weight(.semibold))
+                        .font(Theme.title)
                     if saved.enabled, let s = status {
                         Text("\(s.aiJudged) of \(s.aiTotal) apps checked - \(s.aiBlockedCount) blocked")
                             .foregroundColor(Theme.muted)
                         if let problem = s.aiProblem {
                             Text(problem + " Apps that aren't checked get blocked after 90 seconds, and are checked again as soon as the AI answers.")
                                 .foregroundColor(Theme.orange)
-                                .font(.callout)
+                                .font(Theme.body)
                         }
                     } else {
-                        Text("Claude judges every installed app against your rules. Apps it blocks stay blocked, all the time, until you allow them (which waits the delay below).")
-                            .foregroundColor(Theme.muted)
-                            .font(.callout)
+                        HelpText("Claude judges every installed app against your rules. Apps it blocks stay blocked until you allow them, which waits the delay below.")
                     }
                 }
                 .padding(.vertical, 4)
             }
 
-            Section("API key") {
+            HeaderSection("API key") {
                 HStack {
                     SecureField(hasKey ? "A key is saved. Paste a new one to replace it" : "Anthropic API key (sk-ant-...)", text: $keyText)
                     Button("Save key") {
@@ -1269,11 +1252,11 @@ struct AITab: View {
                 HelpText("The key is kept only by the background service, which is the only thing that talks to the AI. Saving a key is instant. Removing it also turns the filter off, so it waits the delay. Only each app's name, bundle ID and category are sent, never your files.")
             }
 
-            Section("What should be blocked") {
+            HeaderSection("What should be blocked") {
                 Toggle("Turn the AI filter on", isOn: $enabled)
                     .disabled(!hasKey && !saved.enabled)
                 TextEditor(text: $criteria)
-                    .font(.body)
+                    .font(Theme.body)
                     .frame(minHeight: 110)
                 HelpText("Adding to the end of the text is stricter, so it applies at once. Rewriting it, or turning the filter off, waits the delay. Changed rules make every app get judged again. Without a key the filter can't be turned on.")
                 Button("Apply") {
@@ -1282,7 +1265,7 @@ struct AITab: View {
                 .disabled(!reachable || !criteriaChanged || (enabled && !hasKey))
             }
 
-            Section("Apps the AI blocked") {
+            HeaderSection("Apps the AI blocked") {
                 if blockedApps.isEmpty {
                     Text(saved.enabled ? "Nothing blocked right now." : "Turn the filter on to see results.")
                         .foregroundColor(Theme.muted)
@@ -1292,7 +1275,7 @@ struct AITab: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(app.name)
                             Text(app.reason.isEmpty ? badge(app) : badge(app) + " - " + app.reason)
-                                .font(.caption)
+                                .font(Theme.caption)
                                 .foregroundColor(Theme.muted)
                         }
                         Spacer()
@@ -1300,7 +1283,7 @@ struct AITab: View {
                             Button("Block again") { model.blockAIAppAgain(app.key) }
                         } else if app.approvalWaiting {
                             Button("Cancel") { model.blockAIAppAgain(app.key) }
-                            Text("Allowing...").font(.caption).foregroundColor(Theme.muted)
+                            Text("Allowing...").font(Theme.caption).foregroundColor(Theme.muted)
                         } else {
                             Button("Allow...") { model.approveAIApp(app.key) }
                                 .help("Starts the delay; the app is allowed when it ends")
@@ -1315,22 +1298,22 @@ struct AITab: View {
                         HStack {
                             Text(app.name)
                             Spacer()
-                            Text(badge(app)).font(.caption).foregroundColor(Theme.muted)
+                            Text(badge(app)).font(Theme.caption).foregroundColor(Theme.muted)
                         }
                     }
                 }
             }
 
-            Section("Download guard (yt-dlp)") {
+            HeaderSection("Download guard (yt-dlp)") {
                 DownloadGuardEditor(model: model)
             }
 
-            Section("Download guard delay") {
+            HeaderSection("Download guard delay") {
                 WaitingBox(model: model, areas: [.downloads])
                 DelayBar(model: model, area: .downloads, what: "removing a download category, switching the download guard off, or narrowing when it applies")
             }
 
-            Section("AI delay") {
+            HeaderSection("AI delay") {
                 WaitingBox(model: model, areas: [.ai])
                 DelayBar(model: model, area: .ai, what: "allowing an app, rewriting the rules, or turning the AI off")
             }
