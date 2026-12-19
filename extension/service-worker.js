@@ -7,6 +7,7 @@ importScripts(
   "limits-core.js",
   "rules-core.js",
   "rules-text.js",
+  "session-core.js",
   "rules-explain.js",
   "rules-edits.js",
   "rules-sync.js",

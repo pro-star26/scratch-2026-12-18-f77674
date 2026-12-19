@@ -1368,6 +1368,41 @@ async function keepIntent() {
 })();
 
 
+// ---------- Named sessions (session-core.js; started by the background) ----------
+async function renderNamed() {
+  const box = document.getElementById("named-sessions");
+  if (!box) return;
+  const specs = FFSSession.specs(FFSRulesText, activeRuleLines());
+  const st = (await chrome.storage.local.get(FFSSession.KEY))[FFSSession.KEY] || null;
+  const now = Date.now(), ph = FFSSession.phase(st, now);
+  box.textContent = "";
+  if (!specs.length) { box.appendChild(Object.assign(document.createElement("div"), { className: "ffs-muted", textContent: "No session lines yet." })); return; }
+  const send = (type, name) => new Promise((res) => chrome.runtime.sendMessage({ type, name }, (r) => { void chrome.runtime.lastError; res(r || { ok: false, msg: "Couldn't reach the extension." }); }));
+  const say = (r) => { document.getElementById("named-status").textContent = r.msg || ""; renderNamed(); };
+  specs.forEach((sp) => {
+    const running = ph.on && FFSSession.find([st], sp.name);
+    const row = document.createElement("div"); row.className = "row"; row.setAttribute("role", "listitem"); row.style.alignItems = "center";
+    const label = document.createElement("span"); label.className = "ffs-td-grow";
+    label.textContent = sp.name + " \u00b7 " + FFSFormat.mins(sp.minutes) + (sp.strict ? " \u00b7 strict" : "") + (sp.breakMin ? " \u00b7 break " + FFSFormat.mins(sp.breakMin) + (sp.everyMin ? " every " + FFSFormat.mins(sp.everyMin) : "") : "") +
+      (running ? " \u00b7 " + (ph.onBreak ? "on a break until " + FFSFormat.time(ph.breakEnds) : "running until " + FFSFormat.time(ph.ends)) : "");
+    row.appendChild(label);
+    const btn = (text, aria, fn, secondary) => { const b = document.createElement("button"); b.type = "button"; b.textContent = text; b.setAttribute("aria-label", aria); if (secondary) b.className = "secondary"; b.addEventListener("click", fn); row.appendChild(b); };
+    if (!running) btn("Start", "Start session " + sp.name, async () => say(await send("ffs-session-start", sp.name)), ph.on);
+    else {
+      if (ph.canBreak) btn("Take the break", "Take the break in " + sp.name, async () => say(await send("ffs-session-break")), true);
+      if (!st.strict && !st.endAt) btn("End early", "End " + sp.name + " early (waits your delay)", async () => say(await send("ffs-session-end")), true);
+    }
+    box.appendChild(row);
+  });
+}
+(function wireNamed() {
+  if (!document.getElementById("named-sessions")) return;
+  const safe = () => { try { renderNamed().catch(() => {}); } catch (e) { /* settings not loaded yet */ } };
+  setTimeout(safe, 600); // after options.js has read the settings
+  setInterval(safe, 15000);
+  try { chrome.storage.onChanged.addListener((ch, area) => { if ((area === "local" && ch[FFSSession.KEY]) || (area === "sync" && ch.sites)) setTimeout(safe, 100); }); } catch (e) { /* ignore */ }
+})();
+
 // ---------- Streaks (days since a loosening was started) ----------
 function streakFromLog(log, now) {
   const DAY = 86400000;

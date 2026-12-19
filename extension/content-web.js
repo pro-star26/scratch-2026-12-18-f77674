@@ -676,6 +676,23 @@ function classifyIfNeeded(attempt) {
   });
 }
 
+// ---------- Named session (session-core.js): its own blocks, paused during a break ----------
+let sessionSt = null;
+try {
+  chrome.storage.local.get(FFSSession.KEY, (o) => { sessionSt = (o && o[FFSSession.KEY]) || null; if (settingsReady) { lastClassifiedKey = null; onNewPage(); } });
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area !== "local" || !ch[FFSSession.KEY]) return;
+    sessionSt = ch[FFSSession.KEY].newValue || null;
+    if (settingsReady) { lastClassifiedKey = null; clearBlockOverlay(); onNewPage(); }
+  });
+} catch (e) { /* no session here */ }
+function sessionBlock() {
+  try { return sessionSt ? FFSSession.blocks(sessionSt, EFF_HOST, EFF_PATH, Date.now(), FFSLimits) : null; } catch (e) { return null; }
+}
+function sessionSig() {
+  try { const ph = FFSSession.phase(sessionSt, Date.now()); return ph.on + "|" + ph.onBreak; } catch (e) { return ""; }
+}
+
 function classifyBody(attempt) {
   const hostname = EFF_HOST;
 
@@ -684,6 +701,15 @@ function classifyBody(attempt) {
     blockOverlayEl = null;
     lastClassifiedKey = null;
     if (scrollWatch && scrollWatch.recheck) scrollWatch.recheck();
+  }
+
+  const sb = sessionBlock();
+  if (sb) {
+    const key = "session:" + hostname.toLowerCase() + "::" + sb.rule;
+    if (key === lastClassifiedKey) return;
+    lastClassifiedKey = key;
+    showBlockOverlay(sb.message, sb.rule);
+    return;
   }
 
   if (textResult && textResult.decision) {
@@ -776,7 +802,7 @@ let lastSleepFilterOn = null;
 let lastTextSig = null;
 setInterval(() => {
   if (!settingsReady) return;
-  const on = !!sleepFilterState();
+  const on = !!sleepFilterState() + "|" + sessionSig(); // downtime or a session (or its break) starting or ending
   if (lastSleepFilterOn !== null && on !== lastSleepFilterOn) {
     lastClassifiedKey = null;
     clearBlockOverlay();

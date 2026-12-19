@@ -219,6 +219,7 @@
       if (old) old.remove();
       const d = document.createElement("div");
       d.id = "ffs-goal-toast";
+      d.setAttribute("role", "status");
       d.textContent = text;
       d.setAttribute("style", "all:initial;position:fixed;z-index:2147483646;right:16px;bottom:16px;max-width:320px;padding:12px 14px;border-radius:10px;background:#1f1f22;color:#fff;font:14px/1.4 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35);cursor:pointer");
       d.addEventListener("click", () => d.remove());
@@ -226,6 +227,15 @@
       setTimeout(() => { try { d.remove(); } catch (e) { /* ignore */ } }, 9000);
     } catch (e) { /* ignore */ }
   }
+
+  // Warnings from the background (SUITE-SPEC §10: "Locks in 10 m", "Downtime in 1 m"): shown on the page in front.
+  try {
+    chrome.storage.onChanged.addListener((ch, area) => {
+      const v = area === "local" && ch.ffs_soon_v1 && ch.ffs_soon_v1.newValue;
+      if (!v || !Array.isArray(v.texts) || Date.now() - (v.at || 0) > 90000 || document.visibilityState !== "visible") return;
+      toast(v.texts.join(" · "));
+    });
+  } catch (e) { /* courtesy only */ }
 
   function handle(resp) {
     if (resp && resp.nudge && !IN_FRAME_TOAST) toast(resp.nudge);

@@ -135,6 +135,7 @@
         "rules-apply.js",
         "ffs-why.js",
         "check-core.js",
+        "session-core.js",
         "content-web.js"
       ],
       "css": [
@@ -195,6 +196,20 @@
   "options_ui": {
     "page": "options.html",
     "open_in_tab": true
+  },
+  "commands": {
+    "start-last-session": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Start the last session"
+    },
+    "open-today": {
+      "suggested_key": {
+        "default": "Alt+Shift+T"
+      },
+      "description": "Open Today"
+    }
   },
   "icons": {
     "16": "icons/icon16.png",

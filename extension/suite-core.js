@@ -148,8 +148,8 @@
     if (!(lock.until > nowMs)) return null;
     var until = Math.min(lock.until, nowMs + MAX_LOCK_MS);
     var cur = typeof state.until === "number" && state.until > nowMs ? state.until : 0;
-    // This browser has no named sessions (the Pixel's `session` lines are "not on this device" here), so a lock that
-    // carries one applies as a plain lock with the session's name as its reason. Tightening only, like any lock.
+    // A lock that carries a session applies as a lock with the session's name as its reason (tightening only, like any
+    // lock); if this browser has a `session` line of that name, suite-sync.js starts that session as well.
     var why = lock.session && lock.session.name ? lock.session.name : lock.reason;
     var next = { until: Math.max(cur, until), id: lock.id, from: lock.from, reason: until >= cur ? why : (state.reason || why), applied: applied.concat(lock.id).slice(-50) };
     if (lock.session && until >= cur) next.session = lock.session;

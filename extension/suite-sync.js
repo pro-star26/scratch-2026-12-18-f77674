@@ -179,6 +179,8 @@
         lockState = nextLock;
         await chrome.storage.local.set({ [S.LOCK_KEY]: nextLock });
         notes.push("locked until " + FFSFormat.when(nextLock.until) + " by another device");
+        // a session this browser knows by name starts too (SUITE-SPEC §9); others stay a plain lock
+        if (remoteLock.session && typeof root.ffsSessionStart === "function") { try { await root.ffsSessionStart(remoteLock.session.name); } catch (e) { /* the lock already holds */ } }
         try { FFSNotify.notify("settings", "Locked everywhere", "Locked until " + new Date(nextLock.until).toLocaleString() + (nextLock.reason ? " (" + nextLock.reason + ")" : "") + "."); } catch (e) { /* courtesy */ }
       }
       var out = st[OUT_LOCK_KEY];

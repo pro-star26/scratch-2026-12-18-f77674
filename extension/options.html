@@ -783,11 +783,16 @@ block everything when downtime"></textarea>
     </div>
 
     <div class="ffs-list-editor" id="rules-session">
+      <h3 class="ffs-group-h" id="named-h">Your sessions</h3>
+      <div class="hint">Sessions written in your rules, e.g. <code>session study 45m strict break 5m every 25m block reddit.com</code>. During a break the session's blocks pause; a strict one still refuses loosening until it ends. Shortcut: <kbd>Alt+Shift+S</kbd> starts the last one.</div>
+      <div id="named-sessions" role="list" aria-labelledby="named-h" style="margin-top:6px;"></div>
+      <div id="named-status" class="ffs-muted" role="status" aria-live="polite" style="margin-top:6px;"></div>
+      <h3 class="ffs-group-h" style="margin-top:14px;">Topic session</h3>
       <div class="ffs-muted"><span id="session-chip" class="ffs-muted"></span></div>
       <div class="hint" style="margin-top:6px;">Say what you're working on and for how long. While it runs, every page you open is checked against that topic and off-topic ones get a block screen. Uses the AI you set under Settings &gt; AI model and key. Ending it early waits out your Rules delay.</div>
       <div id="session-form" class="row" style="margin-top:6px;">
-        <input type="text" id="session-topic" placeholder="e.g. revising calculus integration" maxlength="120" spellcheck="false">
-        <input type="number" id="session-mins" value="45" min="5" max="480" style="width:80px;"> <span class="ffs-muted" style="align-self:center;">min</span>
+        <input type="text" id="session-topic" aria-label="What you're working on" placeholder="e.g. revising calculus integration" maxlength="120" spellcheck="false">
+        <input type="number" id="session-mins" aria-label="Minutes" value="45" min="5" max="480" style="width:80px;"> <span class="ffs-muted" style="align-self:center;">min</span>
         <button type="button" id="session-start">Start</button>
       </div>
       <div id="session-live" hidden>
@@ -798,7 +803,7 @@ block everything when downtime"></textarea>
           <button type="button" id="session-cancel-end" class="secondary" hidden>Keep going</button>
         </div>
       </div>
-      <div id="session-status" class="ffs-muted" style="margin-top:6px;"></div>
+      <div id="session-status" class="ffs-muted" role="status" aria-live="polite" style="margin-top:6px;"></div>
     </div>
 
     <div class="ffs-list-editor" id="rules-why">
@@ -1477,6 +1482,7 @@ use exams priority 2                  # groups don't take a priority</pre>
   <script src="rules-core.js"></script>
   <script src="suite-core.js"></script>
   <script src="rules-text.js"></script>
+  <script src="session-core.js"></script>
   <script src="rules-explain.js"></script>
   <script src="rules-edits.js"></script>
   <script src="rules-sync.js"></script>
