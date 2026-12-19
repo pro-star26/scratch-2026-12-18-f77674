@@ -209,6 +209,23 @@
     }
     return out;
   }
+  // The focus sessions myDays counts, kept in storage.local as FOCUS_LOG_KEY: [{ s, e }] (ms), one per session, by its
+  // start. Called with the old and new ffs_intent each time it changes; a session ended or removed early stops then.
+  var FOCUS_LOG_KEY = "ffs_focus_log_v1";
+  function logFocus(log, oldV, newV, nowMs) {
+    var out = (Array.isArray(log) ? log : []).filter(function (x) { return x && x.s > nowMs - 15 * 86400000 && x.e > x.s; });
+    var endOf = function (v) { return Math.min(Number(v.until) || 0, v.endAt ? Number(v.endAt) : Infinity); };
+    var find = function (s) { for (var i = 0; i < out.length; i++) if (out[i].s === s) return out[i]; return null; };
+    if (newV && newV.until) {
+      var s = Number(newV.started) || nowMs, e = endOf(newV), x = find(s);
+      if (x) x.e = e; else if (e > s) out.push({ s: s, e: e });
+    }
+    if (oldV && oldV.until && (!newV || (Number(newV.started) || 0) !== (Number(oldV.started) || 0))) {
+      var y = find(Number(oldV.started) || 0);
+      if (y && y.e > nowMs) y.e = nowMs;
+    }
+    return out.filter(function (x) { return x.e > x.s; }).slice(-200);
+  }
   // History > "This week, all devices": every device's last 7 days added up, with one row per device
   function weekAll(devices, nowMs) {
     var keys = {};
@@ -380,7 +397,7 @@
     parseSettingsFile: parseSettingsFile, settingsFile: settingsFile, mergeDelays: mergeDelays, mergeSettings: mergeSettings,
     parseLock: parseLock, lockFile: lockFile, applyLock: applyLock, lockedUntil: lockedUntil, newLock: newLock, uuid: uuid,
     deviceFileName: deviceFileName, deviceFile: deviceFile, parseDevice: parseDevice, deviceRow: deviceRow, ago: ago,
-    glance: glance, glanceHere: glanceHere, firstOff: firstOff, myDays: myDays, weekAll: weekAll, cleanDays: cleanDays, dayKeyOf: dayKeyOf,
+    glance: glance, glanceHere: glanceHere, firstOff: firstOff, myDays: myDays, weekAll: weekAll, logFocus: logFocus, FOCUS_LOG_KEY: FOCUS_LOG_KEY, cleanDays: cleanDays, dayKeyOf: dayKeyOf,
     notifyWeakens: notifyWeakens, partnerWeakens: partnerWeakens, guardRules: guardRules,
     lockedNow: function (nowMs) { return lockedUntil(cachedLock, typeof nowMs === "number" ? nowMs : Date.now()); },
     _setCachedLock: function (s) { cachedLock = s; }

@@ -39,7 +39,7 @@
   }
   async function myState(now) {
     var settings = await getSettings();
-    var L = await local([S.LOCK_KEY, "ffs_intent", "ffs_protection_v1"]);
+    var L = await local([S.LOCK_KEY, "ffs_intent", "ffs_protection_v1", "ffs_history_v1", S.FOCUS_LOG_KEY]);
     var until = S.lockedUntil(L[S.LOCK_KEY], now);
     var lines = (settings.sites && settings.sites.rules && settings.sites.rules.lines) || [];
     var downtime = false;
@@ -50,7 +50,8 @@
     return {
       id: await deviceId(), name: await deviceName(), kind: (root.FFS_BROWSER && root.FFS_BROWSER.words.kind) || "chrome",
       app: "Focus Filter Suite " + v, locked: !!until, lockUntil: until || null, reason: until ? (L[S.LOCK_KEY].reason || "") : "",
-      downtime: !!downtime, protection: prot, focusSession: sess && sess.topic && end > now ? end : null
+      downtime: !!downtime, protection: prot, focusSession: sess && sess.topic && end > now ? end : null,
+      days: S.myDays(L.ffs_history_v1 || {}, L[S.FOCUS_LOG_KEY] || [], now)
     };
   }
 

@@ -123,6 +123,16 @@ var wk = S.weekAll([dd, other, { id: "q", name: "Old", kind: "mac" }], N);
 eq("week all devices: total", wk.total, { focusMinutes: 80, blocked: 8, limitedMinutes: 45 });
 eq("week all devices: rows (devices without days left out)", wk.rows.map(function (r) { return [r.name, r.blocked]; }), [["Edge on Mac", 6], ["Pixel", 2]]);
 
+// ---- the focus log behind `days`
+var F0 = 1766000000000;
+var lg = S.logFocus([], null, { topic: "x", started: F0, until: F0 + 3600000, endAt: null }, F0);
+eq("focus log: a session starts", lg, [{ s: F0, e: F0 + 3600000 }]);
+lg = S.logFocus(lg, { topic: "x", started: F0, until: F0 + 3600000 }, { topic: "x", started: F0, until: F0 + 3600000, endAt: F0 + 1800000 }, F0 + 60000);
+eq("focus log: ending early moves the end", lg, [{ s: F0, e: F0 + 1800000 }]);
+lg = S.logFocus(lg, { topic: "x", started: F0, until: F0 + 3600000, endAt: F0 + 1800000 }, undefined, F0 + 600000);
+eq("focus log: removed early stops now", lg, [{ s: F0, e: F0 + 600000 }]);
+eq("focus log: old entries dropped", S.logFocus([{ s: F0 - 20 * 86400000, e: F0 - 20 * 86400000 + 60000 }], null, null, F0), []);
+
 // ---- status at a glance (SUITE-SPEC.md §8)
 eq("free", S.glance({}, T0), { state: "free", word: "Free", tone: "muted", until: null, left: null });
 eq("locked by lock everywhere", S.glance({ lockUntil: T0 + 600000, waitingUntil: T0 + 60000 }, T0).state, "locked");

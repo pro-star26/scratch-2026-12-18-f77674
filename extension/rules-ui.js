@@ -318,6 +318,39 @@ function deltaOf(cur, prev, fmt, worseWhenUp) {
   return { cls: (up === worseWhenUp) ? "up" : "down", text: (up ? "▲ " : "▼ ") + fmt(Math.abs(diff)) + " vs the week before" };
 }
 
+// "This week, all devices" (SUITE-SPEC.md §9): every device's last 7 days from its device file, this browser's own
+// worked out now. Shown only when the suite folder has another device that sends `days`.
+async function weekAllInto(body, history) {
+  if (typeof FFSSuite === "undefined" || !FFSSuite.weekAll) return;
+  const now = Date.now();
+  const st = await chrome.storage.local.get(["ffs_devices_v1", FFSSuite.FOCUS_LOG_KEY]);
+  const data = st.ffs_devices_v1 || { list: [] };
+  const mine = FFSSuite.myDays(history, st[FFSSuite.FOCUS_LOG_KEY] || [], now);
+  const list = (data.list || []).map((d) => d.id === data.self ? Object.assign({}, d, { days: mine }) : d);
+  if (!list.some((d) => d.id === data.self)) list.unshift({ id: "self", name: "This browser", days: mine });
+  const w = FFSSuite.weekAll(list, now);
+  if (w.rows.length < 2) return;
+  const card = document.createElement("div");
+  card.className = "ffs-weekall";
+  const h = document.createElement("div");
+  h.className = "ffs-today-h"; h.style.marginTop = "14px"; h.textContent = "This week, all devices";
+  const grid = document.createElement("div");
+  grid.className = "ffs-td-stats";
+  const stat = (l, v) => { const c = document.createElement("div"); c.className = "ffs-td-stat"; const a = document.createElement("div"); a.className = "ffs-td-stat-l"; a.textContent = l; const b = document.createElement("div"); b.className = "ffs-td-stat-v"; b.textContent = v; c.append(a, b); return c; };
+  grid.append(stat("Focus", FFSFormat.mins(w.total.focusMinutes)), stat("Blocked", String(w.total.blocked)), stat("Limited", FFSFormat.mins(w.total.limitedMinutes)));
+  const rows = document.createElement("div");
+  rows.className = "ffs-td-card"; rows.style.marginTop = "10px";
+  w.rows.forEach((r) => {
+    const d = document.createElement("div"); d.className = "ffs-td-row";
+    const n = document.createElement("span"); n.style.flex = "1"; n.textContent = r.id === data.self || r.id === "self" ? r.name + " (this browser)" : r.name;
+    const v = document.createElement("span"); v.className = "ffs-td-stat-s"; v.style.fontVariantNumeric = "tabular-nums";
+    v.textContent = "Focus " + FFSFormat.mins(r.focusMinutes) + " · Blocked " + r.blocked + " · Limited " + FFSFormat.mins(r.limitedMinutes);
+    d.append(n, v); rows.appendChild(d);
+  });
+  card.append(h, grid, rows);
+  body.appendChild(card);
+}
+
 async function renderReport() {
   const body = document.getElementById("report-body");
   if (!body) return;
@@ -368,6 +401,7 @@ async function renderReport() {
     row.appendChild(c);
   });
   body.appendChild(row);
+  if (reportOffset === 0) { try { await weekAllInto(body, history); } catch (e) { /* the other cards still show */ } }
   try {
     goalsInto(body, (typeof activeRuleLines === "function" ? activeRuleLines() : []), history, Date.now());
     longViewInto(body, history, Date.now());

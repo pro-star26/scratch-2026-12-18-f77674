@@ -1,3 +1,5 @@
+// The saved look (accent, text size) from the settings page; theme.js has already set light or dark.
+try { FFSLook.load((p) => FFSLook.apply(p)); } catch (e) { /* defaults */ }
 // popup.js — the quick panel behind the toolbar button (setting: Appearance > Toolbar button).
 (async function () {
   "use strict";

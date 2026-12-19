@@ -299,6 +299,11 @@ try {
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "sync" && (changes.sites || changes.pending || changes.apiKey || changes.partner)) updateBadge();
     if (area === "local" && (changes.ffs_ai_cfg || changes[FFSSuite.LOCK_KEY] || changes.ffs_intent)) updateBadge();
+    if (area === "local" && changes.ffs_intent) {
+      // focus minutes per day for the device file and History (SUITE-SPEC.md §9)
+      const c = changes.ffs_intent;
+      chrome.storage.local.get(FFSSuite.FOCUS_LOG_KEY).then((o) => chrome.storage.local.set({ [FFSSuite.FOCUS_LOG_KEY]: FFSSuite.logFocus(o[FFSSuite.FOCUS_LOG_KEY], c.oldValue, c.newValue, Date.now()) })).catch(() => {});
+    }
   });
 } catch (e) { /* ignore */ }
 setTimeout(updateBadge, 500);
