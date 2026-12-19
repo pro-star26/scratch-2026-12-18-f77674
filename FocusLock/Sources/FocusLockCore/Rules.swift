@@ -1529,7 +1529,13 @@ public enum RuleChange {
         switch RuleParser.parseLine(line, defs: defs) {
         case .blank, .comment: return (.blank, nil)
         case .define(let name, _): return (.define(name), nil)
-        case .elsewhere(let other): return (other.loosening ? .loosening : .restricting, nil)
+        case .elsewhere(let other):
+            // A `define` kept for another device still names a condition: it waits like one (below).
+            if other.word == "define" {
+                let tokens = RuleParser.tokenize(RuleParser.stripComment(other.text))
+                if tokens.count > 1 { return (.define(tokens[1].lowercased()), nil) }
+            }
+            return (other.loosening ? .loosening : .restricting, nil)
         case .error(let message): return (.invalid(message), nil)
         case .rule(let rule):
             if rule.goalMinutes != nil { return (.blank, rule) }      // a goal blocks nothing, so it is instant both ways
@@ -1545,7 +1551,11 @@ public enum RuleChange {
         switch kind {
         case .blank, .restricting, .invalid: return false
         case .loosening: return true
-        case .define(let name): return RuleParser.buildDefs(existing)[name] != nil
+        case .define(let name):
+            // Widening a name already in use waits, whichever device it was written for: a Mac define for a name
+            // kept for another device would switch its `when` lines on here, and the reverse widens them there.
+            let defs = RuleParser.buildDefs(existing)
+            return defs[name] != nil || defs[RuleParser.foreignPrefix + name] != nil
         }
     }
 

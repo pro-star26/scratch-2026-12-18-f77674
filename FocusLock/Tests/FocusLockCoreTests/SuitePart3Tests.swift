@@ -166,6 +166,17 @@ final class SuitePart3Tests: XCTestCase {
         XCTAssertNotNil(r.engine.status().focusSessions?.first?.endsAt)
     }
 
+    func testDeletingTheEventDoesNotEndAStrictCalendarSession() throws {
+        let r = try ready()
+        _ = try r.engine.updateRules(RulesUpdate(add: ["session exam 2h strict when calendar \"Exam\" block reddit.com"]))
+        let now = r.engine.status().now ?? r.time.real
+        r.engine.reportEnvironment(EnvironmentReport(events: [CalendarEventInfo(title: "Exam revision", start: now, end: now.addingTimeInterval(3600))]))
+        XCTAssertEqual(r.engine.status().focusSessions?.first?.endsAt.map { Int($0.timeIntervalSince(now)) }, 3600)
+        r.time.advance(60)
+        r.engine.reportEnvironment(EnvironmentReport(events: []))   // the event is deleted
+        XCTAssertEqual(r.engine.status().focusSessions?.first?.endsAt.map { Int($0.timeIntervalSince(now)) }, 3600)
+    }
+
     // MARK: Warnings
 
     func testWarningsUseTheSpecsTimingAndWords() {
@@ -372,5 +383,14 @@ final class SuitePart3Tests: XCTestCase {
         XCTAssertNotNil(status.focusSessions?.first?.endsAt)
         XCTAssertEqual(status.focusSessions?.first?.fromCalendar, false)
         XCTAssertThrowsError(try engine.startFocusSession("missing"))
+    }
+
+    func testADefineForANameInUseWaitsOnEitherDevice() {
+        let foreignFirst = ["define night = charging", "allow reddit.com when night"]
+        XCTAssertTrue(RuleChange.addWaits("define night = 22:00-07:00", existing: foreignFirst))
+        let macFirst = ["define night = 22:00-07:00", "allow reddit.com when night"]
+        XCTAssertTrue(RuleChange.addWaits("define night = charging", existing: macFirst))
+        XCTAssertFalse(RuleChange.addWaits("define commute = charging", existing: macFirst))   // a new name widens nothing
+        XCTAssertTrue(RuleChange.removeWaits("define night = charging", existing: foreignFirst))
     }
 }

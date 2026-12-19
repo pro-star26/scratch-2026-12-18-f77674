@@ -131,7 +131,8 @@ writes `Resources/AppIcon.icns` (16-1024 px, @1x and @2x) and `Resources/AppIcon
 `strict` and `block TARGETS`; other lines can say `when focus deep`. Start one on Today or with
 `focuslockctl session start deep`. Starting is instant (starting again extends, never shortens); ending early waits the
 Rules delay; a **strict** session can't be ended early and, while it runs, nothing that loosens can start (like quiet
-hours). The Pixel app's `only`, `start` and `break` parts are refused on the Mac with a message saying so.
+hours). `start 09:00 weekdays`, breaks and calendar sessions are described under suite 0.4 below; `only` is refused
+on the Mac with a message saying so.
 
 **Streaks** count clean days the same way as the Pixel app: a day is clean when no loosening went through on it.
 History shows the current and best streak, clean days, and this week's sessions. `focuslockctl streak` prints them.
@@ -149,6 +150,38 @@ Mac reads the gist and:
 Today lists every device in the gist (a device not seen for 15 minutes is marked). **Lock everywhere** locks this Mac
 at once and writes `lock.json` for the others. Turning sync off waits the longest delay. CLI: `focuslockctl sync
 [status|now|off]`, `focuslockctl lock-everywhere <minutes> [why]`.
+
+## Suite 0.4 (SUITE-SPEC.md §10)
+
+- **Rules from other devices always load.** A `define` the Mac can't evaluate (`define onpower = charging`) is kept as
+  "not on this device", and so are the `when onpower` lines that use it. Writing a `define` for a name already in use
+  waits the Rules delay whichever device it was written for (it would switch those lines on, or widen them).
+- **Browsers:** Protection > Browsers lists Chrome, Edge and Firefox always (plus Zen and other Chromium browsers when
+  present). Each is protected only when the extension is installed there and its own heartbeat answers: Chrome, Edge,
+  Firefox, Zen and the other Chromium browsers each have their own secret and are watched independently, so a browser
+  running without the extension shows as such and is closed ~90 s after it starts once it has been watched before.
+- **Icons:** tabs, rule kinds and device kinds use `design/icons/*.svg`, turned into template images by
+  `scripts/make-icons.swift` (writes `Sources/FocusLockCore/SuiteIconData.swift`; run it again after the SVGs change).
+- **Breaks:** `session deep 50m break 5m every 25m` pauses the session's blocks for 5 minutes every 25 (break 1-60 m,
+  every 5 m or more); the session keeps running and a strict one still refuses loosening during a break.
+- **Calendar sessions:** `session study when calendar "Study" block reddit.com` runs while an event whose title contains
+  "Study" runs (the app asks for Calendar access and sends the events of the next hour). The event ending, even early,
+  ends it, except a **strict** session, which keeps the end it had when it started. `session deep 50m when calendar`
+  also runs at most 50 m with an event and can still be started by hand (then the event never shortens it).
+- **Guided setup** on Today: name this device, protection checks, sync (optional), first rule, partner (optional).
+  Today also shows each synced device's protection health.
+- **Partner approves from any device.** A change waiting for the partner is written to the gist's `requests.json`.
+  Set a shared partner code key (Protection > Partner, with the partner password; the partner puts it in an
+  authenticator app). A 6-digit code typed on any device approves there; the approval in `approvals.json` carries
+  only the code's time step and an HMAC-SHA256 proof made with the key, never the code or the key. Each device checks
+  the proof, accepts each time step once (no replay), only for its own requests, and within 7 days.
+- **Clean-day calendar** in History: a month grid, clean days green, days with a loosening marked, today outlined.
+- **Links:** `focusfiltersuite://session?name=deep` starts the session written as `session deep ...`;
+  `focusfiltersuite://today` (or rules, protection, history, settings) opens that tab. Any app or page can open a link,
+  so links can only start a session you wrote (a strict one asks first) or open a tab: there is no link to end, pause,
+  unlock, approve or change anything, and any other link is ignored.
+- **Accessibility:** icon-only buttons and status icons have VoiceOver labels, text follows Settings > Look > Text size,
+  there are no animations, and muted text is at least 4.5:1 on cards in both themes (6.4:1 light, 6.6:1 dark).
 
 ## What it is
 
@@ -587,12 +620,14 @@ A sidebar with Today, Rules, Protection, History, Backup & sharing and Settings.
 what needs attention (the same checks as Protection > Health, including each browser's last check-in), quick actions, and a
 getting-started list that disappears by itself once the service is running, a wait is set and there is a first rule.
 Rules > New rule... writes a rule from plain choices and shows the text version it produced.
-The menu-bar menu is just: status, Open Focus Filter Suite, Cover part of an app, a "things need attention" line, and what is waiting.
+The menu bar has Go (Today to Settings, Cmd-1 to Cmd-5; Settings is also Cmd-,) and Focus (Start Last Session Shift-Cmd-S,
+New Rule... Cmd-N, Lock for an Hour... Shift-Cmd-L). The menu-bar menu is just: status, Open Focus Filter Suite, Cover part of an app, a "things need attention" line, and what is waiting.
 Protection > Health also lists what Focus Filter Suite can't stop.
 
 ### Warnings before things start
-Settings > Warnings: a banner (and optionally a macOS notification) 15, 5 and/or 1 minute before a `lock`, `downtime`, a `block` with a time
-window, or an older schedule starts. Each shows once a day. Time limits still warn at 5 and 1 minutes left.
+A banner (and, if Settings > Warnings says so, a macOS notification) 10 minutes and 1 minute before a lock, limit, downtime or
+session starts or ends, in the suite's words: `Locks in 10 m`, `Unlocks in 1 m`, `Downtime in 10 m`, `Downtime ends in 1 m`,
+`Limit for Steam reached in 10 m`, `Session deep starts in 10 m`, `Session deep ends in 1 m`. Each shows once.
 
 ### Quiet hours (a command)
 `quiet 23:00-07:00 daily` (any times and days, like `lock`). While it is in effect nothing that loosens Focus Filter Suite can be started

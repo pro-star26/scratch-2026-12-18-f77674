@@ -16,7 +16,8 @@ public struct FocusSessionRun: Codable, Equatable {
     public var startedAt: Date
     public var endsAt: Date
     public var strict: Bool
-    /// Started by this calendar event (`CalendarEventInfo.key`): it ends when the event does, even early. A run that
+    /// Started by this calendar event (`CalendarEventInfo.key`): it ends when the event does, even early (unless it is
+    /// strict: then it keeps the end it had when it started). A run that
     /// was also started by hand has none, so an event ending never shortens it.
     public var calendarEvent: String?
     public init(name: String, startedAt: Date, endsAt: Date, strict: Bool, calendarEvent: String? = nil) {
@@ -153,6 +154,8 @@ extension LockEngine {
         // An event that ended (or was moved or deleted) ends the run it started.
         for index in runs.indices {
             guard let key = runs[index].calendarEvent, runs[index].endsAt > now else { continue }
+            // A strict session can't be ended early: deleting or shortening its event doesn't end it either.
+            if runs[index].strict { continue }
             let event = events.first { $0.key == key }
             let spec = specs.first { $0.name == runs[index].name }
             let ends = event.map { e in min(e.end, spec.map { e.start.addingTimeInterval(TimeInterval($0.minutes * 60)) } ?? e.end) } ?? now
