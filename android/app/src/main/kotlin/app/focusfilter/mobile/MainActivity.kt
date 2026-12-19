@@ -730,11 +730,11 @@ class MainActivity : Activity() {
     /** Every tab's sections, in their standard order. Each can be moved (Settings > Arrange, or the link under a page). */
     internal val pageSections = linkedMapOf(
         "today" to ("Today" to listOf("hero" to "Status at a glance", "devices" to "All devices", "status" to "Status", "stats" to "Next downtime and blocks", "waiting" to "Waiting to apply", "screen" to "Screen time today", "quick" to "Quick actions", "weekly" to "Weekly report (Sundays)")),
-        "rules" to ("Rules: Written" to listOf("sessions" to "Focus sessions", "rules" to "Rules that are on", "paused" to "Paused rules")),
+        "rules" to ("Rules: Written" to listOf("sessions" to "Focus sessions", "rules" to "Rules that are on", "paused" to "Paused rules", "foreign" to "Not on this device")),
         "downtime" to ("Rules: Downtime" to listOf("schedule" to "Schedule", "open" to "What stays open", "while" to "While it runs")),
         "apps" to ("Rules: Apps" to listOf("review" to "App review", "blocked" to "Blocked", "approved" to "Approved", "setup" to "Set up")),
         "protection" to ("Protection" to listOf("state" to "Checks", "phone" to "This device", "browser" to "Browsers", "partner" to "Partner", "harder" to "Making loosening harder")),
-        "history" to ("History" to listOf("numbers" to "Today's numbers", "week" to "Last 7 days", "recent" to "Recent blocks", "checked" to "Who checked", "more" to "More")),
+        "history" to ("History" to listOf("numbers" to "Today's numbers", "alldevices" to "This week, all devices", "week" to "Last 7 days", "recent" to "Recent blocks", "checked" to "Who checked", "more" to "More")),
         "settings" to ("Settings" to listOf("look" to "Look", "sync" to "Sync", "ai" to "AI", "data" to "Data", "help" to "Help")),
         "tabs" to ("Tabs along the bottom" to pages)
     )

@@ -11,6 +11,12 @@ import app.focusfilter.core.Outcome
 import app.focusfilter.core.SharedRules
 import app.focusfilter.core.SleepSchedule
 import app.focusfilter.core.SuiteSync
+import app.focusfilter.core.RulesMerge
+import app.focusfilter.core.SettingsMerge
+import app.focusfilter.core.RuleText
+import app.focusfilter.core.RuleEffects
+import app.focusfilter.core.Look
+import app.focusfilter.core.Limits
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -203,7 +209,7 @@ object GistSync {
         val out = HashMap<String, String>()
         for ((k, v) in files) {
             val name = k as? String ?: continue
-            if (name != SuiteSync.RULES_FILE && name != SuiteSync.SETTINGS_FILE && name != SuiteSync.LOCK_FILE && !SuiteSync.isDeviceFile(name)) continue
+            if (name != SuiteSync.RULES_FILE && name != RulesMerge.FILE && name != SuiteSync.SETTINGS_FILE && name != SuiteSync.LOCK_FILE && !SuiteSync.isDeviceFile(name)) continue
             val f = v as? Map<*, *> ?: continue
             var content = f["content"] as? String
             val raw = f["raw_url"] as? String
@@ -228,8 +234,13 @@ object GistSync {
         val files = try { readFiles(cfg) } catch (e: Exception) { val m = "Couldn't read the gist: " + (e.message ?: "error").take(100); setStatus(ctx, m, false); return m }
         val bits = ArrayList<String>()
 
+        val out = LinkedHashMap<String, String>()
+
+        // rules.txt, both ways (SUITE-SPEC §9). With it in the gist, focus-rules.json (its portable copy) isn't read too.
+        syncRules(ctx, files[RulesMerge.FILE])?.let { (msg, text) -> if (msg.isNotEmpty()) bits.add(msg); if (text != null) out[RulesMerge.FILE] = text }
+
         // focus-rules.json: through the same path as reading the file by hand; only when it changed since last time.
-        files[SuiteSync.RULES_FILE]?.let { text ->
+        if (files[RulesMerge.FILE] == null) files[SuiteSync.RULES_FILE]?.let { text ->
             val h = text.hashCode().toString()
             if (h != p(ctx).getString("rulesHash", null)) {
                 val plan = SharedRules.parse(text)
@@ -241,12 +252,8 @@ object GistSync {
             }
         }
 
-        // settings.json: delays, stricter wins; a shorter one waits for the current delay.
-        files[SuiteSync.SETTINGS_FILE]?.let { SuiteSync.parseDelays(it) }?.let { remote ->
-            for (c in SuiteSync.delayChanges(Store.get(ctx), remote)) when (Store.request(ctx, c)) {
-                is Outcome.Applied -> bits.add("delay raised"); is Outcome.Queued -> bits.add("shorter delay waiting"); else -> {}
-            }
-        }
+        // settings.json, both ways: delays (stricter wins; a shorter one waits) and theme and accent.
+        syncSettings(ctx, files[SuiteSync.SETTINGS_FILE])?.let { (msg, text) -> if (msg.isNotEmpty()) bits.add(msg); if (text != null) out[SuiteSync.SETTINGS_FILE] = text }
 
         // lock.json: a lock that is still ahead starts a downtime until then, at once.
         files[SuiteSync.LOCK_FILE]?.let { SuiteSync.parseLock(it) }?.let { applyLock(ctx, it)?.let { m -> bits.add(m) } }
@@ -254,7 +261,8 @@ object GistSync {
         // device-<this phone>.json, and keep everyone's for Today.
         val mine = SuiteSync.deviceFile(deviceId(ctx))
         val myJson = SuiteSync.deviceJson(deviceState(ctx))
-        try { writeFiles(cfg, mapOf(mine to myJson)) } catch (e: Exception) {
+        out[mine] = myJson
+        try { writeFiles(cfg, out) } catch (e: Exception) {
             val m = "Couldn't write to the gist: " + (e.message ?: "error").take(100); setStatus(ctx, m, false); return m
         }
         val devs = files.filterKeys { SuiteSync.isDeviceFile(it) } + (mine to myJson)
@@ -270,16 +278,106 @@ object GistSync {
      */
     private fun applyLock(ctx: Context, lock: SuiteSync.Lock): String? {
         val now = Clock.now(ctx)
-        if (lock.until > now) try { Store.request(ctx, Change.lockUntil(lock.until)) } catch (e: Exception) { }
-        val dur = SuiteSync.lockDurationToStart(lock, now, lockCoveredUntil(ctx)) ?: return null
+        if (lock.until <= now) return null
+        // A session this phone knows by that name starts (tightening, instant), once per lock.
+        val names = RuleEffects.rulesOf(Store.get(ctx).rules).filter { it.action == "session" && it.name.isNotEmpty() }.map { it.name }
+        SuiteSync.knownSession(lock, names)?.let { name ->
+            if (p(ctx).getString("lockSessionId", null) == lock.id) return null
+            p(ctx).edit().putString("lockSessionId", lock.id).apply()
+            val o = try { Store.request(ctx, Change.sessionStart(name)) } catch (e: Exception) { null }
+            return if (o is Outcome.Applied) "started $name" else null
+        }
+        // Anything else locks until `until`, at most 7 days ahead.
+        val until = minOf(lock.until, now + 7 * 86_400_000L)
+        try { Store.request(ctx, Change.lockUntil(until)) } catch (e: Exception) { }
+        val dur = SuiteSync.lockDurationToStart(lock.copy(until = until), now, lockCoveredUntil(ctx)) ?: return null
         val entry = SleepSchedule.makeOneOff(now, dur) ?: return null
         val o = Store.request(ctx, Change.addSchedule(entry))
         if (o is Outcome.Applied || o is Outcome.Unchanged) {
-            p(ctx).edit().putLong("lockCovered", now + dur).putLong("lockUntil", lock.until).putString("lockReason", lock.reason).apply()
-            return "locked until " + SleepSchedule.formatClock(lock.until, now)
+            p(ctx).edit().putLong("lockCovered", now + dur).putLong("lockUntil", until).putString("lockReason", lock.reason.ifEmpty { lock.session?.name ?: "" }).apply()
+            return "locked until " + SleepSchedule.formatClock(until, now)
         }
         return null
     }
+
+    /**
+     * The last agreed copy of rules.txt is kept here; lines this phone can't run are kept beside it, never in the rules
+     * (they do nothing on this phone, so keeping or dropping them neither tightens nor loosens anything here).
+     * Returns a message and the text to write (null: nothing to write), or null when there is nothing to do.
+     */
+    private fun syncRules(ctx: Context, remoteText: String?): Pair<String, String?>? {
+        val prefs = p(ctx)
+        val s = Store.get(ctx)
+        val mineHere = RulesMerge.effective(s.rules, s.pending)
+        val foreignOld = jsonList(prefs.getString("rulesForeign", null))
+        val local = (mineHere + foreignOld).distinct()
+        val base = prefs.getString("rulesBase", null)?.let { jsonList(it) }
+        if (remoteText == null && local.isEmpty()) return null
+        val remote = remoteText?.let { RulesMerge.lines(it) } ?: local
+        if (remote.size > RuleText.MAX_LINES * 2) return "rules.txt in the gist is too long; not merged" to null
+        val merged = RulesMerge.merge(base, local, remote)
+        val plan = RulesMerge.plan(mineHere, merged.lines)
+        var applied = 0; var queued = 0; var refused = 0
+        fun ask(c: Change) {
+            if (s.pending.any { it.change == c }) return
+            when (Store.request(ctx, c)) { is Outcome.Applied -> applied++; is Outcome.Queued -> queued++; is Outcome.Rejected -> refused++; else -> {} }
+        }
+        for (l in plan.adds) ask(Change.addRule(l))
+        for (l in plan.removes) if (l in s.rules) ask(Change.removeRule(l))
+        prefs.edit().putString("rulesForeign", Json.stringify(plan.foreign)).apply()
+        val bits = ArrayList<String>()
+        if (applied > 0) bits.add("$applied rule change" + (if (applied == 1) "" else "s") + " taken")
+        if (queued > 0) bits.add("$queued waiting for the delay")
+        merged.notes.forEach { bits.add(it) }
+        // A change this phone refused (a lock is on) is tried again next time: the agreed copy isn't moved on, so the
+        // refused change isn't sent back to the other devices as if this phone had made it.
+        if (refused > 0) return ("$refused rule change" + (if (refused == 1) "" else "s") + " from another device can't be taken while locked; will retry") to null
+        prefs.edit().putString("rulesBase", Json.stringify(merged.lines)).apply()
+        val write = remoteText == null || merged.lines != remote
+        return bits.joinToString("; ") to (if (write) RulesMerge.text(merged.lines) else null)
+    }
+
+    /** settings.json both ways. Returns a message and the text to write (null: nothing to write). */
+    private fun syncSettings(ctx: Context, remoteText: String?): Pair<String, String?>? {
+        val prefs = p(ctx)
+        val remote = remoteText?.let { SettingsMerge.parse(it) }
+        if (remoteText != null && remote == null) return "settings.json in the gist isn't readable; left alone" to null
+        val s = Store.get(ctx)
+        val localD = SettingsMerge.localDelays { SettingsMerge.willBe(s, it) }
+        val baseD = prefs.getString("setBaseDelays", null)?.let { t -> (try { Json.parse(t) as? Map<*, *> } catch (e: Exception) { null })?.entries?.mapNotNull { (k, v) -> (k as? String)?.let { kk -> (v as? Number)?.toDouble()?.let { kk to it } } }?.toMap() }
+        val remoteD = remote?.delays ?: emptyMap()
+        val mergedD = SettingsMerge.mergeDelays(baseD, localD, remoteD)
+        var raised = 0; var waiting = 0; var refused = 0
+        for (c in SettingsMerge.delayChanges(s, mergedD)) when (Store.request(ctx, c)) {
+            is Outcome.Applied -> raised++; is Outcome.Queued -> waiting++; is Outcome.Rejected -> refused++; else -> {}
+        }
+        // theme and accent: cosmetic, so taken at once
+        val ui = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
+        val localS = mapOf("theme" to SettingsMerge.themeName(ui.getInt("theme_mode", 0)), "accent" to Look.accents[Look.savedAccent(if (ui.contains("accent3")) ui.getInt("accent3", 0) else null, null, null)].id)
+        val baseS = prefs.getString("setBaseLook", null)?.let { t -> (try { Json.parse(t) as? Map<*, *> } catch (e: Exception) { null })?.entries?.associate { (k, v) -> k.toString() to v } }
+        val mergedS = SettingsMerge.mergeSettings(baseS, localS, remote?.settings ?: emptyMap())
+        val theme = SettingsMerge.themeIndex(mergedS["theme"]); val accent = Look.accentIndex(mergedS["accent"] as? String)
+        val lookChanged = mergedS["theme"] != localS["theme"] || mergedS["accent"] != localS["accent"]
+        if (lookChanged) ui.edit().putInt("theme_mode", theme).putInt("accent3", accent).apply()
+        val bits = ArrayList<String>()
+        if (raised > 0) bits.add("delay raised")
+        if (waiting > 0) bits.add("shorter delay waiting")
+        if (lookChanged) bits.add("look taken from another device")
+        if (refused > 0) return "a delay change from another device can't be taken while locked; will retry" to null
+        prefs.edit().putString("setBaseDelays", Json.stringify(mergedD)).putString("setBaseLook", Json.stringify(lookOnly(mergedS))).apply()
+        val write = remote == null || mergedD != remoteD || mergedS != remote.settings
+        return bits.joinToString("; ") to (if (write) SettingsMerge.write(mergedD, mergedS, Clock.now(ctx)) else null)
+    }
+
+    private fun lookOnly(m: Map<String, Any?>) = SettingsMerge.LOOK_KEYS.associateWith { m[it] }
+
+    private fun jsonList(t: String?): List<String> {
+        if (t == null) return emptyList()
+        return try { (Json.parse(t) as? List<*>)?.filterIsInstance<String>() ?: emptyList() } catch (e: Exception) { emptyList() }
+    }
+
+    /** Lines from other devices this phone keeps but can't run, for "Not on this device" under Rules. */
+    fun foreignLines(ctx: Context): List<String> = jsonList(p(ctx).getString("rulesForeign", null))
 
     /**
      * "Lock everywhere": writes lock.json so every device locks until [until], and locks this phone now.
@@ -318,7 +416,16 @@ object GistSync {
             id = deviceId(ctx), name = deviceName(ctx), kind = "android", app = "Focus Filter Suite for Android $version", at = now,
             locked = locked, lockUntil = if (locked) maxOf(lockUntil, covered) else null,
             reason = if (locked) (p(ctx).getString("lockReason", "") ?: "") else "",
-            downtime = down, protection = protection, focusSession = session
+            downtime = down, protection = protection, focusSession = session, days = days(ctx, now)
         )
     }
+
+    /** The last 7 days for the device file: focus minutes started, blocks shown, minutes on apps with a limit. */
+    fun days(ctx: Context, now: Long): Map<String, SuiteSync.Day> = try {
+        val dates = SuiteSync.lastWeek(Limits.dayKey(now))
+        val blocked = BlockLog.summary(ctx, 7).perDay.toMap()
+        val focus = ReportStore.minutesByDay(ctx)
+        val limited = UsageStore.appMinutesByDay(ctx)
+        dates.associateWith { d -> SuiteSync.Day((focus[d] ?: 0).coerceAtMost(1440), blocked[d] ?: 0, (limited[d] ?: 0).coerceAtMost(1440)) }
+    } catch (e: Throwable) { emptyMap() }
 }

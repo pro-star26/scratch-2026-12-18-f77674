@@ -42,6 +42,18 @@ object ReportStore {
         p(ctx).edit().putString("sess", list.takeLast(200).joinToString(",")).apply()
     }
 
+    /** Focus minutes started per local date ("2026-12-19"), for the device file's `days`. */
+    fun minutesByDay(ctx: Context): Map<String, Int> {
+        val out = HashMap<String, Int>()
+        for (e in (p(ctx).getString("sess", "") ?: "").split(',')) {
+            val a = e.substringBefore(':').toLongOrNull() ?: continue
+            val b = e.substringAfter(':', "").toIntOrNull() ?: continue
+            val k = java.time.LocalDate.ofEpochDay(a).toString()
+            out[k] = (out[k] ?: 0) + b.coerceAtLeast(0)
+        }
+        return out
+    }
+
     /** Sessions started and minutes planned over the last [days] days. */
     fun sessions(ctx: Context, days: Int = 7, now: Long = Clock.now()): Pair<Int, Int> {
         val from = day(now) - days + 1

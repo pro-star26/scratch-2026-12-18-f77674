@@ -4,11 +4,16 @@ import java.io.File
 /**
  * One rule language (SUITE-SPEC §9): the Pixel grammar is the reference, and every tool's tests run every file in
  * suite-tests/rules/ ([{"line": "...", "ok": true, "means": "..."}]). A line with ok true must load here; ok false
- * must be refused (only for lines that are wrong on every device, like a rule with no target).
+ * must be refused (only for lines that are wrong on every device, like a rule with no target). "Load" means what
+ * the Mac and the extension mean: run here, or kept and shown as "Not on this device" (a website line, say).
  */
 fun ruleCaseDir(): File? = listOf("suite-tests/rules", "../suite-tests/rules").map { File(it) }.firstOrNull { it.isDirectory }
 
+/** The editor takes it (what ok: false is checked against). */
 fun ruleCaseLoads(line: String): Boolean = RuleText.parseAll(listOf(line)).last().parsed !is RuleText.Parsed.Error
+
+/** A synced rules file keeps it: run here, or kept as "Not on this device" (what ok: true is checked against). */
+fun ruleCaseKept(line: String): Boolean = RulesMerge.kind(line) != RulesMerge.Kind.BAD
 
 /** Lines wrong on every device: each tool must refuse them. */
 val badRuleLines = listOf(
@@ -36,6 +41,7 @@ fun writeAndroidRuleCases() {
 fun ruleCaseTests() {
     if (System.getenv("WRITE_RULE_CASES") == "1") writeAndroidRuleCases()
     for ((line, _) in badRuleLines) check("rule cases: refused everywhere: $line", !ruleCaseLoads(line))
+    check("rule cases: every Pixel example runs here, none only kept", RuleManual.examples.all { RulesMerge.kind(it, RuleManual.examples) == RulesMerge.Kind.HERE || it.startsWith("#") })
     val dir = ruleCaseDir()
     check("rule cases: suite-tests/rules exists", dir != null)
     val files = dir?.listFiles { f -> f.name.endsWith(".json") }?.sortedBy { it.name }.orEmpty()
@@ -50,7 +56,7 @@ fun ruleCaseTests() {
             val ok = m?.get("ok") as? Boolean
             if (m == null || line == null || ok == null) { check("rule cases: ${f.name} case ${n + 1} has line and ok", false); continue }
             n++
-            check("rule cases: ${f.name}: " + (if (ok) "loads" else "refused") + ": $line", ruleCaseLoads(line) == ok)
+            check("rule cases: ${f.name}: " + (if (ok) "kept" else "refused") + ": $line", if (ok) ruleCaseKept(line) else !ruleCaseLoads(line))
         }
         check("rule cases: ${f.name} has cases", n > 0)
     }

@@ -94,6 +94,15 @@ internal fun MainActivity.pageCommands(s: Settings) {
             for ((li, inner) in paused) pc.add(ruleRow(li.line, inner, true))
         }
     }
+    // Lines from another device's rules.txt this phone can't run (SUITE-SPEC §9): kept and synced, never acted on here.
+    section("foreign") {
+        val other = try { GistSync.foreignLines(this) } catch (e: Throwable) { emptyList() }
+        if (other.isNotEmpty()) {
+            header("Not on this device · ${other.size}", help = "not-here")
+            val fc = card()
+            for (l in other) fc.add(itemRow(l, "Not on this device", "", cSecondary) {})
+        }
+    }
     footer("Swipe right to pause, left to remove.")
     dock("＋  New rule", { showRuleBuilder() }, "Tools") { showTools(s) }
 }

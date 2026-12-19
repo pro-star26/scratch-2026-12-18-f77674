@@ -119,6 +119,7 @@ fun main() {
     lookTests()
     glanceTests()
     ruleCaseTests()
+    syncTests()
     helpText()
     suiteColors()
     suiteSync()

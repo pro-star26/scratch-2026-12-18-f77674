@@ -49,6 +49,21 @@ internal fun MainActivity.pageHistory(s: Settings) {
             Triple("Days without loosening", st.current.toString(), "best ${st.best}") to (if (st.current > 0) cGreen else cLabel))
     }
 
+    // SUITE-SPEC §9: every device's `days` added up, shown once two or more devices send them.
+    section("alldevices") {
+        val now = Clock.now()
+        val today = app.focusfilter.core.Limits.dayKey(now)
+        val devs = try { GistSync.devices(this).filter { it.id != GistSync.deviceId(this) } + GistSync.deviceState(this) } catch (e: Throwable) { emptyList() }
+        val (total, rows) = SuiteSync.week(devs, today)
+        if (rows.size >= 2) {
+            header("This week, all devices")
+            val c = card()
+            fun line(d: SuiteSync.Day) = Durations.format(d.focusMinutes * 60_000L) + " focus · " + d.blocked + " blocked · " + Durations.format(d.limitedMinutes * 60_000L) + " on limited apps"
+            c.add(itemRow("All devices", line(total), "", cSecondary) {})
+            for ((d, w) in rows.sortedByDescending { it.second.focusMinutes }) c.add(itemRow(d.name, line(w), "", cSecondary) {})
+        }
+    }
+
     section("week") {
         header("Last 7 days", "30 days", cBlue) { open("month") }
         val week = try { BlockLog.summary(this, 7) } catch (e: Throwable) { null }

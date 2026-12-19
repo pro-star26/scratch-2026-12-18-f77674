@@ -24,6 +24,7 @@ object HelpTexts {
         "never-reviewed" to Entry("Never reviewed", "The review can never block or change these. Adding an app waits for the review delay; taking one back is instant."),
         "sync" to Entry("Sync", "Use the same GitHub token (gist permission only) and gist id as the browser extension. This phone reads focus-rules.json, settings.json and lock.json from the gist and writes its own device file every 5 minutes. Anything that loosens still waits for its delay here, and a lock can't be ended early through the gist. The token is encrypted with a key kept in Android's Keystore and is only ever sent to GitHub."),
         "ai-choice" to Entry("Which AI", "The same choices as the Firefox extension. If the local model is off, Anthropic is asked instead, so stopping the server is no way round. That needs your API key. With no key, nothing new is reviewed while the server is off. Asking Anthropic less, or using Haiku instead of Sonnet, waits for the review delay."),
+        "not-here" to Entry("Not on this device", "These lines came from another device's rules and do nothing on this phone. They stay in the shared rules file so that device keeps them; change them there."),
         "capture" to Entry("Screen capture", "Records the layout of the screen you open in the next 8 seconds, so the Instagram and Snapchat rules can be tuned. It contains on-screen text, so check it before sharing."),
     )
 
