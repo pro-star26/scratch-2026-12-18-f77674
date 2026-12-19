@@ -41,6 +41,10 @@ eq("strikes over another window is kept", kind("block reddit.com when strikes 3 
 eq("named sessions run here (SUITE-SPEC §10)", [kind("session deep 50m"), kind("session deep 50m strict break 5m every 25m block reddit.com")], ["rule", "rule"]);
 eq("a session's break plan", T.parseLine("session deep 50m strict break 5m every 25m block reddit.com, instagram", {}).rule.session, { name: "deep", minutes: 50, strict: true, breakMin: 5, everyMin: 25, start: null, block: [{ domain: "reddit.com", path: "" }, { domain: "instagram.com", path: "" }], only: [], apps: false });
 eq("a calendar session is kept, not refused", kind("session study 50m when calendar \"Study\""), "foreign");
+eq("calendar sessions load, condition before or after the blocks", ['session study when calendar "Study" block reddit.com', 'session study strict block reddit.com when calendar "Study"', 'session exam strict only app:Calculator when calendar "Exam"'].map(kind), ["foreign", "foreign", "foreign"]);
+eq("the Mac's break every E without strict runs here", T.parseLine("session deep 50m break 5m every 25m block reddit.com", {}).rule.session.everyMin, 25);
+eq("one break by hand still needs strict (the Pixel's rule)", kind("session deep 50m break 5m"), "error");
+eq("taking a calendar session out still waits", T.diffLines(['session study when calendar "Study" block reddit.com'], [], 600).removes[0].instant, false);
 eq("break every must be shorter than the session", kind("session deep 50m strict break 5m every 50m"), "error");
 eq("categories, Pixel actions and conditions are kept", ["block \"games\"", "session deep 50m when charging", "mute instagram", "block reddit.com when charging", "hide public-stories", "block instagram/home"].map(kind), ["foreign", "foreign", "foreign", "foreign", "foreign", "foreign"]);
 eq("the note says why", T.parseLine("block reddit.com when wifi \"Home\"", {}).note, "Not on this device: Wi-Fi conditions.");

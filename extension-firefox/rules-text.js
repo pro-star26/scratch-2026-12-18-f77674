@@ -553,6 +553,12 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
       var when = null;
       if (whenIdx !== -1) {
         var wt = tokens.slice(whenIdx + 1);
+        // `session study when calendar "Study" block reddit.com`: the Mac writes the condition before the blocks
+        if (action === "session") {
+          var sk = -1;
+          for (var q = 1; q < wt.length; q++) { if (["block", "only", "strict", "break"].indexOf(wt[q].toLowerCase()) !== -1) { sk = q; break; } }
+          if (sk !== -1) { head = head.concat(wt.slice(sk)); wt = wt.slice(0, sk); }
+        }
         if (wt.length === 0) fail("`when` needs a condition after it.");
         when = parseWhen(wt, defs);
       }
@@ -808,9 +814,12 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
       // A session started by a condition (`when calendar "Study"`) is kept as "not on this device" here.
       if (!/^[a-z][a-z0-9_-]*$/.test(low[0] || "") || RESERVED.indexOf(low[0]) !== -1) fail("Write it as: session study 45m   (a name, then how long).");
       var len = parseDelayDuration(low[1]);
-      if (!len || len > 1440) fail('"' + (head[1] || "") + '" isn\'t a session length (use 45m or 2h, up to 24h).');
+      // a session that runs while a condition holds (`when calendar "Study"`) may have no length of its own
+      var from = 2;
+      if (!len && when && /^(strict|block|only|break|start)$/.test(low[1] || "")) { len = null; from = 1; }
+      else if (!len || len > 1440) fail('"' + (head[1] || "") + '" isn\'t a session length (use 45m or 2h, up to 24h).');
       var mode = "", bt = [], ot = [], strict = false, brk = 0, every = 0, start = null;
-      for (var i = 2; i < head.length; i++) {
+      for (var i = from; i < head.length; i++) {
         var w = low[i];
         if (w === "strict") { strict = true; mode = ""; }
         else if (w === "start") {
@@ -824,7 +833,7 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
           i++; mode = "";
           if (low[i + 1] === "every") {
             every = parseDelayDuration(low[i + 2]);
-            if (!every || every < 5 || every >= len) fail('"' + (head[i + 2] || "") + '" isn\'t how often to break (use 25m: at least 5m, shorter than the session).');
+            if (!every || every < 5 || (len && every >= len)) fail('"' + (head[i + 2] || "") + '" isn\'t how often to break (use 25m: at least 5m, shorter than the session).');
             i += 2;
           }
         } else if (w === "block" || w === "only") mode = w;
@@ -832,7 +841,9 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
         else if (mode === "only") ot.push(head[i]);
         else fail('"' + head[i] + '" isn\'t understood here. After the length use strict, start 09:00 weekdays, break 5m, block … or only ….');
       }
-      if (brk && !strict) fail("`break` only goes in a strict session.");
+      // one break taken by hand only makes sense in a strict session (the Pixel's rule); a regular `break B every E`
+      // is accepted in any session, as the Mac writes it: it just pauses the blocks
+      if (brk && !every && !strict) fail("`break` only goes in a strict session (or give it a rhythm: break 5m every 25m).");
       if (bt.length && ot.length) fail("Use either `block …` or `only …`, not both.");
       var bw = [], ow = [];
       if (bt.length) pxTargets(bt, "session … block", bw);
