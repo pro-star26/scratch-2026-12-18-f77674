@@ -1291,6 +1291,7 @@ if (self.FFS_BROWSER && self.FFS_BROWSER.id === "firefox") installSnapchatUserAg
 // the local model, so Ollama treats them like a local tool. Only requests this extension makes are touched
 // (originUrl is our own moz-extension:// address), so a website can't use it to reach the local model.
 let localOriginFix = null;
+const AI_LOCAL_DEFAULT_URL = "http://127.0.0.1:11434/v1/chat/completions";
 function localModelPatterns(url) {
   const hosts = ["127.0.0.1", "localhost", "[::1]"];
   try { const h = new URL(url).hostname; if (h && hosts.indexOf(h) === -1) hosts.push(h); } catch (e) { /* defaults */ }
@@ -1301,8 +1302,12 @@ function installLocalModelOriginFix(url) {
     if (!chrome.webRequest || !chrome.webRequest.onBeforeSendHeaders) return;
     if (localOriginFix) chrome.webRequest.onBeforeSendHeaders.removeListener(localOriginFix);
     const own = chrome.runtime.getURL("");
+    let model = "http://127.0.0.1:11434";
+    try { model = new URL(url || AI_LOCAL_DEFAULT_URL).origin; } catch (e) { /* the usual Ollama address */ }
     localOriginFix = (details) => {
       if (!details.originUrl || details.originUrl.indexOf(own) !== 0) return {};
+      // only the local model's own address and port: the Mac app's and the Pixel app's helpers are left as they are
+      try { if (new URL(details.url).origin !== model) return {}; } catch (e) { return {}; }
       const headers = (details.requestHeaders || []).filter((h) => h.name.toLowerCase() !== "origin");
       return { requestHeaders: headers };
     };

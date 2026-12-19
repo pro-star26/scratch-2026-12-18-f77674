@@ -66,6 +66,7 @@ eq("background loads check-core before background.js", sw.indexOf('"check-core.j
 var bg = readFile(d + "/background.js");
 eq("old verdicts forgotten", /CLASSIFY_CACHE_KEY = "ffs_classify_cache_v4"/.test(bg), true);
 eq("Firefox drops the origin only for its own requests", /originUrl\.indexOf\(own\) !== 0\) return \{\}/.test(bg), true);
+eq("Firefox drops the origin only on the local model's address", /new URL\(details\.url\)\.origin !== model\) return \{\}/.test(bg), true);
 eq("muddled web verdicts are not cached", (bg.match(/if \(!pv\.clear\)/g) || []).length, 3);
 
 print(n + " checks, " + fails + " failed");

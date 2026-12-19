@@ -6,8 +6,12 @@
 #                         manifest-patch.json (how the Firefox manifest differs)
 #
 # It regenerates extension-firefox/ (never edit that folder by hand) and writes both store zips to fixed/:
-#   fixed/focus-filter-suite-edge-<version>.zip      (Edge Add-ons / Chrome Web Store)
+#   fixed/focus-filter-suite-edge-<version>.zip      (Edge Add-ons)
+#   fixed/focus-filter-suite-chrome-<version>.zip    (Chrome Web Store)
 #   fixed/focus-filter-suite-firefox-<version>.zip   (addons.mozilla.org)
+# Chrome and Edge get the same files: browser.js tells them apart at run time, and nothing in the manifest is
+# Edge-only. The Chrome zip is its own file so each store gets its own upload; its contents are checked against
+# the Chrome Web Store's limits below (description ≤ 132 characters, no remote code, no update_url or key).
 # Needs only bash, rsync, zip and /usr/bin/python3 (all part of macOS).
 set -euo pipefail
 
@@ -24,7 +28,7 @@ VERSION="$("$PY" -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["ver
 
 # Files that belong to one build only.
 EDGE_ONLY=(--exclude "/firefox/" --exclude "/_locales/" --exclude "/service-worker.js")
-COMMON=(--exclude ".DS_Store" --exclude "*.zip" --exclude "README.md" --exclude "/tests/")
+COMMON=(--exclude ".DS_Store" --exclude "*.zip" --exclude "README.md" --exclude "/tests/" --exclude "/STORE-NOTES.md")
 
 # ---- extension-firefox/: the source, minus Edge-only files, plus the overlay
 STAGE="$(mktemp -d)"
@@ -52,6 +56,32 @@ if missing:
 PYEOF
 done
 
+# Chrome Web Store limits (the Edge build is the Chrome build): resolved description length, no update_url or key,
+# and no script loaded from the web (Manifest V3 forbids remote code).
+"$PY" -I - "$SRC" <<'PYEOF'
+import json, os, re, sys
+src = sys.argv[1]
+m = json.load(open(os.path.join(src, "manifest.json")))
+msgs = json.load(open(os.path.join(src, "_locales", "en", "messages.json")))
+def res(v):
+    mm = re.fullmatch(r"__MSG_(\w+)__", v or "")
+    return msgs[mm.group(1)]["message"] if mm else v
+bad = []
+if len(res(m.get("description", ""))) > 132: bad.append("description is over 132 characters")
+if len(res(m.get("name", ""))) > 75: bad.append("name is over 75 characters")
+for k in ("update_url", "key"):
+    if k in m: bad.append("manifest has " + k)
+for d, _, fs in os.walk(src):
+    if "/tests" in d or "/firefox" in d: continue
+    for f in fs:
+        if f.endswith((".html", ".js")):
+            t = open(os.path.join(d, f), encoding="utf-8").read()
+            if re.search(r"<script[^>]+src=[\"']https?:", t) or re.search(r"importScripts\([^)]*https?:", t):
+                bad.append(f + " loads a script from the web")
+if bad:
+    sys.exit("Chrome Web Store: " + "; ".join(bad))
+PYEOF
+
 rm -rf "$FF"
 mkdir -p "$FF"
 rsync -a "$STAGE/firefox/" "$FF/"
@@ -65,12 +95,15 @@ MD
 # ---- zips (the generated README is left out of the store zip)
 mkdir -p "$OUT"
 EDGE_ZIP="$OUT/focus-filter-suite-edge-$VERSION.zip"
+CHROME_ZIP="$OUT/focus-filter-suite-chrome-$VERSION.zip"
 FF_ZIP="$OUT/focus-filter-suite-firefox-$VERSION.zip"
-rm -f "$EDGE_ZIP" "$FF_ZIP"
+rm -f "$EDGE_ZIP" "$CHROME_ZIP" "$FF_ZIP"
 rsync -a "${COMMON[@]}" --exclude "/firefox/" "$SRC/" "$STAGE/edge/"
-(cd "$STAGE/edge" && zip -q -X -r "$EDGE_ZIP" . -x ".*")
+(cd "$STAGE/edge" && zip -q -X -r "$EDGE_ZIP" . -x ".*" -x "STORE-NOTES.md")
+(cd "$STAGE/edge" && zip -q -X -r "$CHROME_ZIP" . -x ".*" -x "STORE-NOTES.md")
 (cd "$FF" && zip -q -X -r "$FF_ZIP" . -x ".*" -x "README.md")
 
-echo "Edge/Chrome: $EDGE_ZIP"
+echo "Edge:        $EDGE_ZIP"
+echo "Chrome:      $CHROME_ZIP"
 echo "Firefox:     $FF_ZIP"
 echo "Regenerated: $FF"
