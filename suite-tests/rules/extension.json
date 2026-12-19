@@ -192,22 +192,22 @@
  {
   "line": "session study 45m only com.android.calculator2 strict",
   "ok": true,
-  "means": "a 45-minute strict session with only the calculator (Pixel only)"
+  "means": "a 45-minute strict session with only the calculator (runs here for the websites it names; apps are noted)"
  },
  {
   "line": "session deep 50m block \"social media\" \"games\"",
   "ok": true,
-  "means": "a 50-minute session blocking social media and games (Pixel only)"
+  "means": "a 50-minute session blocking social media and games (runs here for the websites it names; apps are noted)"
  },
  {
   "line": "session morning 90m start 09:00 weekdays block com.instagram.android",
   "ok": true,
-  "means": "a session that starts at 09:00 on weekdays (Pixel only)"
+  "means": "a session that starts at 09:00 on weekdays (runs here for the websites it names; apps are noted)"
  },
  {
   "line": "session deep 50m strict break 5m block com.instagram.android",
   "ok": true,
-  "means": "a strict session with one 5-minute break (Pixel only)"
+  "means": "a strict session with one 5-minute break (runs here for the websites it names; apps are noted)"
  },
  {
   "line": "mute com.instagram.android when driving",
@@ -418,5 +418,25 @@
   "line": "quiet 23:00-07:00 nolock nopause",
   "ok": false,
   "means": "does nothing, refused on every device"
+ },
+ {
+  "line": "session deep 50m strict break 5m every 25m block reddit.com, instagram",
+  "ok": true,
+  "means": "a strict 50-minute session: 25 minutes on, 5 off, its blocks pausing during breaks (SUITE-SPEC §10)"
+ },
+ {
+  "line": "session study 45m when calendar \"Study\"",
+  "ok": true,
+  "means": "a session that runs while a calendar event called Study is on (kept as not on this device in a browser)"
+ },
+ {
+  "line": "define lecture = calendar \"Lecture\"",
+  "ok": true,
+  "means": "a name for a condition a browser can't see: kept, not refused (SUITE-SPEC §10)"
+ },
+ {
+  "line": "block youtube.com when lecture",
+  "ok": true,
+  "means": "uses that name: kept as not on this device in a browser"
  }
 ]
