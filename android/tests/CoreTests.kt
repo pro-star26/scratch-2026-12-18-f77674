@@ -2479,7 +2479,7 @@ fun browserTests() {
     check("browser: no effect on the other result fields", RuleText.evaluate(rs, ctx("com.android.chrome")).decision == null && !RuleText.evaluate(rs, ctx("com.android.chrome")).mute)
 
     check("chromium: aliases", ExtGuard.aliases["edge"] == "com.microsoft.emmx" && ExtGuard.aliases["quetta"] == "net.quetta.browser" && ExtGuard.aliases["edge-canary"] == "com.microsoft.emmx.canary")
-    check("chromium: channels by package", ExtGuard.channelFor("com.microsoft.emmx") == "edge" && ExtGuard.channelFor("com.microsoft.emmx.beta") == "edge" && ExtGuard.channelFor("net.quetta.browser") == "chromium")
+    check("chromium: channels by package", ExtGuard.channelFor("com.microsoft.emmx") == "edge" && ExtGuard.channelFor("com.microsoft.emmx.beta") == "edge" && ExtGuard.channelFor("net.quetta.browser") == null)
     val edUa = "Mozilla/5.0 (Linux; Android 16; Pixel 9a) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 EdgA/140.0.0.0"
     val chUa = "Mozilla/5.0 (Linux; Android 16; Pixel 9a) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
     val ffUa = "Mozilla/5.0 (Android 16; Mobile; rv:136.0) Gecko/136.0 Firefox/136.0"
@@ -2491,6 +2491,23 @@ fun browserTests() {
     check("chromium: Firefox keeps its short window", !ExtGuard.ok(mapOf("nightly" to ExtGuard.Beat(now - 60_000, true)), "org.mozilla.fenix", now, now - 200_000))
     check("chromium: Edge's heartbeat doesn't cover Firefox", !ExtGuard.ok(edBeat, "org.mozilla.fenix", now, now - 200_000))
     check("chromium: not allowed in private windows fails", !ExtGuard.ok(mapOf("edge" to ExtGuard.Beat(now - 1000, false)), "com.microsoft.emmx", now, now - 200_000))
+    // SUITE-SPEC §10: the Pixel checks Firefox and Edge; Chrome (and anything else) is never a protected browser.
+    val anyBeat = mapOf("chromium" to ExtGuard.Beat(now - 1000, true), "edge" to ExtGuard.Beat(now - 1000, true), "release" to ExtGuard.Beat(now - 1000, true), "nightly" to ExtGuard.Beat(now - 1000, true))
+    check("browsers: Chrome never passes, whatever heartbeats arrive", !ExtGuard.ok(anyBeat, ExtGuard.CHROME, now, now) && !ExtGuard.isProtected(ExtGuard.CHROME))
+    check("browsers: an unknown package never passes (no heartbeat can be pinned on it)", !ExtGuard.ok(anyBeat, "com.kiwibrowser.browser", now, now) && !ExtGuard.ok(anyBeat, "net.quetta.browser", now, now))
+    check("browsers: Firefox and Edge are the protected ones", ExtGuard.known.all { ExtGuard.isProtected(it.pkg) } && ExtGuard.known.map { it.pkg }.all { it.startsWith("org.mozilla.") || it.startsWith("com.microsoft.emmx") })
+    check("browsers: Edge passes with its heartbeat", ExtGuard.ok(edBeat, "com.microsoft.emmx", now, now, setOf("com.microsoft.emmx")))
+    check("browsers: Edge without the extension is blocked like Firefox without it", !ExtGuard.ok(mapOf("nightly" to ExtGuard.Beat(now - 1000, true)), "com.microsoft.emmx", now, now - 200_000, setOf("com.microsoft.emmx")))
+    check("browsers: an Edge Beta answering can't let Edge through", !ExtGuard.ok(edBeat, "com.microsoft.emmx", now, now, setOf("com.microsoft.emmx", "com.microsoft.emmx.beta")) &&
+        ExtGuard.sharesHeartbeatWith("com.microsoft.emmx", setOf("com.microsoft.emmx", "com.microsoft.emmx.beta")) == listOf("com.microsoft.emmx.beta"))
+    check("browsers: Firefox channels are told apart, so two of them are fine", ExtGuard.ok(mapOf("nightly" to ExtGuard.Beat(now - 1000, true)), "org.mozilla.fenix", now, now, setOf("org.mozilla.fenix", "org.mozilla.firefox")) &&
+        !ExtGuard.ok(mapOf("nightly" to ExtGuard.Beat(now - 1000, true)), "org.mozilla.firefox", now, now - 200_000, setOf("org.mozilla.fenix", "org.mozilla.firefox")))
+    check("browsers: a Chrome heartbeat (no EdgA) doesn't count for Edge", ExtGuard.channelOf("", chUa) != "edge")
+    check("browsers: require browser chrome is refused in the editor but kept from another device", RuleText.parseLine("require browser chrome") is RuleText.Parsed.Error &&
+        RulesMerge.kind("require browser chrome") == RulesMerge.Kind.FOREIGN && RulesMerge.kind("require extension chrome") == RulesMerge.Kind.FOREIGN)
+    check("browsers: naming Chrome's package loads, and is warned about (it stays blocked)", RuleText.parseLine("require extension com.android.chrome") !is RuleText.Parsed.Error &&
+        RuleText.risks(listOf("require extension com.android.chrome"), listOf("require extension com.android.chrome")).any { it.contains("stays blocked") })
+    check("browsers: Chrome is blocked under require browser edge (it's just another browser)", RuleText.evaluate(RuleEffects.rulesOf(listOf("require browser edge")), RuleText.Ctx(ExtGuard.CHROME, null, now, z, false, emptyList(), emptyMap()) { 0L }).browserLock)
     check("known browsers: every alias resolves to its package", ExtGuard.known.all { ExtGuard.aliases[it.alias] == it.pkg } && ExtGuard.knownFor("com.microsoft.emmx")?.chromium == true && ExtGuard.knownFor("org.mozilla.fenix")?.chromium == false)
 
     check("web content: class names", ExtGuard.isWebClass("android.webkit.WebView") && ExtGuard.isWebClass("org.chromium.chrome.browser.customtabs.CustomTabActivity") && ExtGuard.isWebClass("org.mozilla.fenix.customtabs.ExternalAppBrowserActivity"))

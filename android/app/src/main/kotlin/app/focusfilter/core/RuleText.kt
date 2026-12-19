@@ -585,10 +585,11 @@ object RuleText {
                     val nameTok = if (exAt >= 0) rest.take(exAt) else rest
                     val exceptPkgs = if (exAt >= 0) rest.drop(exAt + 1).flatMap { it.split(",") }.map { it.trim().trim('"') }.filter { it.isNotEmpty() } else emptyList()
                     if (exAt >= 0 && exceptPkgs.isEmpty()) fail("`except` needs at least one package name, e.g. except com.example.bank")
+                    if (nameTok.any { it.lowercase() == "chrome" }) fail(CHROME_NOT_HERE)
                     val named = nameTok.map { ExtGuard.aliases[it.lowercase()] ?: it }
                     if (named.isEmpty()) fail("Name the browser, e.g. require browser firefox-nightly")
                     val targets = parseTargets(named, action)
-                    if (targets.any { it.section != null || it.category != null }) fail("`require $kind` takes browser apps (firefox-nightly, firefox, firefox-beta, edge, quetta, or a package name).")
+                    if (targets.any { it.section != null || it.category != null }) fail("`require $kind` takes browser apps (firefox-nightly, firefox, firefox-beta, edge, or a package name).")
                     return Parsed.RuleLine(Rule(trimmed, action, targets, whenC, delayMin, browserOnly = kind == "browser", exceptPkgs = exceptPkgs))
                 }
                 "mute" -> {
@@ -1205,6 +1206,9 @@ object RuleText {
         "com.android.systemui" to "the system interface"
     )
 
+    /** `require … chrome` names the desktop browser: Chrome on Android can't run the extension (SUITE-SPEC §10). */
+    const val CHROME_NOT_HERE = "Chrome on Android can't run the extension, so it can't be the checked browser here. Use firefox or edge."
+
     /** Plain-language warnings for lines being added that could lock the person out of something they need. */
     fun risks(adds: List<String>, all: List<String>): List<String> {
         val out = ArrayList<String>()
@@ -1219,6 +1223,9 @@ object RuleText {
             }
             if (r.action == "block" || r.action == "limit") r.targets?.forEach { t ->
                 CRITICAL[t.pkg]?.let { name -> if (t.section == null) out.add("`$line` affects $name, which you may need to fix things later.") }
+            }
+            if (r.action == "require") r.targets?.filter { !ExtGuard.isProtected(it.pkg) }?.forEach { t ->
+                out.add("`$line`: ${t.pkg} can't be checked for the extension (only Firefox and Edge can), so it stays blocked.")
             }
             if (r.action == "limit" && r.minutes in 1..4) out.add("`$line` is only ${r.minutes} min: the app will be shut almost straight away.")
             if (r.action == "downtime" && always) out.add("`$line` has no time condition: downtime would never end.")

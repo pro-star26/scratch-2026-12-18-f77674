@@ -57,12 +57,28 @@ object ExtServer {
     /** Called every look: when [pkg] came to the front (used for the short grace a woken browser gets). */
     @Synchronized fun noteForeground(pkg: String, now: Long) { if (pkg != fgPkg) { fgPkg = pkg; fgSince = now } }
 
-    @Synchronized fun allowed(pkg: String, now: Long): Boolean = ExtGuard.ok(beats, pkg, now, if (pkg == fgPkg) fgSince else now)
+    @Synchronized fun allowed(pkg: String, now: Long): Boolean = ExtGuard.ok(beats, pkg, now, if (pkg == fgPkg) fgSince else now, installed)
+
+    /** The protected browsers (Firefox and Edge, every channel) installed now; looked up at most once a minute. */
+    @Volatile var installed: Set<String> = emptySet()
+        private set
+    @Volatile private var installedAt = Long.MIN_VALUE / 2
+    fun refreshInstalled(ctx: Context, force: Boolean = false) {
+        val t = android.os.SystemClock.elapsedRealtime()
+        if (!force && t - installedAt in 0 until 60_000L) return
+        installedAt = t
+        val pm = ctx.packageManager
+        installed = ExtGuard.known.map { it.pkg }.filter { pkg ->
+            try { pm.getApplicationInfo(pkg, 0).enabled } catch (e: Exception) { false }
+        }.toSet()
+    }
 
     private val fix = ExtGuard.FixWindow()
     /** [allowed], or a short window to put the extension right (re-enable, reinstall, allow private windows). */
     @Synchronized fun allowedOrFixing(pkg: String, now: Long): Boolean {
         if (allowed(pkg, now)) return true
+        // A browser that can never pass (Chrome, an unprotected one) gets no fix window: there is nothing to fix inside it.
+        if (!ExtGuard.isProtected(pkg)) return false
         return fix.allow(pkg, now)
     }
 

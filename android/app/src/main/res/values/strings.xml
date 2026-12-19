@@ -2,4 +2,10 @@
 <resources>
     <string name="app_name">Focus Filter Suite</string>
     <string name="service_description">Focus Filter Suite uses this permission to see which app and which screen is in the foreground, so it can block the Instagram and Snapchat sections you choose (such as Reels or Spotlight), enforce the downtime you schedule, and stop its own settings being switched off on impulse. It does not record, store or send what it reads. The app only goes online if you switch on the optional App review, and then it sends the name of each new app you install, with its category and where it was installed from.</string>
+
+    <!-- Browser checks (SUITE-SPEC §10): only Firefox and Edge run the extension on Android. -->
+    <string name="ext_unprotected_title">%1$s can\'t be checked</string>
+    <string name="ext_unprotected_body">A require line names %1$s, but only Firefox and Edge can run the Focus Filter Suite extension on this phone (Chrome on Android can\'t run extensions). So %1$s stays blocked. Change the line in Rules to firefox or edge; that waits for your delay.</string>
+    <string name="ext_twin_title">%1$s can\'t be told apart</string>
+    <string name="ext_twin_body">%1$s is installed too, and its extension sounds exactly like the one in %2$s, so this phone can\'t tell which one is running it. Uninstall %1$s (or install the extension only where you use it and remove the other), and %2$s opens again.</string>
 </resources>

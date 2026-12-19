@@ -638,9 +638,22 @@ class GuardService : AccessibilityService() {
         // and with `require browser`, no other browser is usable at all.
         if (s.rules.isNotEmpty() && !isSystemExempt(pkg) && s.rules.any { it.trimStart().startsWith("require", ignoreCase = true) }) {
             val eff = try { RuleEffects.forApp(s, pkg, now, java.time.ZoneId.systemDefault(), emptyMap(), emptyList()) } catch (e: Throwable) { null }
+            if (eff?.requireExt == true) ExtServer.refreshInstalled(this)
             if (eff?.requireExt == true && !ExtServer.allowedOrFixing(pkg, now)) {
                 val b = ExtServer.beats[app.focusfilter.core.ExtGuard.channelFor(pkg) ?: ""]
                 val chromium = app.focusfilter.core.ExtGuard.knownFor(pkg)?.chromium == true
+                if (!app.focusfilter.core.ExtGuard.isProtected(pkg)) {
+                    BlockLog.add(this, pkg, appName(pkg) + " can't be checked", "Only Firefox and Edge can run the extension check on this phone.")
+                    blockAndStay(getString(R.string.ext_unprotected_title, appName(pkg)), getString(R.string.ext_unprotected_body, appName(pkg)))
+                    return true
+                }
+                val twins = app.focusfilter.core.ExtGuard.sharesHeartbeatWith(pkg, ExtServer.installed)
+                if (twins.isNotEmpty()) {
+                    val others = twins.joinToString(" and ") { appName(it) }
+                    BlockLog.add(this, pkg, appName(pkg) + " can't be told apart", "$others is installed too and its extension sounds the same.")
+                    blockAndStay(getString(R.string.ext_twin_title, appName(pkg)), getString(R.string.ext_twin_body, others, appName(pkg)))
+                    return true
+                }
                 val ageNote = if (b != null) " Last heard from it " + ((now - b.at) / 1000).coerceAtLeast(0) + " s ago." else " It has not been heard from since this app started."
                 val where = if (chromium) "Extensions in " + appName(pkg) + " settings" else "Firefox → Add-ons"
                 val priv = if (chromium) "allow it in private tabs" else "turn on \"Run in private windows\""

@@ -337,7 +337,7 @@ internal fun MainActivity.showBrowserPicker() {
     val options = installedKnownBrowsers()
     if (options.isEmpty()) {
         AlertDialog.Builder(this, dialogTheme).setTitle("No supported browser installed")
-            .setMessage("Install one that can run the Focus Filter Suite extension: Firefox Nightly, Firefox, Firefox Beta, Microsoft Edge or Quetta. Then come back here.")
+            .setMessage("Install one that can run the Focus Filter Suite extension: Firefox Nightly, Firefox, Firefox Beta or Microsoft Edge (Chrome on Android can't run extensions). Then come back here.")
             .setPositiveButton("OK", null).display()
         return
     }
@@ -419,7 +419,7 @@ internal fun MainActivity.reliabilityFacts(s: Settings): Reliability.Facts {
         lastBackupAgeMs = if (backup == 0L) -1L else now - backup,
         selfTestPassed = null,
         extRequired = extPkgs.isNotEmpty(),
-        extOk = extPkgs.all { ExtGuard.ok(ExtServer.beats, it, now, now) }
+        extOk = extPkgs.all { ExtServer.refreshInstalled(this); ExtGuard.ok(ExtServer.beats, it, now, now, ExtServer.installed) }
     )
 }
 
