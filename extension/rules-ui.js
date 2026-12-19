@@ -26,7 +26,7 @@ function validateRulesText() {
   const parsed = FFSRulesText.parseAll(exp.lines.map((l) => l.trim()));
   const errors = parsed.filter((p) => p.kind === "error");
   exp.errors.forEach((e) => errors.push({ n: e.n, error: e.error, kind: "error", fromGroup: true }));
-  const warns = parsed.filter((p) => p.warning);
+  const warns = parsed.filter((p) => p.warning || p.note);
   box.innerHTML = "";
   if (errors.length === 0 && warns.length === 0) {
     const n = parsed.filter((p) => p.kind === "rule").length;
@@ -42,7 +42,7 @@ function validateRulesText() {
   });
   warns.forEach((p) => {
     const d = document.createElement("div");
-    d.textContent = "Line " + p.n + " (note): " + p.warning;
+    d.textContent = "Line " + p.n + (p.note && !p.warning ? ": " + p.note : " (note): " + p.warning);
     box.appendChild(d);
   });
   renderConflicts([]);
@@ -247,7 +247,7 @@ function renderChanges() {
     if (t[0] !== "#") return;
     const inner = t.replace(/^#+\s*/, "");
     const p = inner ? FFSRulesText.parseAll([inner])[0] : null;
-    if (p && (p.kind === "rule" || p.kind === "define")) {
+    if (p && (p.kind === "rule" || p.kind === "define" || p.kind === "foreign")) {
       paused++;
       const btn = document.createElement("button");
       btn.type = "button";

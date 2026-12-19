@@ -25,6 +25,9 @@
     if (p.kind === "rule") return { loosens: LOOSENERS.indexOf(p.rule.action) !== -1, rule: p.rule, define: null };
     if (p.kind === "define") return { loosens: false, rule: null, define: p.name };
     if (p.kind === "use") return { loosens: false, rule: null, define: null, use: { name: p.name, delayMin: p.delayMin } };
+    // a "not on this device" line does nothing here, but it is still a rule on other devices: it waits exactly as
+    // its action would (adding allow/unblock/… or taking out a block, limit, … waits), so sync can't loosen early
+    if (p.kind === "foreign") return { loosens: LOOSENERS.indexOf(p.action) !== -1, rule: null, define: null, foreign: { delayMin: p.delayMin, friction: p.friction } };
     return { loosens: null, rule: null, define: null };
   }
 
@@ -51,7 +54,7 @@
   function addDelaySeconds(line, defaultSec, defs, oldRules) {
     if (DELAYS_OFF) return 0;
     var k = kindOf(line, defs);
-    var best = Math.max(defaultSec || 0, k.rule && k.rule.delayMin != null ? k.rule.delayMin * 60 : 0, k.use && k.use.delayMin != null ? k.use.delayMin * 60 : 0);
+    var best = Math.max(defaultSec || 0, k.rule && k.rule.delayMin != null ? k.rule.delayMin * 60 : 0, k.use && k.use.delayMin != null ? k.use.delayMin * 60 : 0, k.foreign && k.foreign.delayMin != null ? k.foreign.delayMin * 60 : 0);
     if (k.rule && oldRules) {
       linkedRules(k.rule, oldRules).forEach(function (o) {
         var d = o.delayMin != null ? o.delayMin * 60 : (defaultSec || 0);
@@ -65,6 +68,7 @@
     var k = kindOf(line, defs);
     if (k.rule && k.rule.delayMin != null) return k.rule.delayMin * 60;
     if (k.use && k.use.delayMin != null) return k.use.delayMin * 60;
+    if (k.foreign && k.foreign.delayMin != null) return k.foreign.delayMin * 60;
     return defaultSec || 0;
   }
 
@@ -148,7 +152,7 @@
       for (var i = 0; i < gone; i++) {
         var instant = removesInstantly(l, oldDefs, gfOld);
         var item = { line: l, instant: instant, delaySeconds: instant ? 0 : removeDelaySeconds(l, defaultSec, oldDefs) };
-        if (!instant) { var kk = kindOf(l, oldDefs); addFriction(item, Math.max((kk.rule && (kk.rule.friction || kk.rule.frictionAll)) || (kk.use && kk.use.friction) || 0, gFric)); }
+        if (!instant) { var kk = kindOf(l, oldDefs); addFriction(item, Math.max((kk.rule && (kk.rule.friction || kk.rule.frictionAll)) || (kk.use && kk.use.friction) || (kk.foreign && kk.foreign.friction) || 0, gFric)); }
         removes.push(item);
       }
     });

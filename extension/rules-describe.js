@@ -36,7 +36,8 @@
     var p = T.parseLine(line, defs || {});
     if (p.kind === "blank") return { kind: "blank", text: "" };
     if (p.kind === "comment") return { kind: "comment", text: "A note, or a paused rule. Nothing here is enforced." };
-    if (p.kind === "define") return { kind: "ok", text: "Gives a name to a condition so other lines can use it." };
+    if (p.kind === "define") return { kind: "ok", text: "Gives a name to a condition so other lines can use it." + (p.note ? " " + p.note : "") };
+    if (p.kind === "foreign") return { kind: "ok", text: p.note + " Kept for your other devices; nothing here changes." };
     if (p.kind === "error") {
       var out = { kind: "error", text: p.error };
       var first = String(line).trim().replace(/^\[[^\]]*\]\s*/, "").split(/\s+/)[0];

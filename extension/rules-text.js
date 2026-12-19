@@ -65,15 +65,56 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
 
   function unquote(t) { return /^".*"$/.test(t) ? t.slice(1, -1) : t; }
 
+  // ---------- one rule language (SUITE-SPEC.md §9) ----------
+  // The Pixel app's grammar is the reference. What a browser can do is done: Pixel's app words for websites
+  // (instagram, snapchat, instagram/reels …) become those websites. What it can't do (app categories, package names,
+  // Wi-Fi or place conditions, sessions, mute, protect …) is kept and shown as "not on this device": the line is
+  // never refused, so a rules file from another device always loads, and it is never enforced here.
+  var PX_APPS = { instagram: "instagram.com", snapchat: "snapchat.com" };
+  var PX_SECTIONS = { "instagram/reels": "instagram.com/reels", "instagram/explore": "instagram.com/explore", "instagram/stories": "instagram.com/stories", "snapchat/spotlight": "snapchat.com/spotlight" };
+  var PX_ONLY_SECTIONS = { "instagram/home": 1, "snapchat/stories": 1, "snapchat/public": 1 };
+  var PX_ONLY_ACTIONS = { session: "named focus sessions", pause: "a wait before an app opens", mute: "muting an app's notifications", require: "requiring a browser", open: "opening Instagram on Messages", protect: "uninstall protection", keepalive: "keeping an app running" };
+  var PX_ONLY_HIDE = { "public-stories": 1 };
+  var PX_CONDS = { wifi: "Wi-Fi conditions", near: "place conditions", charging: "charging", driving: "driving", calendar: "calendar conditions", bluetooth: "Bluetooth conditions", focus: "focus-session conditions", app: "app conditions" };
+  var WEB_END = /^(com|net|org|io|dev|co|uk|us|de|fr|me|tv|ai|edu|gov|info|biz|ly|gg|so|to|xyz|ca|au|in|jp|nl|es|it|ch|se|no|fi|pl|br|ru|cn|eu|be|at|nz|ie|dk|cz|pt|gr|kr|tw|hk|sg|mx|ar|za|fm|am|im|is|sh|cc|ws|la|news|blog|site|online|store|shop|page|link|club)$/;
+  // com.reddit.frontpage is an Android package, not a website: it starts with a top-level domain and doesn't end in one
+  function isPackageName(s) {
+    var parts = String(s).toLowerCase().split(".");
+    return parts.length >= 3 && /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(String(s).toLowerCase()) &&
+      /^(com|org|net|io|app|de|me|tv|co|dev|uk|fr|ch|nl|se|au|br|jp|cn|ru|in|it|es|ai|us|ca|eu|info)$/.test(parts[0]) && !WEB_END.test(parts[parts.length - 1]);
+  }
+  var FOREIGN = null; // the "not on this device" notes of the line being read
+  function foreign(note) { if (FOREIGN && FOREIGN.indexOf(note) === -1) FOREIGN.push(note); }
+  var FOREIGN_SITE = "app.not-on-this-device.invalid";
+  // a target word -> the website text to read (the Pixel's words mapped), or FOREIGN_SITE with a note
+  function toWeb(piece) {
+    var t = String(piece), low = t.toLowerCase();
+    if (/^".*"$/.test(t)) { foreign("app categories (" + t + ")"); return FOREIGN_SITE; }
+    if (low.indexOf("app:") === 0 && t.length > 4) { var inner = low.slice(4); if (PX_APPS[inner]) return PX_APPS[inner]; foreign("apps (" + t + ")"); return FOREIGN_SITE; }
+    if (PX_SECTIONS[low]) return PX_SECTIONS[low];
+    if (PX_APPS[low]) return PX_APPS[low];
+    if (PX_ONLY_SECTIONS[low]) { foreign("the " + low + " section of the app"); return FOREIGN_SITE; }
+    if (isPackageName(low)) { foreign("apps (" + t + ")"); return FOREIGN_SITE; }
+    return t;
+  }
+  function normTarget(piece) { return L.normalizeTarget(toWeb(piece)); }
+  // conditions this browser can't see, anywhere inside a condition (a `define` may hold one)
+  function foreignIn(c) {
+    if (!c || typeof c !== "object") return;
+    if (c.foreign) foreign(c.foreign);
+    if (c.not) foreignIn(c.not);
+    ["all", "any"].forEach(function (k) { if (c[k]) c[k].forEach(foreignIn); });
+  }
+
   // "30m" "1h" "1h30m" "90" -> minutes (null if not a duration)
   function parseDuration(t, maxMin) {
     var s = String(t || "").toLowerCase();
     var n;
     if (/^\d+$/.test(s)) n = Number(s);
     else {
-      var m = /^(?:(\d+)h)?(?:(\d+)m)?$/.exec(s);
-      if (!m || (!m[1] && !m[2])) return null;
-      n = Number(m[1] || 0) * 60 + Number(m[2] || 0);
+      var m = /^(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m)?$/.exec(s);
+      if (!m || (!m[1] && !m[2] && !m[3])) return null;
+      n = Number(m[1] || 0) * 1440 + Number(m[2] || 0) * 60 + Number(m[3] || 0);
     }
     if (maxMin) return n < 1 ? L.normalizeMinutes(n) : Math.min(n, maxMin);
     return L.normalizeMinutes(n);
@@ -88,10 +129,11 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
     var out = [];
     tokens.forEach(function (tok) {
       var low = tok.toLowerCase();
-      if (low === "host" || low === "site" || low === "url" || low === ",") return;
+      if (low === "host" || low === "site" || low === "url" || low === "app" || low === ",") return;
+      if (/^".*"$/.test(tok)) { out.push(L.normalizeTarget(toWeb(tok))); return; }
       tok.split(",").forEach(function (piece) {
         if (!piece) return;
-        var t = L.normalizeTarget(piece);
+        var t = normTarget(piece);
         if (!t) fail('"' + piece + '" isn\'t a website address (try reddit.com or instagram.com/reels).');
         out.push(t);
       });
@@ -148,6 +190,7 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
       }
       if (defs && Object.prototype.hasOwnProperty.call(defs, p)) {
         pos++;
+        defs[p].forEach(foreignIn);
         return defs[p].length === 1 ? defs[p][0] : { any: defs[p].slice() };
       }
       if (p === "weekdays") { pos++; return { time: { days: [1, 2, 3, 4, 5] } }; }
@@ -159,7 +202,10 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
       }
       if (p === "on" || p === "from" || p === "until") {
         pos++;
-        var d1 = parseDateTok(tokens[pos++], p);
+        var dTok = tokens[pos++];
+        // `until 2026-12-20T18:00` (the Pixel's form): here the lock lasts to the end of that day, which is stricter
+        if (p === "until" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(dTok || ""))) dTok = String(dTok).slice(0, 10);
+        var d1 = parseDateTok(dTok, p);
         if (p === "on") return { date: { from: d1, to: d1 } };
         if (p === "until") return { date: { to: d1 } };
         if ((tokens[pos] || "").toLowerCase() === "to") {
@@ -176,7 +222,7 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
         pos++;
         var siteTok = tokens[pos++];
         if (!siteTok) fail("`usage` needs a website, e.g. usage instagram.com/reels over 20m.");
-        var t = L.normalizeTarget(siteTok);
+        var t = normTarget(siteTok);
         if (!t) fail('"' + siteTok + '" isn\'t a website address.');
         if ((tokens[pos] || "").toLowerCase() !== "over") fail("`usage " + siteTok + "` needs `over` and a time, e.g. over 20m.");
         pos++;
@@ -201,11 +247,12 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
         var sSite;
         if (/^(any|everything)$/i.test(sTok)) sSite = "*";
         else {
-          var stt = L.normalizeTarget(sTok);
+          var stt = normTarget(sTok);
           if (!stt) fail('"' + sTok + '" isn\'t a website address.');
           if (stt.path) fail("`strikes` counts a whole site, e.g. strikes " + stt.domain + " 3.");
           sSite = stt.domain;
         }
+        if ((tokens[pos] || "").toLowerCase() === "over") pos++; // the Pixel writes strikes instagram over 5
         var sN = tokens[pos++];
         if (!/^\d+$/.test(sN || "") || Number(sN) < 1 || Number(sN) > 1000) fail("`strikes " + sTok + "` needs a count from 1 to 1000, e.g. strikes " + sTok + " 3.");
         var sc = { site: sSite, n: Number(sN) };
@@ -224,9 +271,32 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
       if (p === "host" || p === "site") {
         pos++;
         var s2 = tokens[pos++];
-        var t2 = s2 && L.normalizeTarget(s2);
+        var t2 = s2 && normTarget(s2);
         if (!t2) fail('"' + (s2 || "") + '" isn\'t a website address.');
         return { site: t2.domain + t2.path };
+      }
+      if (PX_CONDS[p]) {
+        // Pixel conditions this browser can't see: read them properly, then mark the line "not on this device"
+        pos++;
+        var nx = tokens[pos];
+        if (p === "wifi" || p === "bluetooth") {
+          if (!nx || !unquote(nx).trim() || unquote(nx).length > 40) fail("`" + p + "` needs a name, e.g. " + p + ' "Home".');
+          pos++;
+        } else if (p === "near") {
+          if (!/^-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?$/.test(nx || "")) fail("`near` needs a place and a distance, e.g. near 51.5007,-0.1246 200m.");
+          if (!/^\d{1,5}(m|km)$/i.test(tokens[pos + 1] || "")) fail("`near " + nx + "` needs a distance, e.g. 200m or 2km.");
+          pos += 2;
+        } else if (p === "calendar") {
+          if (nx && /^".*"$/.test(nx)) pos++;
+        } else if (p === "focus") {
+          if (nx && /^[a-z][a-z0-9_-]*$/i.test(nx) && ["and", "or", "not"].indexOf(nx.toLowerCase()) === -1) pos++;
+        } else if (p === "app") {
+          if (!nx) fail("`app` needs an app or category, e.g. app \"games\".");
+          pos++;
+          normTarget(nx);
+        }
+        foreign(PX_CONDS[p]);
+        return { foreign: PX_CONDS[p] };
       }
       fail('I don\'t understand "' + raw + '" in the condition. See the manual for what `when` accepts (or define a name with: define ' + String(raw).replace(/[^a-z0-9_-]/gi, "") + ' = …).');
     }
@@ -251,9 +321,9 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
   function parseDelayDuration(t) {
     var s = String(t || "").toLowerCase();
     if (/^\d+$/.test(s)) return Number(s);
-    var m = /^(?:(\d+)h)?(?:(\d+)m)?$/.exec(s);
-    if (!m || (!m[1] && !m[2])) return null;
-    return Number(m[1] || 0) * 60 + Number(m[2] || 0);
+    var m = /^(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m)?$/.exec(s);
+    if (!m || (!m[1] && !m[2] && !m[3])) return null;
+    return Number(m[1] || 0) * 1440 + Number(m[2] || 0) * 60 + Number(m[3] || 0);
   }
 
   function readCategories(head, what) {
@@ -278,6 +348,19 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
   // defs: { name: [condition, …] } from buildDefs(), or null.
   // -> { kind:"blank"|"comment" } | { kind:"rule", rule } | { kind:"define", name, when } | { kind:"error", error }
   function parseLine(text, defs) {
+    var outer = FOREIGN;
+    FOREIGN = [];
+    try {
+      var r = parseOne(text, defs);
+      if (!FOREIGN.length || r.kind === "error") return r;
+      var note = "Not on this device: " + FOREIGN.join(", ") + ".";
+      if (r.kind === "define") { r.note = note; return r; }
+      var rl = r.rule || {};
+      // kept, shown, never enforced here; it still waits like any line when it loosens (rules-edits.js)
+      return { kind: "foreign", text: String(text).trim(), action: rl.originalAction || rl.action || r.kind, delayMin: rl.delayMin != null ? rl.delayMin : (r.delayMin != null ? r.delayMin : null), friction: rl.friction || 0, note: note };
+    } finally { FOREIGN = outer; }
+  }
+  function parseOne(text, defs) {
     var trimmed = String(text == null ? "" : text).trim();
     if (!trimmed) return { kind: "blank" };
     if (trimmed[0] === "#") return { kind: "comment" };
@@ -294,7 +377,7 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
       }
       var action = tokens[0].toLowerCase();
       if (group && (action === "define" || action === "use")) fail("`" + action + "` lines can't be put in a group.");
-      if (ACTIONS.indexOf(action) === -1) fail('Unknown action "' + tokens[0] + '". Start a rule with ' + ACTIONS.slice(0, -1).join(", ") + " or define.");
+      if (ACTIONS.indexOf(action) === -1 && !PX_ONLY_ACTIONS[action]) fail('Unknown action "' + tokens[0] + '". Start a rule with ' + ACTIONS.slice(0, -1).join(", ") + " or define.");
       // `intent` is the name all three apps use for the "what are you here for?" prompt; `ask` still works.
       if (action === "intent") action = "ask";
       // `lock 22:00-07:00` and `lock until 2026-12-20` are short for `lock when …`
@@ -433,6 +516,11 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
           var notEx = { not: exSites.length === 1 ? { site: exSites[0] } : { any: exSites.map(function (x) { return { site: x }; }) } };
           when = when ? { all: [when, notEx] } : notEx;
         }
+      }
+      if (PX_ONLY_ACTIONS[action]) {
+        pixelOnly(action, head, when);
+        foreign(PX_ONLY_ACTIONS[action]);
+        return { kind: "rule", rule: { text: trimmed, action: action, targets: null, when: when, delayMin: delayMin, friction: frictionMin } };
       }
       var whenRaw = when;
       if (expires !== null) when = when ? { all: [when, { expires: expires }] } : { expires: expires };
@@ -595,7 +683,8 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
       } else if (action === "hide" || action === "unhide") {
         if (head.length !== 1) fail("Write it as: " + action + " reels   (features: " + Object.keys(HIDE_FEATURES).join(", ") + ")");
         var f = head[0].toLowerCase();
-        if (!HIDE_FEATURES[f]) fail('Unknown feature "' + head[0] + '". Features: ' + Object.keys(HIDE_FEATURES).join(", ") + ".");
+        if (PX_ONLY_HIDE[f]) foreign("hiding " + f.replace("-", " "));
+        else if (!HIDE_FEATURES[f]) fail('Unknown feature "' + head[0] + '". Features: ' + Object.keys(HIDE_FEATURES).join(", ") + ".");
         rule.feature = HIDE_FEATURES[f];
         rule.featureName = f;
       } else if (action === "lock") {
@@ -623,6 +712,72 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
     }
   }
 
+  // The Pixel's own actions: read with its rules so a typo is still an error, though nothing here enforces them.
+  function pxTargets(list, what) {
+    var n = 0;
+    list.forEach(function (tok) {
+      var low = tok.toLowerCase();
+      if (low === "app" || low === "," ) return;
+      if (/^".*"$/.test(tok)) { if (!unquote(tok).trim()) fail(what + ": a category name can't be empty."); n++; return; }
+      tok.split(",").forEach(function (piece) {
+        if (!piece) return;
+        if (!normTarget(piece)) fail('"' + piece + '" isn\'t an app, section or website.');
+        n++;
+      });
+    });
+    if (!n) fail(what + " needs at least one app, section or website.");
+  }
+  function pixelOnly(action, head, when) {
+    var low = head.map(function (h) { return h.toLowerCase(); });
+    if (action === "session") {
+      if (when) fail("A `session` is started by hand, so it takes no `when`.");
+      if (!/^[a-z][a-z0-9_-]*$/.test(low[0] || "") || RESERVED.indexOf(low[0]) !== -1) fail("Write it as: session study 45m   (a name, then how long).");
+      var len = parseDelayDuration(low[1]);
+      if (!len || len > 1440) fail('"' + (head[1] || "") + '" isn\'t a session length (use 45m or 2h, up to 24h).');
+      var mode = "", bt = [], ot = [], strict = false, brk = 0;
+      for (var i = 2; i < head.length; i++) {
+        var w = low[i];
+        if (w === "strict") { strict = true; mode = ""; }
+        else if (w === "start") {
+          if (!/^\d{1,2}:\d{2}$/.test(low[i + 1] || "")) fail("`start` needs a time, e.g. start 09:00 weekdays.");
+          i++;
+          if (/^(weekdays|weekends|daily|(sun|mon|tue|wed|thu|fri|sat)(,(sun|mon|tue|wed|thu|fri|sat))*)$/.test(low[i + 1] || "")) i++;
+          mode = "";
+        } else if (w === "break") {
+          brk = parseDelayDuration(low[i + 1]);
+          if (!brk || brk > 15) fail('"' + (head[i + 1] || "") + '" isn\'t a break length (use 5m, up to 15m).');
+          i++; mode = "";
+        } else if (w === "block" || w === "only") mode = w;
+        else if (mode === "block") bt.push(head[i]);
+        else if (mode === "only") ot.push(head[i]);
+        else fail('"' + head[i] + '" isn\'t understood here. After the length use strict, start 09:00 weekdays, break 5m, block … or only ….');
+      }
+      if (brk && !strict) fail("`break` only goes in a strict session.");
+      if (bt.length && ot.length) fail("Use either `block …` or `only …`, not both.");
+      if (bt.length) pxTargets(bt, "session … block");
+      if (ot.length) pxTargets(ot, "session … only");
+    } else if (action === "pause") {
+      var h = head.slice(), fi = low.indexOf("for");
+      if (fi !== -1) {
+        var g = parseDelayDuration(low[fi + 1]);
+        if (!g || g > 120 || h.length !== fi + 2) fail("Write it as: pause instagram 10s for 15m   (up to 2h).");
+        h = h.slice(0, fi);
+      }
+      var sm = /^(\d{1,3})s$/i.exec(h[h.length - 1] || "");
+      if (!sm || Number(sm[1]) < 3 || Number(sm[1]) > 120) fail("Write it as: pause instagram 10s   (3 to 120 seconds).");
+      pxTargets(h.slice(0, -1), "pause");
+    } else if (action === "require") {
+      if (head.length < 2 || (low[0] !== "extension" && low[0] !== "browser")) fail("Write it as: require extension firefox-nightly   or   require browser firefox-nightly");
+      var ex = low.indexOf("except");
+      if (ex !== -1 && (low[0] !== "browser" || ex < 2 || ex === head.length - 1)) fail("Write it as: require browser edge except com.example.bank");
+    } else if (action === "open") {
+      if (low.join(" ").replace(/\//g, " ") !== "instagram messages") fail("Write it as: open instagram messages");
+    } else {
+      if ((action === "protect" || action === "keepalive") && when) fail("`" + action + "` always applies, so it takes no `when`.");
+      pxTargets(head, action);
+    }
+  }
+
   // Named conditions from `define` lines, in order. A name defined twice means "either".
   function buildDefs(lines) {
     var defs = {};
@@ -644,6 +799,8 @@ var FFSRulesText = (typeof FFSRulesText !== "undefined" && FFSRulesText) || (fun
       if (p.kind === "define") { (prog[p.name] = prog[p.name] || []).push(p.when); }
       var out = { n: i + 1, line: line, kind: p.kind };
       if (p.kind === "error") out.error = p.error;
+      if (p.note) out.note = p.note;
+      if (p.kind === "foreign") out.action = p.action;
       if (p.kind === "rule") {
         out.rule = p.rule;
         if (p.rule.warning) out.warning = p.rule.warning;
