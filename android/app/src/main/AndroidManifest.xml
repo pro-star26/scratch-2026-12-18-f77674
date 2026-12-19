@@ -51,6 +51,7 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <application
+        android:name=".FocusApp"
         android:networkSecurityConfig="@xml/network_security_config"
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"

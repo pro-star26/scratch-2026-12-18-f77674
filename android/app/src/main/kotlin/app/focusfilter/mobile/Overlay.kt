@@ -12,6 +12,8 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.focusfilter.core.SuiteColors
+import app.focusfilter.core.Look
+import app.focusfilter.core.Durations
 
 /**
  * The full-screen block screen. [windowType] is TYPE_ACCESSIBILITY_OVERLAY when the accessibility service draws it,
@@ -29,6 +31,46 @@ class BlockOverlay(
     private val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var root: android.view.View? = null
     private var msgView: TextView? = null
+    private var reasonView: TextView? = null
+
+    /** The reason line: the first paragraph of the explanation (the rest is behind Why). */
+    private fun reasonOf(message: String): String = message.trim().substringBefore("\n\n").trim()
+
+    /** "Why did you open this?": one tap, noted for the weekly report. It never unblocks anything. */
+    private fun askView(ask: (String) -> Unit): LinearLayout {
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+        val q = TextView(ctx).apply {
+            text = "Why did you open this?"
+            textSize = Look.BODY
+            setTextColor(D.text)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(20), 0, dp(8))
+        }
+        col.addView(q)
+        val rows = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+        fun chip(label: String) = Button(ctx).apply {
+            text = label
+            isAllCaps = false
+            textSize = 14f
+            setTextColor(D.text)
+            background = GradientDrawable().apply { setColor(D.line); cornerRadius = dp(99).toFloat() }
+            setPadding(dp(16), dp(6), dp(16), dp(6))
+            minHeight = 0; minimumHeight = 0
+            setOnClickListener {
+                try { ask(label) } catch (e: Throwable) { }
+                col.removeView(rows)
+                q.text = "Noted: $label. It stays blocked."
+                q.setTextColor(D.muted)
+            }
+        }
+        listOf("Bored", "Habit", "Stressed", "Need it for something", "Just checking").chunked(3).forEach { rowChoices ->
+            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+            rowChoices.forEach { c -> row.addView(chip(c), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }) }
+            rows.addView(row)
+        }
+        col.addView(rows)
+        return col
+    }
     private var breathing: android.animation.ValueAnimator? = null
     private var shownKey: String? = null
     val isShown get() = root != null
@@ -50,12 +92,17 @@ class BlockOverlay(
         textSize = 17f
         setTextColor(D.text)
         background = GradientDrawable().apply {
-            setColor(if (filled) D.accent else D.line)
-            cornerRadius = dp(8).toFloat()
+            setColor(if (filled) accent() else D.line)
+            cornerRadius = dp(Look.CONTROL_RADIUS).toFloat()
         }
         setPadding(dp(28), dp(14), dp(28), dp(14))
         setOnClickListener { onClick() }
     }
+
+    /** The accent chosen under Look, in its dark shade (the block screen is always dark). */
+    private fun accent(): Int = try {
+        Look.accentColor(ctx.getSharedPreferences("ui", Context.MODE_PRIVATE).getInt("accent3", 0), true)
+    } catch (e: Throwable) { D.accent }
 
     /** The line you wrote for yourself (Settings → Personal), shown on the block screen. */
     private fun noteView(): TextView? {
@@ -73,18 +120,18 @@ class BlockOverlay(
 
     /** Time left, large and thin, counting down like the lock screen on the Mac. */
     private fun countdownView(until: Long): TextView = TextView(ctx).apply {
-        textSize = 72f
-        typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
+        textSize = Look.TITLE
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        setPadding(0, dp(14), 0, 0)
         fontFeatureSettings = "tnum"
         setTextColor(D.text)
         gravity = Gravity.CENTER
         val view = this
         val tick = object : Runnable {
             override fun run() {
-                val t = ((until - Clock.now()) / 1000L).coerceAtLeast(0L)
-                val h = t / 3600; val m = t % 3600 / 60; val sec = t % 60
-                view.text = if (h >= 48) "${h / 24}d ${h % 24}h" else if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
-                if (t > 0) view.postDelayed(this, 1000L)
+                val left = (until - Clock.now()).coerceAtLeast(0L)
+                view.text = Durations.format(left)
+                if (left > 0) view.postDelayed(this, 1000L)
             }
         }
         tick.run()
@@ -96,9 +143,8 @@ class BlockOverlay(
         background = GradientDrawable().apply { setColor(D.surface); cornerRadius = dp(14).toFloat() }
         setPadding(dp(18), dp(14), dp(18), dp(14))
         addView(TextView(ctx).apply {
-            text = heading.uppercase()
-            textSize = 11f
-            setTypeface(typeface, Typeface.BOLD)
+            text = heading
+            textSize = Look.CAPTION
             setTextColor(D.muted)
             setPadding(0, 0, 0, dp(6))
         })
@@ -225,91 +271,69 @@ class BlockOverlay(
         try { wm.addView(hostI, lp); root = hostI; shownKey = key } catch (e: Exception) { root = null; shownKey = null }
     }
 
-    fun show(title: String, message: String, actions: List<Pair<String, () -> Unit>> = emptyList(), ask: ((String) -> Unit)? = null, boxTitle: String = "Why this is blocked", iconPkg: String? = null, until: Long? = null) {
+    /**
+     * The block screen (SUITE-SPEC §8), the same on all three apps: the suite's dark background (pure black if chosen
+     * under Look), centred: the app's icon, the headline, the reason in muted body text, time left in title size with
+     * tabular digits, then Go back (primary) and Why (secondary), and one quiet link, Ask for more time, which opens
+     * the app where a loosening request waits its delay as usual. Why shows the whole explanation, and the "why did you
+     * open this?" choices. Repair actions (the lock service's) show as extra buttons.
+     */
+    fun show(title: String, message: String, actions: List<Pair<String, () -> Unit>> = emptyList(), ask: ((String) -> Unit)? = null, boxTitle: String = "Why this is blocked", iconPkg: String? = null, until: Long? = null, askMore: (() -> Unit)? = null) {
         // The wording can change every minute (a countdown); when only that changed, update the text in place so the screen doesn't flicker or lose a tapped answer.
         val key = title + "\u0000" + actions.joinToString("\u0001") { it.first } + (if (ask != null) "\u0002ask" else "")
-        if (root != null && key == shownKey) { msgView?.text = message; return }
+        if (root != null && key == shownKey) { msgView?.text = message; reasonView?.text = reasonOf(message); return }
         hide()
+        val pureBlack = try { ctx.getSharedPreferences("ui", Context.MODE_PRIVATE).getBoolean("pureBlack", false) } catch (e: Throwable) { false }
         val layout = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(32), dp(32), dp(32), dp(32))
             isClickable = true // swallow touches so nothing underneath can be tapped
+            setBackgroundColor(if (pureBlack) SuiteColors.BLACK else D.background)
         }
-        val style = try { ctx.getSharedPreferences("ui", Context.MODE_PRIVATE).getInt("blockStyle", 0) } catch (e: Throwable) { 0 }
-        // "Minimal (plain black)" is black by choice; the other styles use the suite's dark background.
-        layout.setBackgroundColor(if (style == 1) SuiteColors.BLACK else D.background)
-        val appIcon = try { if (iconPkg != null && style != 1) ctx.packageManager.getApplicationIcon(iconPkg) else null } catch (e: Throwable) { null }
-        if (style == 2) {
-            val circle = android.view.View(ctx).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor((D.accent and 0x00FFFFFF) or 0x55000000) } }
-            layout.addView(circle, LinearLayout.LayoutParams(dp(110), dp(110)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(8) })
-            breathing = android.animation.ValueAnimator.ofFloat(0.7f, 1.15f).apply {
-                duration = 4000L; repeatMode = android.animation.ValueAnimator.REVERSE; repeatCount = android.animation.ValueAnimator.INFINITE
-                addUpdateListener { circle.scaleX = it.animatedValue as Float; circle.scaleY = it.animatedValue as Float }
-                start()
-            }
-            layout.addView(TextView(ctx).apply { text = "Breathe in… and out…"; textSize = 13f; setTextColor(D.muted); gravity = Gravity.CENTER })
-        } else if (style == 1) {
-            // plain black: no icon, no emoji
-        } else if (appIcon != null) {
-            layout.addView(android.widget.ImageView(ctx).apply { setImageDrawable(appIcon) },
-                LinearLayout.LayoutParams(dp(72), dp(72)).apply { gravity = Gravity.CENTER_HORIZONTAL })
-        }
+        val appIcon = try { if (iconPkg != null) ctx.packageManager.getApplicationIcon(iconPkg) else null } catch (e: Throwable) { null }
+        layout.addView(android.widget.ImageView(ctx).apply {
+            if (appIcon != null) setImageDrawable(appIcon) else { setImageResource(R.drawable.ic_r_lock); setColorFilter(D.muted) }
+        }, LinearLayout.LayoutParams(dp(64), dp(64)).apply { gravity = Gravity.CENTER_HORIZONTAL })
         layout.addView(TextView(ctx).apply {
             this.text = title
-            textSize = 28f
+            textSize = Look.HEADLINE
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(D.text)
             gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, dp(8))
+            setPadding(0, dp(16), 0, dp(6))
         })
+        val reason = TextView(ctx).apply {
+            text = reasonOf(message)
+            textSize = Look.BODY
+            setTextColor(D.muted)
+            gravity = Gravity.CENTER
+        }
+        reasonView = reason
+        layout.addView(reason)
         if (until != null) layout.addView(countdownView(until))
+        val lpBtn = { top: Int -> LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) } }
+        // Go back: a section block's own "Continue" (to a safe tab) when there is one, otherwise the home screen.
+        val back = actions.firstOrNull { it.first == "Continue" }?.second ?: goHome
+        layout.addView(pill("Go back", true, back), lpBtn(28))
+        for (a in actions) if (a.first != "Continue") layout.addView(pill(a.first, false, a.second), lpBtn(10))
+        // Why: the whole explanation, and the "why did you open this?" choices, shown in place.
+        val why = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; visibility = android.view.View.GONE }
         val box = whyBox(boxTitle, message)
         msgView = box.getChildAt(1) as? TextView
-        layout.addView(box)
-        noteView()?.let { layout.addView(it) }
-        if (ask != null) {
-            val q = TextView(ctx).apply {
-                text = "Why did you open this?"
-                textSize = 16f
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(D.text)
-                gravity = Gravity.CENTER
-                setPadding(0, dp(24), 0, dp(8))
-            }
-            layout.addView(q)
-            val rows = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-            fun chip(label: String) = Button(ctx).apply {
-                text = label
-                isAllCaps = false
-                textSize = 14f
-                setTextColor(D.text)
-                background = GradientDrawable().apply { setColor(D.line); cornerRadius = dp(18).toFloat() }
-                setPadding(dp(16), dp(6), dp(16), dp(6))
-                minHeight = 0; minimumHeight = 0
-                setOnClickListener {
-                    try { ask(label) } catch (e: Throwable) { }
-                    layout.removeView(rows)
-                    q.text = "Noted: $label. It stays blocked."
-                    q.setTypeface(null, Typeface.NORMAL)
-                    q.setTextColor(D.muted)
-                }
-            }
-            val choices = listOf("Bored", "Habit", "Stressed", "Need it for something", "Just checking")
-            choices.chunked(3).forEach { rowChoices ->
-                val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-                rowChoices.forEach { c -> row.addView(chip(c), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }) }
-                rows.addView(row)
-            }
-            layout.addView(rows)
-        }
-        val lpBtn = {
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(16)
-            }
-        }
-        actions.forEachIndexed { i, a -> layout.addView(pill(a.first, i == 0, a.second), lpBtn().apply { if (i == 0) topMargin = dp(28) }) }
-        layout.addView(pill("Go to home screen", actions.isEmpty(), goHome), lpBtn().apply { if (actions.isEmpty()) topMargin = dp(28) })
+        why.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
+        if (ask != null) why.addView(askView(ask))
+        layout.addView(pill("Why", false) { why.visibility = if (why.visibility == android.view.View.VISIBLE) android.view.View.GONE else android.view.View.VISIBLE }, lpBtn(10))
+        layout.addView(why)
+        if (askMore != null) layout.addView(TextView(ctx).apply {
+            text = "Ask for more time"
+            textSize = Look.CAPTION
+            setTextColor(D.muted)
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(18), dp(12), dp(12))
+            isClickable = true
+            setOnClickListener { askMore() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL })
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -339,6 +363,7 @@ class BlockOverlay(
         }
         root = null
         msgView = null
+        reasonView = null
         breathing?.cancel(); breathing = null
         shownKey = null
     }

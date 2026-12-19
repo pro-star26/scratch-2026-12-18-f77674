@@ -87,6 +87,10 @@ class GuardService : AccessibilityService() {
         @Volatile
         var lastEvalEpoch = 0L
 
+        /** The same on the monotonic clock (counts sleep), for the health check; 0 until it has run. */
+        @Volatile
+        var lastEvalElapsed = 0L
+
         private const val POLL_WHILE_BLOCKED_MS = 1000L
         private const val IDLE_TICK_MS = 30_000L
         private const val WATCH_TICK_MS = 2_000L
@@ -104,9 +108,15 @@ class GuardService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
-        AliveLog.up(this)
-        ExtServer.start(this)
-        CrashLog.install(this)
+        // Nothing here may throw: a crash while connecting is exactly what makes Android give up on the service.
+        try { CrashLog.install(this) } catch (e: Throwable) { }
+        try { AliveLog.up(this) } catch (e: Throwable) { noteProblem("connect", e) }
+        try { ExtServer.start(this) } catch (e: Throwable) { noteProblem("connect", e) }
+        try { connectInner() } catch (e: Throwable) { noteProblem("connect", e) }
+        scheduleEval(0)
+    }
+
+    private fun connectInner() {
         overlay = BlockOverlay(this, android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY) {
             val leaving = blockPkg
             performGlobalAction(GLOBAL_ACTION_HOME)
@@ -115,11 +125,24 @@ class GuardService : AccessibilityService() {
         }
         cover = RegionCover(this, android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
         dim = DimOverlay(this, android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
-        Watchdog.ensureRepeating(this)
-        Watchdog.clearNotification(this)
+        try { Watchdog.ensureRepeating(this) } catch (e: Throwable) { noteProblem("connect", e) }
+        try { Watchdog.clearNotification(this) } catch (e: Throwable) { }
         LockService.ensure(this)
         registerInstallWatcher()
-        scheduleEval(0)
+    }
+
+    /**
+     * The screen came on, or the health check found the checks had stopped: throw away whatever look was booked
+     * (it may have been lost) and look now.
+     */
+    fun wake() {
+        handler.post {
+            try {
+                handler.removeCallbacks(evalRunnable)
+                evalDueAt = Long.MAX_VALUE
+                scheduleEval(0)
+            } catch (e: Throwable) { noteProblem("wake", e) }
+        }
     }
 
     /** Re-check evaluation soon (called when a background app review finishes). */
@@ -180,6 +203,12 @@ class GuardService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         instance = null
+        lastEvalElapsed = 0L
+        try { onUnbindInner() } catch (e: Throwable) { noteProblem("unbind", e) }
+        return super.onUnbind(intent)
+    }
+
+    private fun onUnbindInner() {
         AliveLog.down(this)
         ExtServer.stop()
         pkgReceiver?.let { try { unregisterReceiver(it) } catch (e: Exception) { } }
@@ -191,7 +220,6 @@ class GuardService : AccessibilityService() {
         if (::dim.isInitialized) dim.hide()
         Watchdog.notifyStopped(this)
         LockService.ensure(this)
-        return super.onUnbind(intent)
     }
 
     /** Lets the Extra dim test show the see-through layer for [ms], whichever way Extra dim is done. */
@@ -232,6 +260,7 @@ class GuardService : AccessibilityService() {
         try {
             nextIn = evaluateInner()
             lastEvalEpoch = Clock.now()
+            lastEvalElapsed = android.os.SystemClock.elapsedRealtime()
             AliveLog.stamp(this)
             // A sign of life for the Status screen: if this time is old, the service isn't running its checks.
             val up = android.os.SystemClock.elapsedRealtime()
@@ -739,7 +768,15 @@ class GuardService : AccessibilityService() {
         blockPkg?.let { MediaEnforcer.silence(this, it) }
         // The "why did you open this?" prompt is for blocks you can see the reason for, not for the Firefox set-up screen.
         val ask: ((String) -> Unit)? = if (actions.isNotEmpty()) null else { choice -> BlockLog.addAnswer(this, blockPkg, choice) }
-        overlay.show(title, message, actions, ask, iconPkg = blockPkg, until = until)
+        val pkgForMore = blockPkg
+        // Ask for more time: opens this app on the blocked app's page, where asking to allow it waits the delay as usual.
+        val more: () -> Unit = {
+            try {
+                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    .putExtra("shortcut", "more").putExtra("pkg", pkgForMore ?: ""))
+            } catch (e: Throwable) { noteProblem("more", e) }
+        }
+        overlay.show(title, message, actions, ask, iconPkg = blockPkg, until = until, askMore = more)
     }
 
     /** Continue: leave the blocked section for Messages (Instagram) or a safe screen, not back into the video. */

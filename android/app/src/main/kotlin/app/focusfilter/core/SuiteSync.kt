@@ -37,7 +37,9 @@ object SuiteSync {
     data class Device(
         val id: String, val name: String, val kind: String, val app: String, val at: Long,
         val locked: Boolean, val lockUntil: Long?, val reason: String, val downtime: Boolean,
-        val protection: String, val focusSession: Long?
+        val protection: String, val focusSession: Long?,
+        /** The last 7 days (local dates, "2026-12-19") for History's "This week, all devices" (SUITE-SPEC §9). */
+        val days: Map<String, Day> = emptyMap()
     ) {
         fun stale(now: Long) = now - at > STALE_MS
         /** "locked", "downtime" or "fine", for the colour on Today. */
@@ -51,7 +53,8 @@ object SuiteSync {
     fun deviceJson(d: Device): String = Json.stringify(linkedMapOf<String, Any?>(
         "format" to "ffs-device", "version" to 1, "id" to d.id, "name" to d.name.take(60), "kind" to d.kind, "app" to d.app.take(60),
         "at" to iso(d.at), "locked" to d.locked, "lockUntil" to d.lockUntil?.let { iso(it) }, "reason" to d.reason.take(200),
-        "downtime" to d.downtime, "protection" to d.protection, "focusSession" to d.focusSession?.let { iso(it) }
+        "downtime" to d.downtime, "protection" to d.protection, "focusSession" to d.focusSession?.let { iso(it) },
+        "days" to d.days.toSortedMap().mapValues { (_, v) -> linkedMapOf("focusMinutes" to v.focusMinutes, "blocked" to v.blocked, "limitedMinutes" to v.limitedMinutes) }
     ))
 
     fun parseDevice(text: String): Device? {
@@ -65,8 +68,43 @@ object SuiteSync {
         return Device(
             id = id, name = clean(m["name"] as? String ?: id, 60), kind = kind, app = clean(m["app"] as? String ?: "", 60), at = at,
             locked = m["locked"] == true, lockUntil = parseIso(m["lockUntil"]), reason = clean(m["reason"] as? String ?: "", 200),
-            downtime = m["downtime"] == true, protection = prot, focusSession = parseIso(m["focusSession"])
+            downtime = m["downtime"] == true, protection = prot, focusSession = parseIso(m["focusSession"]),
+            days = parseDays(m["days"])
         )
+    }
+
+    // ---------------------------------------------------------------- days (weekly report)
+
+    data class Day(val focusMinutes: Int, val blocked: Int, val limitedMinutes: Int) {
+        operator fun plus(o: Day) = Day(focusMinutes + o.focusMinutes, blocked + o.blocked, limitedMinutes + o.limitedMinutes)
+    }
+    val NO_DAY = Day(0, 0, 0)
+    private val dateRe = Regex("^\\d{4}-\\d{2}-\\d{2}$")
+
+    /** A device's `days`: bad keys dropped, numbers clamped to 0..1440 minutes and 0..100000 blocks, at most 14 entries. */
+    fun parseDays(v: Any?): Map<String, Day> {
+        val m = v as? Map<*, *> ?: return emptyMap()
+        fun n(x: Any?, max: Int) = ((x as? Number)?.toDouble() ?: 0.0).let { if (it.isNaN()) 0 else it.coerceIn(0.0, max.toDouble()).toInt() }
+        val out = java.util.TreeMap<String, Day>()
+        for ((k, d) in m) {
+            val key = k as? String ?: continue
+            if (!dateRe.matches(key)) continue
+            val o = d as? Map<*, *> ?: continue
+            out[key] = Day(n(o["focusMinutes"], 1440), n(o["blocked"], 100_000), n(o["limitedMinutes"], 1440))
+        }
+        return out.entries.toList().takeLast(14).associate { it.key to it.value }
+    }
+
+    /** The 7 local dates ending [today] ("2026-12-19"), oldest first. */
+    fun lastWeek(today: String): List<String> = (6 downTo 0).map { java.time.LocalDate.parse(today).minusDays(it.toLong()).toString() }
+
+    /** One device's total over the 7 days ending [today] (only those dates count). */
+    fun weekOf(d: Device, today: String): Day = lastWeek(today).fold(NO_DAY) { acc, k -> acc + (d.days[k] ?: NO_DAY) }
+
+    /** Every device that sends `days`, with its week, and the sum. */
+    fun week(devices: List<Device>, today: String): Pair<Day, List<Pair<Device, Day>>> {
+        val rows = devices.filter { it.days.isNotEmpty() }.map { it to weekOf(it, today) }
+        return rows.fold(NO_DAY) { a, r -> a + r.second } to rows
     }
 
     /** Every device file in a gist's files (name to content), newest first; broken ones are left out. */
@@ -89,11 +127,31 @@ object SuiteSync {
 
     // ---------------------------------------------------------------- lock.json
 
-    data class Lock(val id: String, val from: String, val until: Long, val reason: String)
+    /** lock.json's optional `session` (SUITE-SPEC §9): a device that knows a session by this name starts it. */
+    data class LockSession(val name: String, val minutes: Int?, val strict: Boolean)
+
+    data class Lock(val id: String, val from: String, val until: Long, val reason: String, val session: LockSession? = null)
 
     fun lockJson(l: Lock): String = Json.stringify(linkedMapOf<String, Any?>(
         "format" to "ffs-lock", "version" to 1, "id" to l.id, "from" to l.from, "until" to iso(l.until), "reason" to l.reason.take(200)
-    ))
+    ).also { m -> l.session?.let { m["session"] = linkedMapOf("name" to it.name, "minutes" to it.minutes, "strict" to it.strict) } })
+
+    private fun parseLockSession(v: Any?): LockSession? {
+        val m = v as? Map<*, *> ?: return null
+        val name = clean(m["name"] as? String ?: return null, 40).takeIf { it.isNotEmpty() } ?: return null
+        val mins = (m["minutes"] as? Number)?.toInt()?.takeIf { it in 1..1440 }
+        return LockSession(name, mins, m["strict"] == true)
+    }
+
+    /**
+     * The session line on this phone that [lock]'s session names (case and spaces ignored), or null. Starting it is
+     * tightening, so it is instant; a name this phone doesn't know is applied as a plain lock with the name as reason.
+     */
+    fun knownSession(lock: Lock?, sessionNames: List<String>): String? {
+        val want = lock?.session?.name?.let { norm(it) } ?: return null
+        return sessionNames.firstOrNull { norm(it) == want }
+    }
+    private fun norm(s: String) = s.lowercase().replace(Regex("[\\s_-]+"), "")
 
     fun parseLock(text: String): Lock? {
         if (text.length > MAX_FILE) return null
@@ -101,7 +159,7 @@ object SuiteSync {
         if (m["format"] != "ffs-lock") return null
         val id = (m["id"] as? String)?.takeIf { it.length in 1..80 } ?: return null
         val until = parseIso(m["until"]) ?: return null
-        return Lock(id, clean(m["from"] as? String ?: "", 80), until, clean(m["reason"] as? String ?: "", 200))
+        return Lock(id, clean(m["from"] as? String ?: "", 80), until, clean(m["reason"] as? String ?: "", 200), parseLockSession(m["session"]))
     }
 
     /**

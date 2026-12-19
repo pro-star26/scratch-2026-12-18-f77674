@@ -183,12 +183,5 @@ object SleepSchedule {
             !(e is SleepEntry.OneOff && e.endMs <= nowMs)
         }
 
-    fun formatDuration(ms: Long): String {
-        val totalMin = Math.max(0L, (ms + 59_999L) / 60_000L)
-        val h = totalMin / 60
-        val m = (totalMin % 60).toInt()
-        if (h >= 24) return "${h / 24}d ${h % 24}h"
-        if (h > 0) return "${h}h ${pad2(m)}m"
-        return "${m}m"
-    }
+    fun formatDuration(ms: Long): String = Durations.format(ms)
 }

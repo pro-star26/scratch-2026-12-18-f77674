@@ -109,10 +109,9 @@ class MainActivity : Activity() {
     internal var swipeX = 0f
     internal var swipeY = 0f
     internal var screenTimeCache: Map<String, Long>? = null
-    internal val accentNames = SuiteColors.accentNames
-    internal val blockStyleNames = listOf("Standard", "Minimal (plain black)", "Breathing")
+    internal val accentNames = Look.accents.map { it.name }
     /** The accent (selection, primary buttons): the suite's blue unless another of its colours was picked. */
-    internal val cBlue get() = SuiteColors.accent(pal, accentI)
+    internal val cBlue get() = Look.accentColor(accentI, dark)
     internal val cGreen get() = pal.green
     internal val cRed get() = pal.red
     internal val cOrange get() = pal.orange
@@ -191,6 +190,8 @@ class MainActivity : Activity() {
         render()
         OwnerMode.sync(this, force = true)
         LockService.ensure(this)
+        // Opening the app is a moment to make sure blocking is really running (and to put it right if it isn't).
+        try { GuardHealth.check(this, "app opened") } catch (e: Throwable) { }
         handler.postDelayed(refresher, 3000)
         try { GistSync.tick(this) } catch (e: Throwable) { }
         maybeFirstRun()
@@ -257,6 +258,7 @@ class MainActivity : Activity() {
         i?.removeExtra("shortcut")
         when (what) {
             "why" -> showBlockLog()
+            "more" -> i?.getStringExtra("pkg")?.takeIf { it.isNotEmpty() }?.let { appDetails(it) } ?: showBlockLog()
             "search" -> showSearch()
             "downtime" -> goTab("rules", 1)
             "session" -> Store.get(this).sessions.entries.firstOrNull { it.value.endAt > Clock.now() }?.let { showSessionScreen(it.key) }
@@ -315,13 +317,14 @@ class MainActivity : Activity() {
 
     internal fun loadLook() {
         val ui = getSharedPreferences("ui", Context.MODE_PRIVATE)
-        // "accent2" is the four-colour choice; an older nine-colour "accent" is carried over once.
-        accentI = if (ui.contains("accent2")) ui.getInt("accent2", 0).coerceIn(0, SuiteColors.accentNames.size - 1) else SuiteColors.accentFromOld(ui.getInt("accent", 0))
-        compactUi = ui.getBoolean("compact", false)
-        textScale = listOf(0.9f, 1f, 1.14f)[ui.getInt("textSize", 1).coerceIn(0, 2)]
-        cornerStyle = ui.getInt("corners", 1).coerceIn(0, 2)
-        listIcons = ui.getBoolean("listIcons", true)
-        tabLabels = ui.getBoolean("tabLabels", true)
+        // SUITE-SPEC §8: theme, accent and text size only. "accent3" is the five-accent list; older saved accents
+        // ("accent2", "accent") become Blue. Saved corner, row-size, icon and tab-label choices are ignored.
+        accentI = Look.savedAccent(if (ui.contains("accent3")) ui.getInt("accent3", 0) else null, null, null)
+        compactUi = false
+        textScale = Look.textScales[ui.getInt("textSize", 1).coerceIn(0, 2)]
+        cornerStyle = 1
+        listIcons = true
+        tabLabels = true
     }
 
     internal inner class RingView(val done: Int, val total: Int, val arcColor: Int, val trackColor: Int, val txt: String, val textColor: Int) : View(this@MainActivity) {
@@ -595,7 +598,7 @@ class MainActivity : Activity() {
     internal fun rulesTab(): Int = uiPrefs().getInt("rulesTab", 0).coerceIn(0, 2)
 
     internal val screenTitles = linkedMapOf(
-        "appearance" to Pair("settings", "Appearance"), "blocklook" to Pair("settings", "Block screen"), "ai" to Pair("settings", "AI model and key"),
+        "appearance" to Pair("settings", "Look"), "ai" to Pair("settings", "AI model and key"),
         "backup" to Pair("settings", "Backup and sharing"), "sync" to Pair("settings", "Sync"), "a11y" to Pair("settings", "How Accessibility is used"), "advanced" to Pair("settings", "Advanced"),
         "delays" to Pair("protection", "Delays"), "health" to Pair("protection", "Health checks"), "friend" to Pair("protection", "Friend code"),
         "ext" to Pair("protection", "Browser extension"), "permissions" to Pair("protection", "Permissions"), "owner" to Pair("protection", "Device owner"),
@@ -682,11 +685,10 @@ class MainActivity : Activity() {
         when (page) {
             "today" -> pageToday(s)
             "rules" -> {
-                root.addView(segmented(listOf("Written", "Downtime", "Apps"), rulesTab()) { i ->
+                root.addView(subTabs(listOf("Written", "Downtime", "Apps"), rulesTab()) { i ->
                     slideDir = if (i > rulesTab()) 1 else -1
                     goTab("rules", i)
-                }.also { v -> (v as LinearLayout).let { for (k in 0 until it.childCount) { it.getChildAt(k).layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f) } } },
-                    LinearLayout.LayoutParams(match, wrap).apply { setMargins(dp(16), dp(8), dp(16), dp(4)) })
+                }, LinearLayout.LayoutParams(match, wrap).apply { setMargins(dp(20), dp(4), dp(20), dp(8)) })
                 when (rulesTab()) { 0 -> pageCommands(s); 1 -> pageDowntime(s); else -> pageApps(s) }
             }
             "protection" -> pageProtection(s)
@@ -699,7 +701,6 @@ class MainActivity : Activity() {
     internal fun buildScreen(id: String, s: Settings) {
         when (id) {
             "appearance" -> screenAppearance(s)
-            "blocklook" -> screenBlockLook(s)
             "ai" -> screenAi(s)
             "backup" -> screenBackup(s)
             "sync" -> screenSync(s)
@@ -728,12 +729,12 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- Today
     /** Every tab's sections, in their standard order. Each can be moved (Settings > Arrange, or the link under a page). */
     internal val pageSections = linkedMapOf(
-        "today" to ("Today" to listOf("devices" to "All devices", "status" to "Status", "stats" to "Next downtime and blocks", "waiting" to "Waiting to apply", "screen" to "Screen time today", "quick" to "Quick actions", "weekly" to "Weekly report (Sundays)")),
-        "rules" to ("Rules: Written" to listOf("sessions" to "Focus sessions", "rules" to "Rules that are on", "paused" to "Paused rules")),
+        "today" to ("Today" to listOf("hero" to "Status at a glance", "devices" to "All devices", "status" to "Status", "stats" to "Next downtime and blocks", "waiting" to "Waiting to apply", "screen" to "Screen time today", "quick" to "Quick actions", "weekly" to "Weekly report (Sundays)")),
+        "rules" to ("Rules: Written" to listOf("sessions" to "Focus sessions", "rules" to "Rules that are on", "paused" to "Paused rules", "foreign" to "Not on this device")),
         "downtime" to ("Rules: Downtime" to listOf("schedule" to "Schedule", "open" to "What stays open", "while" to "While it runs")),
         "apps" to ("Rules: Apps" to listOf("review" to "App review", "blocked" to "Blocked", "approved" to "Approved", "setup" to "Set up")),
         "protection" to ("Protection" to listOf("state" to "Checks", "phone" to "This device", "browser" to "Browsers", "partner" to "Partner", "harder" to "Making loosening harder")),
-        "history" to ("History" to listOf("numbers" to "Today's numbers", "week" to "Last 7 days", "recent" to "Recent blocks", "checked" to "Who checked", "more" to "More")),
+        "history" to ("History" to listOf("numbers" to "Today's numbers", "alldevices" to "This week, all devices", "week" to "Last 7 days", "recent" to "Recent blocks", "checked" to "Who checked", "more" to "More")),
         "settings" to ("Settings" to listOf("look" to "Look", "sync" to "Sync", "ai" to "AI", "data" to "Data", "help" to "Help")),
         "tabs" to ("Tabs along the bottom" to pages)
     )

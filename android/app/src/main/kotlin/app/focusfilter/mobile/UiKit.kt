@@ -41,7 +41,8 @@ import app.focusfilter.core.*
 // ---------------------------------------------------------------- small building blocks
 internal fun MainActivity.dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-internal fun MainActivity.toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+/** A status message in the one status bar (SUITE-SPEC §8), with no action. No toasts. */
+internal fun MainActivity.toast(s: String) = showNotice(s, null, null)
 
 internal fun MainActivity.label(s: String, size: Float, color: Int = cLabel, medium: Boolean = false): TextView =
     TextView(this).apply {
@@ -53,7 +54,13 @@ internal fun MainActivity.label(s: String, size: Float, color: Int = cLabel, med
 
 internal fun MainActivity.fill(color: Int, radiusDp: Int, oval: Boolean = false): GradientDrawable =
     GradientDrawable().apply {
-        if (oval) shape = GradientDrawable.OVAL else cornerRadius = dp(radiusDp) * listOf(0.3f, 1f, 1.5f)[cornerStyle]
+        // SUITE-SPEC §8 radii: cards 14, controls 10, chips fully round (asked for with a radius of 99 or more).
+        if (oval) shape = GradientDrawable.OVAL else cornerRadius = dp(when {
+            radiusDp <= 0 -> 0
+            radiusDp >= 99 -> 999
+            radiusDp >= Look.CARD_RADIUS -> Look.CARD_RADIUS
+            else -> Look.CONTROL_RADIUS
+        }).toFloat()
         setColor(color)
     }
 
@@ -66,8 +73,8 @@ internal fun MainActivity.pressable(v: View) {
 
 internal fun MainActivity.largeTitle(s: String, sub: String?) {
     curBody = null
-    root.addView(label(s, 34f, cLabel).apply {
-        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+    root.addView(label(s, Look.TITLE, cLabel).apply {
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setPadding(dp(20), dp(8), dp(20), 0)
     })
     if (sub != null) root.addView(label(sub, 15f, cSecondary).apply { setPadding(dp(20), dp(2), dp(20), dp(4)) })
@@ -107,12 +114,18 @@ internal fun MainActivity.usageRow(pkg: String, ms: Long, max: Long): View = row
 }
 
 /** A small bar above the tabs: what just happened and one action (for a queued change, Cancel). */
-internal fun MainActivity.showNotice(text: String, action: String, onAction: () -> Unit) {
+/**
+ * The one status bar (SUITE-SPEC §8), where a Snackbar sits: a message and at most one action (Undo or Cancel). A new
+ * message replaces the one showing. It goes after a few seconds, or longer when it has an action to take.
+ */
+internal fun MainActivity.showNotice(text: String, action: String?, onAction: (() -> Unit)?) {
+    if (text.isBlank()) return
     noticeBar.removeAllViews()
-    noticeBar.background = fill(mix(cCard, cBlue, 0.18f), 16)
+    noticeBar.background = fill(if (dark) pal.line else pal.text, Look.CONTROL_RADIUS)
     noticeBar.setPadding(dp(16), dp(6), dp(8), dp(6))
-    noticeBar.addView(label(text, 14f, cLabel).apply { setPadding(0, dp(6), dp(8), dp(6)) }, LinearLayout.LayoutParams(0, wrap, 1f))
-    noticeBar.addView(label(action, 14f, cBlue, true).apply {
+    val fg = if (dark) pal.text else pal.surface
+    noticeBar.addView(label(text, 14f, fg).apply { setPadding(0, dp(8), dp(8), dp(8)) }, LinearLayout.LayoutParams(0, wrap, 1f))
+    if (action != null && onAction != null) noticeBar.addView(label(action, 14f, Look.accentColor(accentI, !dark), true).apply {
         setPadding(dp(14), dp(10), dp(14), dp(10)); isClickable = true
         setOnClickListener { noticeBar.visibility = View.GONE; onAction() }
     })
@@ -120,7 +133,7 @@ internal fun MainActivity.showNotice(text: String, action: String, onAction: () 
     noticeHide?.let { handler.removeCallbacks(it) }
     val r = Runnable { noticeBar.visibility = View.GONE }
     noticeHide = r
-    handler.postDelayed(r, 9000L)
+    handler.postDelayed(r, if (action != null) 8000L else 4000L)
 }
 
 /** Distinct feedback: a firm tick when something applied now, a light one when it was queued, a reject buzz when refused. */
@@ -145,14 +158,16 @@ internal fun MainActivity.appIconFor(pkg: String?, sizeDp: Int): android.graphic
     } catch (e: Throwable) { null }
 }
 
-/** A centred "nothing here yet" row with a hint, instead of a blank card. */
-internal fun MainActivity.emptyRow(icon: String, title: String, hint: String): View = rowShell().apply {
+/** An empty state (SUITE-SPEC §8): one sentence, and one button that opens the matching editor. No templates. */
+internal fun MainActivity.emptyRow(sentence: String, button: String? = null, onClick: (() -> Unit)? = null): View = rowShell().apply {
     orientation = LinearLayout.VERTICAL
     gravity = Gravity.CENTER_HORIZONTAL
-    setPadding(dp(16), dp(18), dp(16), dp(18))
-    addView(label(icon, 26f, cSecondary).apply { gravity = Gravity.CENTER })
-    addView(label(title, 16f, cLabel, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(2)) })
-    addView(label(hint, 13f, cSecondary).apply { gravity = Gravity.CENTER })
+    setPadding(dp(16), dp(18), dp(16), dp(14))
+    addView(label(sentence, Look.BODY, cSecondary).apply { gravity = Gravity.CENTER })
+    if (button != null && onClick != null) addView(label(button, Look.BODY, cBlue, true).apply {
+        gravity = Gravity.CENTER; minHeight = dp(44); setPadding(dp(16), dp(10), dp(16), 0)
+        isClickable = true; setOnClickListener { onClick() }
+    })
 }
 
 /** Drag a row sideways: right does [onRight], left does [onLeft], once it passes a threshold. A plain tap still opens the row. */
@@ -206,31 +221,27 @@ internal fun MainActivity.tint(c: Int): Int = (c and 0x00FFFFFF) or ((if (dark) 
 internal fun MainActivity.accentOf(id: String): Int = cBlue
 
 /**
- * Help text: one plain sentence, then "More" for the rest (SUITE-SPEC §2).
- * A one-sentence note shows as it is. A longer one goes behind the help icon on its card's heading (which opens one
- * sentence, then More); with no heading, or for a warning, its first sentence shows with "More ›".
- * Every help icon and More link opens something: nothing here is ever a dead tap.
+ * Help text: one plain sentence, then "More" for the rest (SUITE-SPEC §8). A one-sentence note shows as it is; a longer
+ * one shows its first sentence with "More ›", which opens the rest. It goes exactly where it is called. (It used to be
+ * moved onto the info icon of whatever heading sat above the last card, which could file a note under another
+ * section's heading, or drop it, so an icon could open the wrong text or none.)
  */
 internal fun MainActivity.footer(s: String, color: Int = cSecondary) {
     val host = curBody ?: root
     val (first, rest) = HelpText.split(s)
-    val box = lastCard?.takeIf { it.parent === host }
     if (rest.isEmpty()) {
         host.addView(label(s, 13f, color).apply { setPadding(dp(22), dp(6), dp(22), dp(2)) })
         return
     }
-    // Several notes for one card share one help icon and one More.
-    @Suppress("UNCHECKED_CAST")
-    val existing = box?.tag as? ArrayList<String>
-    if (existing != null && color == cSecondary) { existing.add(s); return }
-    val notes = arrayListOf(s)
-    if (box != null && color == cSecondary) box.tag = notes
-    val at = box?.let { host.indexOfChild(it) } ?: -1
-    val head = lastHeader?.takeIf { box != null && at > 0 && host.getChildAt(at - 1) === it }
-    val title = head?.let { (it.getChildAt(0) as? TextView)?.text?.toString() } ?: "Help"
-    val all = { notes.joinToString("\n\n") }
-    if (head != null && color == cSecondary) { if (head.findViewWithTag<View>("help") == null) head.addView(helpIcon(title, all)); return }
-    host.addView(moreLine(first, color) { showHelp(title, all()) })
+    val title = (lastHeader?.getChildAt(0) as? TextView)?.text?.toString()?.takeIf { it.isNotBlank() } ?: "More"
+    host.addView(moreLine(first, color) { showHelp(title, s) })
+}
+
+/** Help from [HelpTexts] by key, where it is called: its first sentence and "More ›". */
+internal fun MainActivity.help(key: String) {
+    val e = HelpTexts.entry(key) ?: return
+    val (first, _) = HelpText.split(e.text)
+    (curBody ?: root).addView(moreLine(first, cSecondary) { showHelp(e.title, e.text) })
 }
 
 /** "First sentence.  More ›": the whole line is the tap target. */
@@ -257,12 +268,19 @@ internal fun MainActivity.helpIcon(title: String, text: () -> String): View = an
         android.widget.FrameLayout.LayoutParams(dp(20), dp(20)).apply { gravity = Gravity.CENTER })
 }
 
-/** One sentence, with More for the rest. */
+/** One sentence, with More for the rest. Never a dead tap: with no text, or if the dialog can't open, it says so. */
 internal fun MainActivity.showHelp(title: String, text: String) {
-    val (first, rest) = HelpText.split(text)
-    val b = AlertDialog.Builder(this, dialogTheme).setTitle(title).setMessage(first).setPositiveButton("OK", null)
-    if (rest.isNotEmpty()) b.setNeutralButton("More") { _, _ -> showText(title, text) }
-    b.display()
+    val body = text.trim().ifEmpty { "No help is written for this yet." }
+    val (first, rest) = HelpText.split(body)
+    try {
+        if (isFinishing || isDestroyed) return
+        val b = AlertDialog.Builder(this, dialogTheme).setTitle(title).setMessage(first).setPositiveButton("OK", null)
+        if (rest.isNotEmpty()) b.setNeutralButton("More") { _, _ -> showText(title, body) }
+        b.display()
+    } catch (e: Throwable) {
+        try { CrashLog.record(this, e) } catch (x: Throwable) { }
+        toast(first)
+    }
 }
 
 /** Pills that wrap onto as many lines as needed, so a long list of apps takes a few lines, not a screen. */
@@ -286,8 +304,7 @@ internal fun MainActivity.appChips(pkgs: List<String>, addText: String, onTap: (
     val chips = items.map { (name, pkg) -> val n = note(pkg); Triple(if (n != null) "$name · $n" else "$name  ✕", if (n != null) cOrange else cLabel, { onTap(pkg, name) }) }
     if (items.isEmpty()) {
         val c = card()
-        c.add(emptyRow("🗂", "Nothing here yet", "Tap below to add one."))
-        c.add(actionRow("+ $addText") { onAdd() })
+        c.add(emptyRow("Nothing here yet.", addText) { onAdd() })
         return
     }
     val icons: List<String?> = items.map { it.second } + listOf<String?>(null)
@@ -372,12 +389,12 @@ internal fun MainActivity.actionRow(text: String, color: Int = cBlue, enabled: B
     }
 
 /** Title with an optional second line, and a text button on the right. */
-internal fun MainActivity.itemRow(title: String, subtitle: String?, trailing: String, trailingColor: Int, onTrailing: () -> Unit): View =
+internal fun MainActivity.itemRow(title: String, subtitle: String?, trailing: String, trailingColor: Int, subtitleColor: Int = cSecondary, onTrailing: () -> Unit): View =
     rowShell().apply {
         val col = LinearLayout(this@itemRow).apply {
             orientation = LinearLayout.VERTICAL
-            addView(label(title, 16f))
-            if (subtitle != null) addView(label(subtitle, 13f, cSecondary))
+            addView(label(title, Look.BODY))
+            if (subtitle != null) addView(label(subtitle, Look.CAPTION, subtitleColor))
         }
         addView(grow(col))
         addView(label(trailing, 16f, trailingColor).apply {
@@ -411,19 +428,29 @@ internal fun MainActivity.switchRow(title: String, on: Boolean, subtitle: String
     }
 }
 
-internal fun MainActivity.segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit): View =
+/**
+ * Sub-pages (SUITE-SPEC §8): a row of plain text tabs in sentence case, the selected one in the accent with a 2 dp
+ * accent underline, and a 1 dp line under the whole row. No pills, no segmented control.
+ */
+internal fun MainActivity.subTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit): View =
     LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        background = fill(cFill, 9)
-        setPadding(dp(2), dp(2), dp(2), dp(2))
+        orientation = LinearLayout.VERTICAL
+        val row = LinearLayout(this@subTabs).apply { orientation = LinearLayout.HORIZONTAL }
         options.forEachIndexed { i, o ->
-            addView(label(o, 14f, cLabel, true).apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(14), dp(6), dp(14), dp(6))
-                if (i == selected) background = fill(if (dark) mix(pal.line, pal.muted, 0.35f) else pal.surface, 7)
-                setOnClickListener { onSelect(i) }
-            })
+            val on = i == selected
+            row.addView(LinearLayout(this@subTabs).apply {
+                orientation = LinearLayout.VERTICAL
+                isClickable = true
+                contentDescription = o + if (on) ", selected" else ""
+                setOnClickListener { if (!on) onSelect(i) }
+                addView(label(o, Look.BODY, if (on) cBlue else cSecondary, on).apply {
+                    setPadding(dp(4), dp(12), dp(4), dp(10))
+                }, LinearLayout.LayoutParams(wrap, wrap))
+                addView(View(this@subTabs).apply { setBackgroundColor(if (on) cBlue else 0) }, LinearLayout.LayoutParams(match, dp(2)))
+            }, LinearLayout.LayoutParams(wrap, wrap).apply { rightMargin = dp(20) })
         }
+        addView(row, LinearLayout.LayoutParams(match, wrap))
+        addView(View(this@subTabs).apply { setBackgroundColor(cSeparator) }, LinearLayout.LayoutParams(match, 1))
     }
 
 internal fun MainActivity.pill(text: String, filled: Boolean = true, onClick: () -> Unit): View =
@@ -556,8 +583,8 @@ internal fun MainActivity.delayRow(s: Settings, group: String, title: String = "
 internal fun MainActivity.pendingFor(s: Settings, kind: String, value: String): Pending? =
     s.pending.firstOrNull { it.change.kind == kind && it.change.value == value }
 
-internal fun MainActivity.dueText(s: Settings, p: Pending): String =
-    "in " + Engine.formatSeconds(((Engine.dueAt(s, p) - Clock.now()) / 1000).coerceAtLeast(0))
+/** The waiting-row words (SUITE-SPEC §8): "Applies in 12 m". */
+internal fun MainActivity.dueText(s: Settings, p: Pending): String = Glance.appliesIn(Engine.dueAt(s, p), Clock.now())
 
 /** Cancels a waiting change: the thing it would have removed stays exactly as it was. */
 internal fun MainActivity.keep(p: Pending) {
@@ -578,8 +605,8 @@ internal fun MainActivity.toggleRow(s: Settings, key: String, subtitle: String? 
         addView(row)
         addView(rowShell().apply {
             minimumHeight = dp(36)
-            addView(grow(label((if (turningOff) "Turning off " else "Turning on ") + dueText(s, p) + ", still active until then", 14f, cOrange)))
-            addView(label("Keep", 16f, cGreen).apply {
+            addView(grow(label((if (turningOff) "Turning off · " else "Turning on · ") + dueText(s, p), 14f, cOrange)))
+            addView(label("Cancel", 16f, cBlue).apply {
                 setPadding(dp(14), dp(8), 0, dp(8))
                 isClickable = true
                 setOnClickListener { keep(p) }
@@ -588,7 +615,8 @@ internal fun MainActivity.toggleRow(s: Settings, key: String, subtitle: String? 
     }
 }
 
-internal fun MainActivity.header(text: String, action: String? = null, actionColor: Int = cBlue, onAction: (() -> Unit)? = null) {
+/** Section headers (SUITE-SPEC §8): sentence case, caption size, muted. Never all caps. */
+internal fun MainActivity.header(text: String, action: String? = null, actionColor: Int = cBlue, help: String? = null, onAction: (() -> Unit)? = null) {
     val row = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -599,6 +627,8 @@ internal fun MainActivity.header(text: String, action: String? = null, actionCol
             if (onAction != null) { setPadding(dp(14), dp(10), 0, dp(10)); isClickable = true; setOnClickListener { onAction() } }
         })
     }
+    // An info icon only where a help key is given, and only if that key has text (a test checks every one does).
+    help?.let { HelpTexts.entry(it) }?.let { e -> row.addView(helpIcon(e.title) { e.text }) }
     root.addView(row)
     lastHeader = row
 }

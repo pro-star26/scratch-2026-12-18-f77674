@@ -30,6 +30,20 @@ object UsageStore {
         return Limits.withWeekly(days, today)
     }
 
+    /** Minutes per local date on apps that have a limit (app keys only, so time isn't counted twice through a category). */
+    @Synchronized
+    fun appMinutesByDay(ctx: Context): Map<String, Int> {
+        val out = HashMap<String, Long>()
+        for ((k, v) in prefs(ctx).all) {
+            if (v !is Long || !k.startsWith("d:")) continue
+            val rest = k.removePrefix("d:")
+            if (!rest.substringAfter('|').startsWith("app:")) continue
+            val day = rest.substringBefore('|')
+            out[day] = (out[day] ?: 0L) + v
+        }
+        return out.mapValues { (it.value / 60_000L).toInt() }
+    }
+
     @Synchronized
     fun add(ctx: Context, key: String, ms: Long, now: Long) {
         if (ms <= 0L) return

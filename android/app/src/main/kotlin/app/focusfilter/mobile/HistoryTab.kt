@@ -49,12 +49,27 @@ internal fun MainActivity.pageHistory(s: Settings) {
             Triple("Days without loosening", st.current.toString(), "best ${st.best}") to (if (st.current > 0) cGreen else cLabel))
     }
 
+    // SUITE-SPEC §9: every device's `days` added up, shown once two or more devices send them.
+    section("alldevices") {
+        val now = Clock.now()
+        val today = app.focusfilter.core.Limits.dayKey(now)
+        val devs = try { GistSync.devices(this).filter { it.id != GistSync.deviceId(this) } + GistSync.deviceState(this) } catch (e: Throwable) { emptyList() }
+        val (total, rows) = SuiteSync.week(devs, today)
+        if (rows.size >= 2) {
+            header("This week, all devices")
+            val c = card()
+            fun line(d: SuiteSync.Day) = Durations.format(d.focusMinutes * 60_000L) + " focus · " + d.blocked + " blocked · " + Durations.format(d.limitedMinutes * 60_000L) + " on limited apps"
+            c.add(itemRow("All devices", line(total), "", cSecondary) {})
+            for ((d, w) in rows.sortedByDescending { it.second.focusMinutes }) c.add(itemRow(d.name, line(w), "", cSecondary) {})
+        }
+    }
+
     section("week") {
         header("Last 7 days", "30 days", cBlue) { open("month") }
         val week = try { BlockLog.summary(this, 7) } catch (e: Throwable) { null }
         val wc = card()
         if (week != null && week.perDay.any { it.second > 0 }) wc.add(BarsView(week.perDay, cBlue, cSecondary))
-        else wc.add(emptyRow("🛡", "Nothing blocked yet", "Each block will be counted here."))
+        else wc.add(emptyRow("Nothing blocked yet.", "Add rule") { goTab("rules", 0) })
     }
 
     section("recent") {
@@ -104,7 +119,7 @@ internal fun MainActivity.screenMonth(s: Settings) {
     if (month != null && month.perDay.any { it.second > 0 }) {
         c.add(HeatView(month.perDay, cBlue, cFill))
         footer("One square per day. Darker means more blocks.")
-    } else c.add(emptyRow("🛡", "Nothing blocked yet", "Each block will be counted here."))
+    } else c.add(emptyRow("Nothing blocked yet.", "Add rule") { goTab("rules", 0) })
     try { bits_streak(card()) } catch (e: Throwable) { }
 }
 
@@ -174,9 +189,9 @@ internal fun MainActivity.appDetails(pkg: String) {
     col.addView(label("Screen time today: " + (if (used != null) fmtMs(used) else if (LockState.usageGranted(this)) "none" else "turn on usage access to see this"), 14f, cLabel).apply { setPadding(0, dp(14), 0, 0) })
     col.addView(label("Categories: " + (if (tags.isEmpty()) "none known (press Check my apps now)" else tags.joinToString(", ")), 14f, cSecondary).apply { setPadding(0, dp(6), 0, 0) })
     val mine = RuleText.parseAll(s.rules).filter { li -> (li.parsed as? RuleText.Parsed.RuleLine)?.rule?.targets?.any { it.pkg == pkg } == true }.map { it.line }
-    col.addView(label("RULES THAT NAME IT", 11f, cSecondary, true).apply { setPadding(0, dp(16), 0, dp(2)); letterSpacing = 0.08f })
+    col.addView(label("Rules that name it", Look.CAPTION, cSecondary).apply { setPadding(0, dp(16), 0, dp(2)) })
     col.addView(label(if (mine.isEmpty()) "None" else mine.joinToString("\n"), 13f, if (mine.isEmpty()) cSecondary else cLabel).apply { if (mine.isNotEmpty()) typeface = Typeface.MONOSPACE })
-    col.addView(label("RIGHT NOW", 11f, cSecondary, true).apply { setPadding(0, dp(16), 0, dp(2)); letterSpacing = 0.08f })
+    col.addView(label("Right now", Look.CAPTION, cSecondary).apply { setPadding(0, dp(16), 0, dp(2)) })
     col.addView(label(diagnose(pkg), 14f, cLabel))
     col.addView(label("In a rule: block $pkg when 22:00-07:00", 12f, cSecondary).apply { setPadding(0, dp(14), 0, 0) })
     AlertDialog.Builder(this, dialogTheme)

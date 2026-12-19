@@ -542,11 +542,6 @@ object Engine {
         else -> c.kind
     }
 
-    fun formatSeconds(secs: Long): String = when {
-        secs == 0L -> "none"
-        secs % 86400 == 0L -> "${secs / 86400} d"
-        secs % 3600 == 0L -> "${secs / 3600} h"
-        secs % 60 == 0L -> "${secs / 60} min"
-        else -> "$secs s"
-    }
+    /** A delay: "none", or the suite's duration words (Durations). */
+    fun formatSeconds(secs: Long): String = if (secs == 0L) "none" else Durations.seconds(secs)
 }

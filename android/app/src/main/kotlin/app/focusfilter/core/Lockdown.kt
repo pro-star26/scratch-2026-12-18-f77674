@@ -60,6 +60,7 @@ object Lockdown {
             2 -> names[0] + " and " + names[1]
             else -> names.dropLast(1).joinToString(", ") + " and " + names.last()
         }
-        return "Protection is on, so Focus Filter Suite needs $list switched on. Turn it back on to use your phone. Calls and the notification shade still work."
+        val stuck = if (Need.ACCESSIBILITY in missing) " If it already shows as on (or \"Not working\"), switch it off and on again." else ""
+        return "Protection is on, so Focus Filter Suite needs $list switched on. Turn it back on to use your phone.$stuck Calls and the notification shade still work."
     }
 }

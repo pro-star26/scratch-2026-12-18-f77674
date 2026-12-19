@@ -55,7 +55,7 @@ internal fun MainActivity.showSessionScreen(name: String) {
     col.addView(status)
     val mine = s0.rules.filter { l -> val x = l.lowercase(); !x.startsWith("#") && (x.contains("focus") || x.contains(name.lowercase())) }.take(6)
     if (mine.isNotEmpty()) {
-        col.addView(label("WHAT IT BLOCKS", 11f, cSecondary, true).apply { setPadding(0, dp(22), 0, dp(4)); letterSpacing = 0.08f })
+        col.addView(label("What it blocks", Look.CAPTION, cSecondary).apply { setPadding(0, dp(22), 0, dp(4)) })
         col.addView(label(mine.joinToString("\n"), 12f, cLabel).apply { typeface = Typeface.MONOSPACE; gravity = Gravity.CENTER })
     }
     val strict = s0.sessions[name]?.strict == true
@@ -167,9 +167,9 @@ internal fun MainActivity.showTour(i: Int = 0) {
     val sessBit = if (sessNames.isEmpty()) "No focus sessions yet: make one with ＋ New under Rules, then Written." else "Your sessions: " + sessNames.joinToString(", ") + ". Start one from Quick actions or the widget."
     val steps = listOf(
         "Five pages" to "The bar at the bottom switches between Today (what is happening now), Rules (written rules, downtime and apps), Protection (what stops you undoing them), History and Settings.",
-        "Rules" to "Rules has three parts: Written, Downtime and Apps. Tap ＋ New rule to build one with taps, or open Tools for templates and the manual. Swipe a rule right to pause it or bring it back, left to remove it. Tightening is instant; loosening waits for your delay.$ruleBit",
+        "Rules" to "Rules has three parts: Written, Downtime and Apps. Tap ＋ New rule to build one with taps, or open Tools for the manual. Swipe a rule right to pause it or bring it back, left to remove it. Tightening is instant; loosening waits for your delay.$ruleBit",
         "Downtime and sessions" to "$downBit\n\n$sessBit",
-        "Find things" to "Search finds any setting, rule or app. It is in Quick actions on Today and under Help in Settings, where you can also move the sections on any page.",
+        "Find things" to "Search finds any setting, rule or app. It is in Quick actions on Today and under Help in Settings.",
         "When something is blocked" to "The block screen says which rule did it. Anything waiting for its delay shows on Today with a countdown, and you can cancel it there."
     )
     val (title, body) = steps[i]
@@ -209,12 +209,41 @@ internal fun MainActivity.devicesCard() {
             "downtime" -> "Downtime" to cOrange
             else -> "Fine" to cGreen
         }
-        val icon = when (d.kind) { "android" -> R.drawable.ic_r_phone; "mac" -> R.drawable.ic_r_app; else -> R.drawable.ic_r_web }
+        val icon = when (d.kind) { "android" -> R.drawable.ic_d_android; "mac" -> R.drawable.ic_d_mac; "chrome" -> R.drawable.ic_d_chrome; "edge" -> R.drawable.ic_d_edge; "firefox" -> R.drawable.ic_d_firefox; else -> R.drawable.ic_r_web }
         val seen = if (d.id == me.id) "This phone" else SuiteSync.lastSeen(d, now)
         val sub = seen + (if (d.protection == "off") " · protection off" else if (d.protection == "warn") " · check protection" else "")
         c.add(iconRow(icon, d.name, sub, word, if (stale) cSecondary else color, if (stale) cSecondary else color))
     }
     c.add(actionRow("Lock everywhere", cRed) { askLockEverywhere() })
+}
+
+/**
+ * The Today hero (SUITE-SPEC §8): the status word in its colour (Free, Locked, Waiting), time left, and one primary
+ * button: Start focus when free, Lock everywhere otherwise.
+ */
+internal fun MainActivity.heroCard(s: Settings) {
+    val now = Clock.now()
+    val g = Glance.of(s, now)
+    val color = Glance.color(g.state, pal)
+    val c = card()
+    c.addView(LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(16), dp(18), dp(8))
+        addView(label(g.state.word, Look.TITLE, color, true))
+        addView(label(g.reason, Look.BODY, cSecondary))
+        if (g.until != null) addView(label((if (g.state == Glance.State.WAITING) "Next applies in " else "") + Durations.format(g.until - now) +
+            (if (g.state == Glance.State.LOCKED) " left" else ""), Look.HEADLINE, cLabel, true).apply { fontFeatureSettings = "tnum"; setPadding(0, dp(8), 0, 0) })
+    })
+    c.addView(pill(if (g.state == Glance.State.FREE) "Start focus" else "Lock everywhere") {
+        if (g.state == Glance.State.FREE) startFocus(Store.get(this)) else askLockEverywhere()
+    })
+}
+
+/** Start focus: the first session you have written, or, with none, the editor for a new one (no presets). */
+internal fun MainActivity.startFocus(s: Settings) {
+    val first = RuleEffects.rulesOf(s.rules).firstOrNull { it.action == "session" && it.name.isNotEmpty() }
+    if (first == null) { newSession(s); return }
+    startSessionDialog(first.name, first.minutes, first.strict)
 }
 
 internal fun MainActivity.askLockEverywhere() {
@@ -244,10 +273,12 @@ internal fun MainActivity.pageToday(s: Settings) {
         wn.add(actionRow("Got it") { uiPrefs().edit().putString("seenVersion", ver).apply(); render() })
     }
 
+    section("hero") { heroCard(s) }
     section("devices") { devicesCard() }
 
     val issues = ArrayList<Triple<String, Int, (() -> Unit)?>>()
     if (!svc) issues.add(Triple<String, Int, (() -> Unit)?>("Accessibility service is off, so nothing is being blocked", cRed, { startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) }))
+    else if (GuardHealth.deadButListed(this)) issues.add(Triple<String, Int, (() -> Unit)?>("Android stopped the accessibility service, so nothing is being blocked. Switch it off and on", cRed, { LockState.openSettings(this, app.focusfilter.core.Need.ACCESSIBILITY) }))
     if (!s.protection) issues.add(Triple("Protection is off", cOrange, null))
     if (Watchdog.debuggingOn(this)) issues.add(Triple<String, Int, (() -> Unit)?>("USB debugging is on, so a computer can remove this app", cOrange, { try { startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) } catch (e: Exception) { toast("Open Developer options in Settings") } }))
     if (Clock.lastMovedAt > 0L) {
@@ -321,7 +352,7 @@ internal fun MainActivity.pageToday(s: Settings) {
             val paused = Freeze.pausedNow(s, now)
             for (p in s.pending) {
                 val left = ((Engine.dueAt(s, p) - now) / 1000).coerceAtLeast(0)
-                c.add(itemRow(Engine.describe(p.change, now), (if (paused) "Paused until " + Freeze.endLabel(s) + ", then " else "Applies in ") + Engine.formatSeconds(left), "Cancel", cBlue) {
+                c.add(itemRow(Engine.describe(p.change, now), (if (paused) "Paused until " + Freeze.endLabel(s) + ", then applies in " else "Applies in ") + Engine.formatSeconds(left), "Cancel", cBlue, cOrange) {
                     Store.cancel(this, p.id); render()
                 })
             }
@@ -333,7 +364,7 @@ internal fun MainActivity.pageToday(s: Settings) {
             header("Screen time today", if (all.isEmpty()) null else fmtMs(all.sumOf { it.value }))
             val stc = card()
             if (!granted) stc.add(valueRow("Turn on usage access", "to see screen time", cBlue) { try { startActivity(Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (e: Throwable) { } })
-            else if (all.isEmpty()) stc.add(emptyRow("⏱", "No screen time yet today", "The apps you use will appear here."))
+            else if (all.isEmpty()) stc.add(emptyRow("No screen time yet today."))
             else for ((pkg, ms) in all.take(4)) stc.add(usageRow(pkg, ms, all.first().value))
         }
         "quick" -> quickTiles()
@@ -446,14 +477,9 @@ internal fun MainActivity.startSessionDialog(name: String, minutes: Int, strict:
     confirm("Start \"$name\"?", "$minutes minutes." + (if (strict) " It is strict: once started it can't be ended early." else " Ending it early waits for the delay."), "Start") { go(Change.sessionStart(name)) }
 }
 
-/** The first time the app opens with nothing set up: offer starter templates. Anyone who already has commands is left alone. */
+/** No starter templates any more (SUITE-SPEC §8): an empty Rules page says "No rules yet." with one button. */
 internal fun MainActivity.maybeFirstRun() {
-    val ui = getSharedPreferences("ui", Context.MODE_PRIVATE)
-    if (firstRunShown || ui.getBoolean("onboarded", false)) return
-    val s = Store.get(this)
-    if (s.rules.isNotEmpty() || s.schedules.isNotEmpty() || s.limits.isNotEmpty() || s.blockSchedules.isNotEmpty() || Features.blocks.any { s.isOn(it) }) { ui.edit().putBoolean("onboarded", true).apply(); return }
     firstRunShown = true
-    showTemplates(firstRun = true)
 }
 
 internal fun MainActivity.bits_streak(c: LinearLayout) {
