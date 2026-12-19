@@ -110,3 +110,33 @@ Grayscale and home-screen widgets stay Android-only (macOS needs Xcode-built ext
 - **Weekly report.** Each `device-<id>.json` gains `days`: the last 7 days as
   `{"2026-12-19": {"focusMinutes": 50, "blocked": 12, "limitedMinutes": 34}}`. History has a "This week, all
   devices" card that adds them up, with per-device rows below.
+
+## 10. Part 3 (decided 19 Dec): the plan's Next and Later items
+- **Durations round up** everywhere: a part minute counts as a whole one (12 m 5 s → `13 m`); under a minute shows seconds.
+- **Rules from other devices always load:** a `define` a tool can't evaluate is kept as "not on this device", and
+  `when` lines that use it are kept the same way (never refused).
+- **Icons:** `design/icons/*.svg` is the one source. Mac and extension draw tabs, rule kinds and device kinds
+  from it (Mac: converted to template PDFs or paths; extension: inline from the same SVGs).
+- **Browsers checked:** the Mac checks Chrome, Edge and Firefox (extension installed and answering). The Pixel
+  checks Firefox and Edge; Chrome on Android is not a protected browser (it can't run the extension).
+  Chrome Web Store gets its own zip from the same source.
+- **Breaks in sessions:** `session NAME DUR [strict] break B every E` works the same on all three (Pixel is the
+  reference). During a break the session's blocks pause; strict sessions still refuse loosening.
+- **Warnings:** before a lock, limit, downtime or session starts or ends: at 10 m and 1 m, worded
+  "Locks in 10 m", "Downtime in 1 m", "Limit for reddit.com reached in 1 m". Same timing and words everywhere.
+- **Guided setup:** the same five steps everywhere: Name this device, Protection checks, Sync (optional), First rule,
+  Partner (optional). Each device's protection health (from its device file) shows on Today.
+- **Partner approves from any device:** a waiting change that needs the partner is written to the gist as
+  `requests.json` (`[{"id","from","change","at"}]`). A partner code typed on any of the user's devices that is valid
+  there approves it; the approval is written to `approvals.json` (`{"id","by","at","step"}`) and each device accepts
+  it only if the code's time step wasn't used before and the request exists. Codes are never written in clear.
+- **Calendar sessions:** `session NAME when calendar "Study"` starts the session while a matching event runs
+  (Pixel already reads calendars; Mac uses EventKit and asks for access). Ending the event early still ends the session.
+- **Clean-day calendar** in History: a month grid, clean days in green, others muted, today outlined.
+- **Accessibility:** every control labelled for VoiceOver/TalkBack/screen readers, text size honoured, reduced
+  motion respected, muted text ≥ 4.5:1 on cards in both themes.
+- **Shortcuts:** extension keyboard shortcut to start the last session and to open Today; Mac URL scheme
+  `focusfiltersuite://session?name=…` plus menu items with keyboard shortcuts (App Intents need Xcode: not now);
+  Pixel quick tile long-press opens Today, and a second tile starts the last session.
+- **Other languages:** Pixel guards match Settings pages by resource/view ID or intent, never by English text
+  (this is also a bypass). All user-facing strings move to resources ready for translation.
