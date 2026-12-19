@@ -477,6 +477,9 @@ function showBlockOverlay(message, ruleNote) {
   const host = (typeof EFF_HOST === "string" && EFF_HOST ? EFF_HOST : location.hostname).replace(/^www\./, "");
   const overlay = document.createElement("div");
   overlay.id = "wff-block-overlay";
+  overlay.setAttribute("role", "alertdialog"); // screen readers announce the block screen and its title
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-labelledby", "wff-block-title");
   overlay.style.cssText = "position:fixed !important;inset:0 !important;z-index:2147483647 !important;display:flex !important;opacity:1 !important;visibility:visible !important;pointer-events:auto !important;background:#111113 !important;color:#f4f4f6;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box;";
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const inner = mk("div", "wff-block-inner");
@@ -487,7 +490,7 @@ function showBlockOverlay(message, ruleNote) {
     img.addEventListener("load", () => { if (img.naturalWidth > 1) { icon.textContent = ""; icon.appendChild(img); } });
     img.src = "https://" + host + "/favicon.ico";
   } catch (e) { /* the letter stays */ }
-  const title = mk("div", "wff-block-title", host + " is blocked");
+  const title = mk("div", "wff-block-title", host + " is blocked"); title.id = "wff-block-title";
   const sub = mk("div", "wff-block-sub", message);
   const left = mk("div", "wff-block-left");
   left.hidden = true;

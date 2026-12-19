@@ -375,6 +375,7 @@ async function renderReport() {
   if (rep.busiest) grid.appendChild(statCard(rep.busiest.label, "busiest day (" + rep.busiest.strikes + " blocks)", null));
   body.appendChild(grid);
   addStreakCards(grid);
+  body.appendChild(cleanCalendar(history));
 
   // days
   const h1 = document.createElement("div");
@@ -1402,6 +1403,38 @@ async function renderNamed() {
   setInterval(safe, 15000);
   try { chrome.storage.onChanged.addListener((ch, area) => { if ((area === "local" && ch[FFSSession.KEY]) || (area === "sync" && ch.sites)) setTimeout(safe, 100); }); } catch (e) { /* ignore */ }
 })();
+
+// ---------- Clean-day calendar (SUITE-SPEC §10): a month grid, clean days green, others muted, today outlined ----------
+let calMonth = null; // [year, month] shown; null = this month
+function cleanCalendar(history) {
+  const now = new Date();
+  const [y, m] = calMonth || [now.getFullYear(), now.getMonth()];
+  const g = FFSLimits.monthGrid(history, y, m, Date.now());
+  const box = document.createElement("section"); box.className = "ffs-cal"; box.setAttribute("aria-labelledby", "ffs-cal-h");
+  const head = document.createElement("div"); head.className = "ffs-cal-head";
+  const nav = (text, label, dy) => { const b = document.createElement("button"); b.type = "button"; b.className = "secondary"; b.textContent = text; b.setAttribute("aria-label", label);
+    b.addEventListener("click", () => { const d = new Date(y, m + dy, 1); calMonth = [d.getFullYear(), d.getMonth()]; box.replaceWith(cleanCalendar(history)); }); return b; };
+  const h = document.createElement("h3"); h.id = "ffs-cal-h"; h.textContent = g.title + ": " + g.clean + " clean " + (g.clean === 1 ? "day" : "days");
+  head.append(nav("\u2039", "Previous month", -1), h);
+  if (y < now.getFullYear() || (y === now.getFullYear() && m < now.getMonth())) head.append(nav("\u203a", "Next month", 1));
+  box.appendChild(head);
+  const t = document.createElement("table"); t.className = "ffs-cal-grid"; t.setAttribute("aria-labelledby", "ffs-cal-h");
+  const hr = document.createElement("tr");
+  ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach((d) => { const th = document.createElement("th"); th.scope = "col"; th.textContent = d; hr.appendChild(th); });
+  t.appendChild(hr);
+  const WORD = { clean: "clean", blocked: "had a block screen", untracked: "not tracked", future: "to come" };
+  g.weeks.forEach((wk) => {
+    const tr = document.createElement("tr");
+    wk.forEach((c) => {
+      const td = document.createElement("td");
+      if (c) { td.textContent = String(c.day); td.className = "is-" + c.state + (c.today ? " is-today" : ""); td.setAttribute("aria-label", c.day + " " + g.title.split(" ")[0] + ": " + WORD[c.state] + (c.today ? ", today" : "")); if (c.today) td.setAttribute("aria-current", "date"); }
+      tr.appendChild(td);
+    });
+    t.appendChild(tr);
+  });
+  box.appendChild(t);
+  return box;
+}
 
 // ---------- Streaks (days since a loosening was started) ----------
 function streakFromLog(log, now) {

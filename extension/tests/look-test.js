@@ -56,4 +56,25 @@ var hre = /el\("(?:p|div)", "(?:hint|ffs-td-foot)[^"]*", "([^"]+)"\)/g, hl = [];
 while ((m = hre.exec(ui))) { var t = m[1], f1 = /^(.{20,}?[.!?])(\s+\S|$)/.exec(t); var s1 = f1 ? f1[1] : t; if (s1.length > 140 || (f1 && t.length > 140)) hl.push(t.slice(0, 80) + "… (" + t.length + ")"); }
 eq("help written by the scripts: one short sentence (longer ones go behind More)", hl, []);
 
+// ---- clean-day calendar (SUITE-SPEC §10)
+if (typeof FFSLimits === "undefined") load(d + "/limits-core.js");
+var hist = { "2026-12-15": { s: 100, k: 0 }, "2026-12-16": { s: 50, k: 3 }, "2026-12-17": { s: 0, k: 0 } };
+var gm = FFSLimits.monthGrid(hist, 2026, 11, new Date(2026, 11, 18, 15).getTime());
+eq("calendar title", gm.title, "December 2026");
+eq("1 December 2026 is a Tuesday: one empty cell first", [gm.weeks[0][0], gm.weeks[0][1].day], [null, 1]);
+var cell = function (dd) { var out = null; gm.weeks.forEach(function (w) { w.forEach(function (c) { if (c && c.day === dd) out = c; }); }); return out; };
+eq("states", [14, 15, 16, 17, 18, 19].map(function (x) { return cell(x).state; }), ["untracked", "clean", "blocked", "clean", "clean", "future"]);
+eq("today outlined", [cell(18).today, cell(17).today], [true, false]);
+eq("counts", [gm.clean, gm.tracked], [3, 4]);
+eq("whole weeks", gm.weeks.every(function (w) { return w.length === 7; }), true);
+// ---- accessibility: muted text at least 4.5:1 on cards in both themes
+var css = readFile(d + "/ui-family.css");
+function lum(h) { var c = [1, 3, 5].map(function (i) { var v = parseInt(h.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+[/html\[data-theme\] \{([^}]*)\}/, /html\[data-theme="dark"\] \{([^}]*)\}/].forEach(function (re, i) {
+  var v = {}, m = re.exec(css)[1];
+  m.replace(/--([a-z0-9]+):(#[0-9a-f]{6})/g, function (_, k, c) { v[k] = c; });
+  eq((i ? "dark" : "light") + ": muted on cards is 4.5:1 or more", ratio(v.muted, v.surface) >= 4.5 && ratio(v.muted, v.surface2) >= 4.5, true);
+  eq((i ? "dark" : "light") + ": a clean day's number is readable", ratio(i ? "#111113" : "#ffffff", v.green) >= 4.5, true);
+});
 print(n + " checks, " + fails + " failed");
