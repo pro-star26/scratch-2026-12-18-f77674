@@ -46,7 +46,7 @@ class FocusTile : TileService() {
             paint(); FocusWidget.refresh(this)
             return
         }
-        val i = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val i = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("shortcut", "today")
         if (android.os.Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_IMMUTABLE))
         else @Suppress("DEPRECATION") startActivityAndCollapse(i)
     }

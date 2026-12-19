@@ -188,6 +188,51 @@ internal fun MainActivity.maybeTour() {
 
 internal fun MainActivity.nextText(s: Settings, now: Long): String = NextUp.text(s, now)
 
+internal fun MainActivity.setupFacts(s: Settings): GuidedSetup.Facts {
+    val skipped = (uiPrefs().getString("setupSkipped", "") ?: "").split(",").filter { it.isNotEmpty() }.toSet()
+    val checks = try { Reliability.checks(reliabilityFacts(s)).all { it.ok } } catch (e: Throwable) { false }
+    return GuidedSetup.Facts(GistSync.named(this), checks, GistSync.configured(this), s.rules.any { it.isNotBlank() && !it.trim().startsWith("#") }, s.friendKey.isNotEmpty(), skipped)
+}
+
+/** Guided setup (SUITE-SPEC §10): the five steps, each opening where it is done. Gone once all are done or skipped. */
+internal fun MainActivity.guidedSetupCard(s: Settings) {
+    val f = setupFacts(s)
+    if (GuidedSetup.next(f) == null) return
+    val (n, total) = GuidedSetup.progress(f)
+    header(getString(R.string.setup_title), getString(R.string.setup_progress, n, total))
+    val c = card()
+    GuidedSetup.Step.values().forEachIndexed { i, step ->
+        val done = GuidedSetup.done(step, f)
+        val title = "${i + 1}. " + step.title + if (step.optional) " " + getString(R.string.setup_optional) else ""
+        val row = valueRow(title, if (done) getString(R.string.setup_done) else getString(R.string.setup_do), if (done) cGreen else cBlue) {
+            when (step) {
+                GuidedSetup.Step.NAME -> renameDevice()
+                GuidedSetup.Step.CHECKS -> open("health")
+                GuidedSetup.Step.SYNC -> open("sync")
+                GuidedSetup.Step.RULE -> goTab("rules", 0)
+                GuidedSetup.Step.PARTNER -> open("friend")
+            }
+        }
+        row.contentDescription = title + ", " + (if (done) getString(R.string.setup_done) else getString(R.string.setup_not_done))
+        c.add(row)
+        if (step.optional && !done) c.add(actionRow(getString(R.string.setup_skip, step.title), cSecondary) {
+            val cur = (uiPrefs().getString("setupSkipped", "") ?: "").split(",").filter { it.isNotEmpty() }.toSet()
+            uiPrefs().edit().putString("setupSkipped", (cur + step.name).joinToString(",")).apply(); render()
+        })
+    }
+}
+
+/** Name this device (setup step 1; also Settings > Sync). */
+internal fun MainActivity.renameDevice() {
+    val et = android.widget.EditText(this).apply {
+        setText(GistSync.deviceName(this@renameDevice)); setSingleLine(true); setPadding(dp(24), dp(14), dp(24), dp(14))
+        contentDescription = getString(R.string.setup_name_hint)
+    }
+    AlertDialog.Builder(this, dialogTheme).setTitle(R.string.setup_name_title).setMessage(R.string.setup_name_body).setView(et)
+        .setPositiveButton(R.string.setup_save) { _, _ -> if (et.text.isNotBlank()) { GistSync.setDeviceName(this, et.text.toString()); render() } }
+        .setNegativeButton("Cancel", null).display()
+}
+
 /**
  * All devices (SUITE-SPEC §6): one row per device file in the gist, this phone first, coloured by its state, with
  * "last seen" (grey and "not seen for X" after 15 minutes), and Lock everywhere.
@@ -211,8 +256,12 @@ internal fun MainActivity.devicesCard() {
         }
         val icon = when (d.kind) { "android" -> R.drawable.ic_d_android; "mac" -> R.drawable.ic_d_mac; "chrome" -> R.drawable.ic_d_chrome; "edge" -> R.drawable.ic_d_edge; "firefox" -> R.drawable.ic_d_firefox; else -> R.drawable.ic_r_web }
         val seen = if (d.id == me.id) "This phone" else SuiteSync.lastSeen(d, now)
-        val sub = seen + (if (d.protection == "off") " · protection off" else if (d.protection == "warn") " · check protection" else "")
-        c.add(iconRow(icon, d.name, sub, word, if (stale) cSecondary else color, if (stale) cSecondary else color))
+        // Each device's protection health, from its device file (SUITE-SPEC §10).
+        val health = when (d.protection) { "off" -> getString(R.string.health_off); "warn" -> getString(R.string.health_warn); else -> getString(R.string.health_ok) }
+        val sub = "$seen · $health"
+        c.add(iconRow(icon, d.name, sub, word, if (stale) cSecondary else color, if (stale) cSecondary else color).apply {
+            contentDescription = d.name + ", " + seen + ", " + health + ", " + word
+        })
     }
     c.add(actionRow("Lock everywhere", cRed) { askLockEverywhere() })
 }
@@ -346,6 +395,7 @@ internal fun MainActivity.pageToday(s: Settings) {
             val before = if (two.size > 1) two[two.size - 2].second else 0
             statCards(next to cLabel, Triple("Blocks today", today.toString(), "yesterday $before") to cLabel)
         }
+        "setup" -> guidedSetupCard(s)
         "waiting" -> if (s.pending.isNotEmpty()) {
             header("Waiting to apply", "${s.pending.size} change" + (if (s.pending.size == 1) "" else "s"))
             val c = card()

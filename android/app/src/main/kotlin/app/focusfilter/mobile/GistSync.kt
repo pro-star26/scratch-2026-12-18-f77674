@@ -114,6 +114,9 @@ object GistSync {
         ?: (try { android.provider.Settings.Global.getString(ctx.contentResolver, "device_name") } catch (e: Exception) { null })
         ?: android.os.Build.MODEL ?: "Android phone"
 
+    /** True once a name was chosen here (guided setup step 1), not just the phone's own name. */
+    fun named(ctx: Context): Boolean = p(ctx).contains("deviceName")
+
     fun setDeviceName(ctx: Context, name: String) { p(ctx).edit().putString("deviceName", name.trim().take(60)).apply(); changed(ctx) }
 
     fun status(ctx: Context): String = p(ctx).getString("status", "") ?: ""

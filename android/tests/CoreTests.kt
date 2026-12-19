@@ -121,6 +121,7 @@ fun main() {
     warningTests()
     sessionTests()
     monthGridTests()
+    setupTests()
     glanceTests()
     ruleCaseTests()
     syncTests()

@@ -68,3 +68,15 @@ fun monthGridTests() {
     check("month grid: only today is outlined", cells.count { it.today } == 1)
     check("month grid: what a screen reader says", Streaks.monthSummary(g, "December 2026") == "December 2026: 16 clean days of 17")
 }
+
+/** SUITE-SPEC §10: the five setup steps, the same everywhere. */
+fun setupTests() {
+    check("setup: five steps in the spec's order", GuidedSetup.Step.values().map { it.title } == listOf("Name this device", "Protection checks", "Sync", "First rule", "Partner"))
+    check("setup: Sync and Partner are optional", GuidedSetup.Step.values().filter { it.optional }.map { it.name } == listOf("SYNC", "PARTNER"))
+    val none = GuidedSetup.Facts(false, false, false, false, false)
+    check("setup: nothing done starts at the name", GuidedSetup.next(none) == GuidedSetup.Step.NAME && GuidedSetup.progress(none) == (0 to 5))
+    val most = GuidedSetup.Facts(true, true, false, true, false)
+    check("setup: optional steps can be skipped", GuidedSetup.next(most.copy(skipped = setOf("SYNC", "PARTNER"))) == null)
+    check("setup: required steps can't be skipped", GuidedSetup.next(none.copy(skipped = setOf("NAME", "CHECKS", "RULE"))) == GuidedSetup.Step.NAME)
+    check("setup: progress counts skipped as done", GuidedSetup.progress(most.copy(skipped = setOf("SYNC"))) == (4 to 5))
+}

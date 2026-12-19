@@ -71,6 +71,7 @@ object Store {
             save(prefs(ctx), outcome.settings)
             try { GistSync.changed(ctx) } catch (e: Throwable) { }
         }
+        if (change.kind == Change.SESSION_START && outcome is Outcome.Applied) try { SessionTile.noteStarted(ctx, change.value) } catch (e: Throwable) { }
         try { FocusWidget.refresh(ctx.applicationContext) } catch (e: Throwable) { }
         Watchdog.scheduleNextSweep(ctx.applicationContext, outcome.settings)
         // Switching review on, or giving it a key, starts a review straight away.

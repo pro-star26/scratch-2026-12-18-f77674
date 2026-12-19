@@ -254,9 +254,12 @@ class MainActivity : Activity() {
     }
 
     internal fun handleShortcut(i: Intent?) {
+        // Long-press on a Quick Settings tile opens Today (SUITE-SPEC §10).
+        if (i?.action == android.service.quicksettings.TileService.ACTION_QS_TILE_PREFERENCES) { i.action = null; goTab("today"); return }
         val what = i?.getStringExtra("shortcut") ?: return
         i?.removeExtra("shortcut")
         when (what) {
+            "today" -> goTab("today")
             "why" -> showBlockLog()
             "more" -> i?.getStringExtra("pkg")?.takeIf { it.isNotEmpty() }?.let { appDetails(it) } ?: showBlockLog()
             "search" -> showSearch()
