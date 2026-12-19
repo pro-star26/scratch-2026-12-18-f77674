@@ -114,6 +114,15 @@ class GuardService : AccessibilityService() {
         try { ExtServer.start(this) } catch (e: Throwable) { noteProblem("connect", e) }
         try { connectInner() } catch (e: Throwable) { noteProblem("connect", e) }
         scheduleEval(0)
+        handler.removeCallbacks(warnTick); handler.postDelayed(warnTick, 5_000L)
+    }
+
+    /** The 10 m and 1 m warnings (SUITE-SPEC §10), looked at every 15 seconds while the service runs. */
+    private val warnTick: Runnable = object : Runnable {
+        override fun run() {
+            try { WarningNotifier.check(this@GuardService) } catch (e: Throwable) { noteProblem("warn", e) }
+            if (instance === this@GuardService) handler.postDelayed(this, 15_000L)
+        }
     }
 
     private fun connectInner() {

@@ -23,4 +23,5 @@
     <string name="partner_type_code">Type the partner\'s code</string>
     <string name="partner_cancel_change">Cancel this change</string>
     <string name="partner_other_header">Waiting for the partner on other devices</string>
+    <string name="warnings_channel">Warnings before locks, downtime, sessions and limits</string>
 </resources>
