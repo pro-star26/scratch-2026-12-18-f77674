@@ -254,7 +254,7 @@ struct TodayView: View {
         case "local":
             LocalModelWarning(model: model)
         case "setup":
-            if !checklistHidden && !SetupSteps.requiredDone(model) {
+            if !checklistHidden && SetupSteps.serviceRunning(model) {
                 SetupChecklist(model: model, hide: { checklistHidden = true })
             }
         case "waiting":
@@ -347,54 +347,107 @@ enum SetupSteps {
     }
 }
 
+/// Guided setup (SUITE-SPEC.md §10): the same five steps on every device. It goes away once the steps that aren't
+/// optional are done.
 struct SetupChecklist: View {
     @ObservedObject var model: SettingsModel
     let hide: () -> Void
+    @StateObject private var sync = SyncInfoStore()
+    @State private var partnerSet = false
+    @State private var name = ""
+    @State private var nameMessage = ""
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Getting started").font(Theme.headline)
-                Spacer()
-                Button("Hide") { hide() }.buttonStyle(.link)
-            }
-            HelpText("Stricter is instant; loosening waits out a delay you choose. This list goes away when the first three are done.")
-            item("The background service is running", done: SetupSteps.serviceRunning(model),
-                 help: "It does the blocking, so closing this window changes nothing. If this stays unticked, run scripts/install-dev.sh.",
-                 button: nil)
-            item("Choose how long loosening waits", done: SetupSteps.hasDelay(model),
-                 help: "With no wait, everything can be undone instantly and Focus Filter Suite is only a suggestion.",
-                 button: ("Set it", { model.section = .rules }))
-            item("Add your first rule", done: SetupSteps.hasRule(model),
-                 help: "Pick a website or app to block. You can also bring your list across from the browser extension.",
-                 button: ("New rule...", { model.section = .rules; model.showNewRule = true }))
-            HelpText("Blocked apps are quit without asking, so save your work first. They are force-quit after three seconds, and unsaved work in them is lost.")
-            Text("Also worth doing").font(Theme.caption).foregroundColor(Theme.muted).padding(.top, 4)
-            item("Keep the browser extension installed", done: !model.saved.protectedExtensions.isEmpty,
-                 help: "Focus Filter Suite installs it and closes the browser if it is removed. Chrome and Edge then say \"Managed by your organization\": that is how the install is forced.",
-                 button: ("Browsers", { model.section = .protection; model.protectionPage = .browsers }))
-            item("Let Focus Filter Suite cover parts of apps", done: model.accessibilityOK,
-                 help: "Needs the Accessibility permission. Skip it if you will never use covers.",
-                 button: ("Allow...", { AX.openSettings() }))
-            item("Pick a partner", done: false,
-                 help: "Someone you trust sets a password you don't know. Loosening then needs your wait and their password.",
-                 button: ("Set up", { model.section = .protection; model.protectionPage = .partner }))
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.accent.opacity(0.08))
-        .cornerRadius(Theme.cardRadius)
+    private var checksPass: Bool {
+        GuidedSetup.checksPass(HealthChecks.rows(status: model.status, health: model.health, accessibility: model.accessibilityOK,
+                                                 extensionsConfigured: !model.saved.protectedExtensions.isEmpty))
     }
 
-    private func item(_ title: String, done: Bool, help: String, button: (String, () -> Void)?) -> some View {
+    private var steps: [GuidedSetup.Step] {
+        GuidedSetup.steps(named: sync.info?.deviceName != nil, checksPass: checksPass, syncOn: sync.info?.enabled ?? false,
+                          hasRule: SetupSteps.hasRule(model), partnerSet: partnerSet)
+    }
+
+    var body: some View {
+        let steps = self.steps
+        if !GuidedSetup.finished(steps) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Set up").font(Theme.headline)
+                    Spacer()
+                    Button("Hide") { hide() }.buttonStyle(.link)
+                }
+                HelpText("Five steps, the same on your phone and in your browser. Stricter is instant; loosening waits out a delay you choose.")
+                ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
+                    stepRow(index + 1, step)
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.accent.opacity(0.08))
+            .cornerRadius(Theme.cardRadius)
+            .onAppear {
+                sync.start(model.daemon)
+                if name.isEmpty { name = Host.current().localizedName ?? "" }
+                model.daemon.request("partnerInfo", as: PartnerInfo.self) { result in
+                    DispatchQueue.main.async { if case .success(let info) = result { partnerSet = info.isSet } }
+                }
+            }
+            .onDisappear { sync.stop() }
+        }
+    }
+
+    @ViewBuilder private func stepRow(_ number: Int, _ step: GuidedSetup.Step) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: done ? "checkmark.circle.fill" : "circle").foregroundColor(done ? Theme.green : Theme.muted)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).fontWeight(.medium)
-                HelpText(help)
+            Image(systemName: step.done ? "checkmark.circle.fill" : "\(number).circle")
+                .foregroundColor(step.done ? Theme.green : Theme.muted)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(step.title).fontWeight(.medium)
+                switch step.id {
+                case "name":
+                    if !step.done {
+                        HStack {
+                            TextField("This Mac's name", text: $name).frame(maxWidth: 240)
+                                .accessibilityLabel("This Mac's name")
+                            Button("Save") {
+                                model.daemon.command("setDeviceName", body: ["name": name]) { result in
+                                    DispatchQueue.main.async {
+                                        if case .failure(let error) = result { nameMessage = String(describing: error) } else { nameMessage = "" }
+                                        sync.load(model.daemon)
+                                    }
+                                }
+                            }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                        }
+                        if !nameMessage.isEmpty { Text(nameMessage).font(Theme.caption).foregroundColor(Theme.orange) }
+                    } else if let named = sync.info?.deviceName {
+                        Text(named).font(Theme.caption).foregroundColor(Theme.muted)
+                    }
+                case "checks":
+                    HelpText(step.done ? "Everything that has to work does." : "Something needs fixing before blocking can be trusted.")
+                case "sync":
+                    HelpText("Connect your phone and browsers through a private gist, so locks and rules reach every device.")
+                case "rule":
+                    HelpText("Pick a website or app to block. Blocked apps are quit after three seconds, so save your work first.")
+                default:
+                    HelpText("Someone you trust approves loosening, with a password or a code from their authenticator.")
+                }
             }
             Spacer()
-            if let button = button, !done { Button(button.0, action: button.1).controlSize(.small).fixedSize() }
+            if !step.done, let button = button(step.id) {
+                Button(button.0, action: button.1).controlSize(.small).fixedSize()
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Step \(number), \(step.title), \(step.done ? "done" : "not done")")
+    }
+
+    private func button(_ id: String) -> (String, () -> Void)? {
+        switch id {
+        case "checks": return ("Checks", { model.section = .protection; model.protectionPage = .checks })
+        case "sync": return ("Set up sync", { model.section = .settings; model.settingsPage = .sync })
+        case "rule": return ("Add rule", { model.section = .rules; model.showNewRule = true })
+        case "partner": return ("Partner", { model.section = .protection; model.protectionPage = .partner })
+        default: return nil
         }
     }
 }

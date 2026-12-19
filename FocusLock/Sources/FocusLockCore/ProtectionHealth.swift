@@ -184,3 +184,41 @@ public enum HealthChecks {
         return rows
     }
 }
+
+/// SUITE-SPEC.md §10: the same five setup steps on every device, in this order and with these names.
+public enum GuidedSetup {
+    public struct Step: Equatable, Identifiable {
+        public var id: String
+        public var title: String
+        public var optional: Bool
+        public var done: Bool
+    }
+
+    public static let titles = ["Name this device", "Protection checks", "Sync (optional)", "First rule", "Partner (optional)"]
+
+    public static func steps(named: Bool, checksPass: Bool, syncOn: Bool, hasRule: Bool, partnerSet: Bool) -> [Step] {
+        [Step(id: "name", title: titles[0], optional: false, done: named),
+         Step(id: "checks", title: titles[1], optional: false, done: checksPass),
+         Step(id: "sync", title: titles[2], optional: true, done: syncOn),
+         Step(id: "rule", title: titles[3], optional: false, done: hasRule),
+         Step(id: "partner", title: titles[4], optional: true, done: partnerSet)]
+    }
+
+    /// Setup is finished when every step that isn't optional is done.
+    public static func finished(_ steps: [Step]) -> Bool { steps.allSatisfy { $0.optional || $0.done } }
+
+    /// The protection checks pass when none of them is a problem (warnings are fine).
+    public static func checksPass(_ rows: [HealthRow]) -> Bool { !rows.isEmpty && !rows.contains { $0.level == .problem } }
+}
+
+/// A device's protection health as its device file says (`protection`: ok, warn or off), for Today.
+public enum DeviceHealth {
+    public static func label(_ protection: String) -> String {
+        switch protection {
+        case "ok": return "Protection fine"
+        case "warn": return "Protection needs a look"
+        case "off": return "Protection off"
+        default: return "Protection unknown"
+        }
+    }
+}

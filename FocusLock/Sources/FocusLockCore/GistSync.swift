@@ -188,6 +188,8 @@ public struct SyncState: Codable, Equatable {
     /// The device file last written, without its time, and when.
     public var lastDevice: DeviceRecord?
     public var lastDeviceWrite: Date?
+    /// The name chosen in guided setup ("Name this device"); nil = the Mac's own name.
+    public var deviceName: String?
     /// Other devices' partner requests from the last read of requests.json (SUITE-SPEC.md §10).
     public var remoteRequests: [PartnerRequest]?
     /// This Mac's request ids as last written to requests.json.
@@ -209,6 +211,8 @@ public struct SyncInfo: Codable, Equatable {
     /// The daemon's trusted time, to work out "last seen".
     public var now: Date
     public var disablePending: Bool
+    /// The name chosen for this Mac in guided setup (nil = not named yet).
+    public var deviceName: String?
 
     public init(enabled: Bool, hasCredentials: Bool, gistID: String?, deviceID: String?, lastSync: Date?, lastError: String?,
                 devices: [DeviceRecord], now: Date, disablePending: Bool) {

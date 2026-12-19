@@ -222,6 +222,14 @@ struct DeviceRow: View {
 
     private var icon: String { SuiteIconName.device(device.kind) }
 
+    private var healthColor: Color {
+        switch device.protection {
+        case "ok": return Theme.green
+        case "off": return Theme.red
+        default: return Theme.orange
+        }
+    }
+
     private var state: (String, Color) {
         if device.locked {
             let until = SuiteTime.date(device.lockUntil).map { " until " + clock($0) } ?? ""
@@ -238,12 +246,19 @@ struct DeviceRow: View {
             SuiteIconView(name: icon, size: 18, label: device.kind).frame(width: 20).foregroundColor(stale ? Theme.muted : Theme.text)
             VStack(alignment: .leading, spacing: 1) {
                 Text(device.name + (isThisMac ? " (this Mac)" : "")).fontWeight(.medium).lineLimit(1)
-                Text(device.app).font(Theme.caption).foregroundColor(Theme.muted).lineLimit(1)
+                HStack(spacing: 6) {
+                    // Each device's protection health, from its device file (SUITE-SPEC.md §10).
+                    Circle().fill(stale ? Theme.muted : healthColor).frame(width: 7, height: 7).accessibilityHidden(true)
+                    Text(DeviceHealth.label(device.protection)).font(Theme.caption).foregroundColor(stale ? Theme.muted : healthColor).lineLimit(1)
+                    Text(device.app).font(Theme.caption).foregroundColor(Theme.muted).lineLimit(1)
+                }
             }
             Spacer(minLength: 8)
             Text(state.0).foregroundColor(stale ? Theme.muted : state.1).lineLimit(1).fixedSize()
             Text(lastSeen).font(Theme.caption).foregroundColor(Theme.muted).frame(minWidth: 110, alignment: .trailing).fixedSize()
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(device.name)\(isThisMac ? ", this Mac" : ""): \(state.0). \(DeviceHealth.label(device.protection)). \(lastSeen)")
     }
 
     private var lastSeen: String {

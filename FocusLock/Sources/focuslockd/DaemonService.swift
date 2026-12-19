@@ -305,6 +305,9 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockXPC {
                 guard let sync = sync else { throw EngineError.badRule("Sync isn't available.") }
                 if let problem = sync.configure(token: text("token"), gist: text("gist")) { throw EngineError.badRule(problem) }
                 reply(encode(sync.info()), nil)
+            case "setDeviceName":
+                try engine.setDeviceName(text("name"))
+                reply(done, nil)
             case "disableSync":
                 try engine.requestDisableSync()
                 reply(done, nil)

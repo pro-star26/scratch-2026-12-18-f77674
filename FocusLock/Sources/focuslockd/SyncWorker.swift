@@ -77,6 +77,9 @@ final class SyncWorker {
         (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? Host.current().localizedName ?? "Mac"
     }
 
+    /// The name chosen in guided setup, or the Mac's own.
+    func deviceName() -> String { engine.chosenDeviceName ?? Self.computerName() }
+
     /// ok, warn or off, for the device file.
     func protectionLevel() -> String {
         let status = engine.status()
@@ -93,7 +96,7 @@ final class SyncWorker {
         }
         guard Date() >= nextTry else { return }
         let due = Date().timeIntervalSince(lastFull) >= Self.fullInterval
-        guard due || engine.deviceChanged(name: Self.computerName(), protection: protectionLevel()) else { return }
+        guard due || engine.deviceChanged(name: deviceName(), protection: protectionLevel()) else { return }
         _ = runNow()
     }
 
@@ -108,7 +111,7 @@ final class SyncWorker {
         let client = GistClient(token: credentials.token, gistID: credentials.gistID)
         do {
             let files = try client.read()
-            let out = engine.applyGist(files, deviceName: Self.computerName(), protection: protectionLevel(), force: force)
+            let out = engine.applyGist(files, deviceName: deviceName(), protection: protectionLevel(), force: force)
             try client.write(out)
             lastFull = Date()
             failures = 0

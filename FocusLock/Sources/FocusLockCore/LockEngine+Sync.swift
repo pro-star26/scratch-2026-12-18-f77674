@@ -57,11 +57,28 @@ extension LockEngine {
         withLock {
             advanceLocked()
             let sync = state.sync ?? SyncState()
-            return SyncInfo(enabled: sync.enabled, hasCredentials: hasCredentials, gistID: gistID, deviceID: sync.deviceID,
-                            lastSync: sync.lastSync, lastError: sync.lastError, devices: sync.devices ?? [], now: clock.now(),
-                            disablePending: (state.queued ?? []).contains { $0.action == .disableSync })
+            var info = SyncInfo(enabled: sync.enabled, hasCredentials: hasCredentials, gistID: gistID, deviceID: sync.deviceID,
+                                lastSync: sync.lastSync, lastError: sync.lastError, devices: sync.devices ?? [], now: clock.now(),
+                                disablePending: (state.queued ?? []).contains { $0.action == .disableSync })
+            info.deviceName = sync.deviceName
+            return info
         }
     }
+
+    /// "Name this device" (guided setup): the name other devices see. Only a label, so it changes at once.
+    public func setDeviceName(_ name: String) throws {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...40).contains(clean.count) else { throw EngineError.badRule("Give this Mac a name of 1 to 40 characters.") }
+        withLock {
+            var sync = state.sync ?? SyncState()
+            sync.deviceName = clean
+            state.sync = sync
+            persistLocked(force: true)
+        }
+    }
+
+    /// The chosen name, if any.
+    public var chosenDeviceName: String? { withLock { state.sync?.deviceName } }
 
     public func recordSyncError(_ message: String?) {
         withLock {

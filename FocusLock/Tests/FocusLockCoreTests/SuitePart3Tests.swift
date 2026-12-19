@@ -301,4 +301,24 @@ final class SuitePart3Tests: XCTestCase {
         let info = String(decoding: try JSONEncoder().encode(r.engine.partnerInfo()), as: UTF8.self)
         XCTAssertFalse(info.contains(key))
     }
+
+    // MARK: Guided setup and device health
+
+    func testGuidedSetupHasTheSpecsFiveSteps() throws {
+        let steps = GuidedSetup.steps(named: true, checksPass: true, syncOn: false, hasRule: true, partnerSet: false)
+        XCTAssertEqual(steps.map { $0.title }, ["Name this device", "Protection checks", "Sync (optional)", "First rule", "Partner (optional)"])
+        XCTAssertTrue(GuidedSetup.finished(steps))           // the optional ones can wait
+        XCTAssertFalse(GuidedSetup.finished(GuidedSetup.steps(named: false, checksPass: true, syncOn: true, hasRule: true, partnerSet: true)))
+        XCTAssertFalse(GuidedSetup.checksPass([HealthRow(id: "x", title: "x", detail: "", level: .problem)]))
+        XCTAssertTrue(GuidedSetup.checksPass([HealthRow(id: "x", title: "x", detail: "", level: .warning)]))
+        XCTAssertEqual(DeviceHealth.label("warn"), "Protection needs a look")
+        // The chosen name goes into the device file.
+        let r = try Rig(delay: 600)
+        r.engine.resyncClock()
+        r.engine.enableSync()
+        XCTAssertThrowsError(try r.engine.setDeviceName("  "))
+        try r.engine.setDeviceName("Study Mac")
+        XCTAssertEqual(r.engine.chosenDeviceName, "Study Mac")
+        XCTAssertEqual(r.engine.syncInfo(hasCredentials: true, gistID: "g").deviceName, "Study Mac")
+    }
 }
