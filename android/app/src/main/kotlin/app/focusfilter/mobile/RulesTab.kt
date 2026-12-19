@@ -40,10 +40,10 @@ import app.focusfilter.core.*
 
 internal fun MainActivity.askNotificationAccess() {
     AlertDialog.Builder(this, dialogTheme)
-        .setTitle("Allow Notification access")
-        .setMessage("Android shows which apps are playing music or video only to apps with Notification access. Focus Filter Suite uses it for that and nothing else: it never reads or stores a notification. On the next screen, find Focus Filter Suite and switch it on.")
+        .setTitle(getString(R.string.ui_allow_notification_access))
+        .setMessage(getString(R.string.ui_android_shows_which_apps_are_playing))
         .setPositiveButton("Open settings") { _, _ -> try { startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } catch (e: Exception) { toast("Couldn't open it. Look for Notification access in Settings.") } }
-        .setNegativeButton("Close", null)
+        .setNegativeButton(getString(R.string.ui_close), null)
         .display()
 }
 
@@ -53,18 +53,18 @@ internal fun MainActivity.pageCommands(s: Settings) {
     val sessions = RuleEffects.rulesOf(s.rules).filter { it.action == "session" }
     section("sessions") {
         run {
-            header("Focus sessions", "＋ New", cBlue) { newSession(s) }
+            header(getString(R.string.ui_focus_sessions), getString(R.string.ui_new), cBlue) { newSession(s) }
             val rc = card()
-            if (sessions.isEmpty()) rc.add(emptyRow("No focus sessions yet.", "New session") { newSession(s) })
+            if (sessions.isEmpty()) rc.add(emptyRow(getString(R.string.ui_no_focus_sessions_yet), getString(R.string.ui_new_session)) { newSession(s) })
             for (sr in sessions) {
                 val run = s.sessions[sr.name]
                 if (run != null && run.endAt > now)
-                    rc.add(valueRow(sr.name ?: "Session", "Until " + SleepSchedule.formatClock(run.endAt, now) + (if (run.strict) (if (run.breakUntil > now) " · on break" else if (sr.breakMin > 0) " · strict · tap for a break" else " · strict") else " · tap to end early"), cOrange) {
+                    rc.add(valueRow(sr.name ?: getString(R.string.ui_session), getString(R.string.ui_until) + SleepSchedule.formatClock(run.endAt, now) + (if (run.strict) (if (run.breakUntil > now) getString(R.string.ui_on_break) else if (sr.breakMin > 0) getString(R.string.ui_strict_tap_for_a_break) else getString(R.string.ui_strict)) else getString(R.string.ui_tap_to_end_early)), cOrange) {
                         if (run.strict && sr.breakMin > 0 && run.breakUntil <= now) confirm("Take a break?", "${sr.breakMin} minutes with this session's blocks off, once a day. The strict lock on loosening stays on. Be sure: it can't be cut short.", "Take the break") { go(Change.sessionBreak(sr.name!!)) }
-                        else if (run.strict) toast("This session is strict: it can't be ended early.")
+                        else if (run.strict) toast(getString(R.string.ui_this_session_is_strict_it_can))
                         else confirm("End \"${sr.name}\" early?", "Ending early loosens things, so it waits for the delay.", "End early") { go(Change.sessionStop(sr.name!!)) }
                     })
-                else rc.add(valueRow(sr.name ?: "Session", "Start · ${sr.minutes} min" + (if (sr.strict) " · strict" else ""), cBlue) { sessionMenu(sr.name!!, sr.minutes, sr.strict, sr.text) })
+                else rc.add(valueRow(sr.name ?: getString(R.string.ui_session), getString(R.string.ui_start_min, (sr.minutes)) + (if (sr.strict) getString(R.string.ui_strict) else ""), cBlue) { sessionMenu(sr.name!!, sr.minutes, sr.strict, sr.text) })
             }
         }
     }
@@ -82,14 +82,14 @@ internal fun MainActivity.pageCommands(s: Settings) {
         }
     }
     section("rules") {
-        header("On · ${active.size}", "Edit as text", cBlue) { editRules(s) }
+        header(getString(R.string.ui_on_2, (active.size)), getString(R.string.ui_edit_as_text), cBlue) { editRules(s) }
         val ruleCard = card()
-        if (active.isEmpty()) ruleCard.add(emptyRow("No rules yet.", "Add rule") { showRuleBuilder() })
+        if (active.isEmpty()) ruleCard.add(emptyRow(getString(R.string.ui_no_rules_yet), getString(R.string.ui_add_rule)) { showRuleBuilder() })
         for (li in active) ruleCard.add(ruleRow(li.line, li.line, false))
     }
     section("paused") {
         if (paused.isNotEmpty()) {
-            header("Paused · ${paused.size}")
+            header(getString(R.string.ui_paused, (paused.size)))
             val pc = card()
             for ((li, inner) in paused) pc.add(ruleRow(li.line, inner, true))
         }
@@ -98,13 +98,13 @@ internal fun MainActivity.pageCommands(s: Settings) {
     section("foreign") {
         val other = try { GistSync.foreignLines(this) } catch (e: Throwable) { emptyList() }
         if (other.isNotEmpty()) {
-            header("Not on this device · ${other.size}", help = "not-here")
+            header(getString(R.string.ui_not_on_this_device, (other.size)), help = "not-here")
             val fc = card()
-            for (l in other) fc.add(itemRow(l, "Not on this device", "", cSecondary) {})
+            for (l in other) fc.add(itemRow(l, getString(R.string.ui_not_on_this_device_2), "", cSecondary) {})
         }
     }
-    footer("Swipe right to pause, left to remove.")
-    dock("＋  New rule", { showRuleBuilder() }, "Tools") { showTools(s) }
+    footer(getString(R.string.ui_swipe_right_to_pause_left_to))
+    dock(getString(R.string.ui_new_rule), { showRuleBuilder() }, getString(R.string.ui_tools)) { showTools(s) }
 }
 
 /** What a command is doing at this moment. Red is used only when it is blocking right now. */
@@ -132,8 +132,8 @@ internal fun MainActivity.commandState(s: Settings, command: String): Pair<Strin
         }
         "pause" -> "On open" to cSecondary
         "session" -> if (s.sessions[r.name]?.let { it.endAt > now } == true) "Running" to cBlue else "Ready" to cSecondary
-        "allow" -> (if (holds) "Allowing" else "Not now") to cSecondary
-        else -> (if (holds) "On" else "Not now") to cSecondary
+        "allow" -> (if (holds) getString(R.string.ui_allowing) else getString(R.string.ui_not_now)) to cSecondary
+        else -> (if (holds) getString(R.string.ui_on) else getString(R.string.ui_not_now)) to cSecondary
     }
 }
 
@@ -141,16 +141,16 @@ internal fun MainActivity.commandState(s: Settings, command: String): Pair<Strin
 internal fun MainActivity.downtimeSubtitle(s: Settings, now: Long): String {
     val st = SleepSchedule.status(s.schedules, now)
     if (st.active) return if (st.indefinite || st.until == null) "Downtime is on" else "Downtime is on until " + SleepSchedule.formatClock(st.until!!, now)
-    val ms = SleepSchedule.msUntilNextChange(s.schedules, now) ?: return "No downtime scheduled"
-    return "Next downtime " + SleepSchedule.formatClock(now + ms, now)
+    val ms = SleepSchedule.msUntilNextChange(s.schedules, now) ?: return getString(R.string.ui_no_downtime_scheduled)
+    return getString(R.string.ui_next_downtime) + SleepSchedule.formatClock(now + ms, now)
 }
 
 internal fun MainActivity.pageDowntime(s: Settings) {
     val now = Clock.now()
     section("schedule") {
         val weekly = s.schedules.mapNotNull { e -> if (SleepSchedule.isOneOff(e)) null else SleepSchedule.parseEntry(e)?.let { e to it } }
-        header("Schedule", "Edit", cBlue) { open("schedule") }
-        if (weekly.isEmpty()) card().add(emptyRow("No downtime yet.", "Add downtime") { open("schedule") })
+        header(getString(R.string.ui_schedule), getString(R.string.ui_edit), cBlue) { open("schedule") }
+        if (weekly.isEmpty()) card().add(emptyRow(getString(R.string.ui_no_downtime_yet), getString(R.string.ui_add_downtime)) { open("schedule") })
         for ((raw, _) in weekly) {
             val f = raw.split("|")
             val times = f.filter { it.contains(":") }.mapNotNull { SleepSchedule.parseHM(it) }
@@ -171,24 +171,24 @@ internal fun MainActivity.pageDowntime(s: Settings) {
     }
 
     fun names(pkgs: List<String>): String = present(pkgs).mapNotNull { appLabel(it) }.sorted().let { n ->
-        if (n.isEmpty()) "Nothing" else n.take(3).joinToString(", ") + (if (n.size > 3) "…" else "") }
+        if (n.isEmpty()) getString(R.string.ui_nothing) else n.take(3).joinToString(", ") + (if (n.size > 3) "…" else "") }
     section("open") {
-        header("What stays open")
+        header(getString(R.string.ui_what_stays_open))
         val st = card()
-        st.add(iconRow(R.drawable.ic_r_app, "Allowed on schedule", names(s.allowedPackages), "${present(s.allowedPackages).size}") { open("allow_sched") })
+        st.add(iconRow(R.drawable.ic_r_app, getString(R.string.ui_allowed_on_schedule), names(s.allowedPackages), "${present(s.allowedPackages).size}") { open("allow_sched") })
     }
 
     section("while") {
-        header("While it runs")
+        header(getString(R.string.ui_while_it_runs))
         val wc = card()
         val dims = listOf(Features.DIM_BRIGHT, Features.DIM_EXTRA, Features.DIM_NIGHT, Features.MONO_SCHEDULED).count { s.isOn(it) }
-        wc.add(iconRow(R.drawable.ic_r_eye, "Screen", "Dim, night light, black and white", if (dims > 0) "On" else "Off", if (dims > 0) cGreen else cSecondary) { open("dim") })
+        wc.add(iconRow(R.drawable.ic_r_eye, getString(R.string.ui_screen), getString(R.string.ui_dim_night_light_black_and_white), if (dims > 0) getString(R.string.ui_on) else getString(R.string.ui_off), if (dims > 0) cGreen else cSecondary) { open("dim") })
         val wd = Options.value(s, Options.WD_MIN)
-        wc.add(iconRow(R.drawable.ic_r_moon, "Wind-down", "Before downtime starts", if (wd > 0) "$wd m" else "Off") { open("winddown") })
+        wc.add(iconRow(R.drawable.ic_r_moon, "Wind-down", getString(R.string.ui_before_downtime_starts), if (wd > 0) "$wd m" else getString(R.string.ui_off)) { open("winddown") })
         val mediaOn = s.isOn(Features.PAUSE_MEDIA) || s.isOn(Features.MEDIA_ENFORCE)
-        wc.add(iconRow(R.drawable.ic_r_music, "Music and video", "Pause other apps", if (mediaOn) "On" else "Off", if (mediaOn) cGreen else cSecondary) { open("media") })
+        wc.add(iconRow(R.drawable.ic_r_music, getString(R.string.ui_music_and_video), getString(R.string.ui_pause_other_apps), if (mediaOn) getString(R.string.ui_on) else getString(R.string.ui_off), if (mediaOn) cGreen else cSecondary) { open("media") })
     }
-    dock("Downtime schedules", { open("schedule") })
+    dock(getString(R.string.ui_downtime_schedules), { open("schedule") })
 }
 
 // ---------------------------------------------------------------- Rules: Apps
@@ -196,37 +196,37 @@ internal fun MainActivity.pageApps(s: Settings) {
     val on = s.isOn(Features.AI)
     section("review") {
         statusCard(
-            if (!on) "App review is off" else if (!s.aiReady) "App review needs a key" else "App review is on",
-            if (!on) "Tap to turn it on" else if (!s.aiReady) "New apps stay blocked until you add one" else AppReviewer.status(this),
-            if (on && s.aiReady) cGreen else cOrange, "Open") { open("review") }
+            if (!on) getString(R.string.ui_app_review_is_off) else if (!s.aiReady) getString(R.string.ui_app_review_needs_a_key) else getString(R.string.ui_app_review_is_on),
+            if (!on) getString(R.string.ui_tap_to_turn_it_on) else if (!s.aiReady) getString(R.string.ui_new_apps_stay_blocked_until_you) else AppReviewer.status(this),
+            if (on && s.aiReady) cGreen else cOrange, getString(R.string.ui_open)) { open("review") }
     }
     section("blocked") {
-        header("Blocked")
+        header(getString(R.string.ui_blocked_2))
         val b = card()
-        b.add(iconRow(R.drawable.ic_r_spark, "By AI", value = "${present(s.aiBlocked).size}", tint = cRed) { open("blocked_ai") })
-        b.add(iconRow(R.drawable.ic_r_person, "By you", value = "${s.userBlocked.size}", tint = cRed) { open("blocked_you") })
+        b.add(iconRow(R.drawable.ic_r_spark, getString(R.string.ui_by_ai), value = "${present(s.aiBlocked).size}", tint = cRed) { open("blocked_ai") })
+        b.add(iconRow(R.drawable.ic_r_person, getString(R.string.ui_by_you), value = "${s.userBlocked.size}", tint = cRed) { open("blocked_you") })
     }
     section("approved") {
-        header("Approved")
+        header(getString(R.string.ui_approved_2))
         val a = card()
-        a.add(iconRow(R.drawable.ic_r_spark, "By AI", value = "${s.aiOk.size}", tint = cGreen) { open("ok_ai") })
-        a.add(iconRow(R.drawable.ic_r_person, "By you", value = "${present(s.aiManual).size}", tint = cGreen) { open("ok_you") })
+        a.add(iconRow(R.drawable.ic_r_spark, getString(R.string.ui_by_ai), value = "${s.aiOk.size}", tint = cGreen) { open("ok_ai") })
+        a.add(iconRow(R.drawable.ic_r_person, getString(R.string.ui_by_you), value = "${present(s.aiManual).size}", tint = cGreen) { open("ok_you") })
     }
     section("setup") {
-        header("Set up")
+        header(getString(R.string.ui_set_up))
         val u = card()
-        u.add(iconRow(R.drawable.ic_nav_rules, "What to block", "Your categories in plain words") { askAiRules(s) })
-        u.add(iconRow(R.drawable.ic_r_key, "AI model and key", "Also in Settings") { open("ai") })
+        u.add(iconRow(R.drawable.ic_nav_rules, getString(R.string.ui_what_to_block), getString(R.string.ui_your_categories_in_plain_words)) { askAiRules(s) })
+        u.add(iconRow(R.drawable.ic_r_key, getString(R.string.ui_ai_model_and_key), getString(R.string.ui_also_in_settings)) { open("ai") })
     }
-    dock("Check apps now", {
+    dock(getString(R.string.ui_check_apps_now), {
         val cats = RuleEffects.categories(s.rules).isNotEmpty()
         when {
-            !s.aiReady -> toast("Add your API key (or a model on this phone) first")
-            !on && !cats -> toast("Switch App review on first")
+            !s.aiReady -> toast(getString(R.string.ui_add_your_api_key_or_a))
+            !on && !cats -> toast(getString(R.string.ui_switch_app_review_on_first))
             else -> {
                 if (on) AppReviewer.reviewAsync(this, null, force = true)
                 if (cats) AppReviewer.tagAsync(this, null, force = true)
-                toast("Checking in the background.")
+                toast(getString(R.string.ui_checking_in_the_background))
                 handlerPost(3000) { render() }; handlerPost(8000) { render() }
             }
         }
@@ -235,19 +235,19 @@ internal fun MainActivity.pageApps(s: Settings) {
 
 internal fun MainActivity.screenSchedule(s: Settings) {
     val now = Clock.now()
-    header("Schedules")
+    header(getString(R.string.ui_schedules))
     val sched = card()
-    if (s.schedules.isEmpty()) sched.add(emptyRow("No downtime yet. Pick days and times below."))
+    if (s.schedules.isEmpty()) sched.add(emptyRow(getString(R.string.ui_no_downtime_yet_pick_days_and)))
     for (e in s.schedules) {
         val wait = pendingFor(s, Change.SCHED_REMOVE, e)
-        sched.add(itemRow(SleepSchedule.describe(e, now), wait?.let { "Removing · ${dueText(s, it)}" },
+        sched.add(itemRow(SleepSchedule.describe(e, now), wait?.let { getString(R.string.ui_removing, (dueText(s, it))) },
             if (wait != null) "Cancel" else "Remove", if (wait != null) cBlue else cRed, cOrange) {
             if (wait != null) keep(wait) else go(Change.removeSchedule(e))
         })
     }
-    footer("During downtime every app is blocked except the ones under What stays open.")
+    footer(getString(R.string.ui_during_downtime_every_app_is_blocked))
 
-    header("Add a schedule")
+    header(getString(R.string.ui_add_a_schedule))
     val form = card()
     val names = listOf("S", "M", "T", "W", "T", "F", "S")
     val days = rowShell().apply { setPadding(dp(10), dp(10), dp(10), dp(10)) }
@@ -266,9 +266,9 @@ internal fun MainActivity.screenSchedule(s: Settings) {
         })
     }
     form.add(days)
-    form.add(valueRow("Starts", formStart, cBlue) { pickTime(formStart) { formStart = it; render() } })
-    form.add(valueRow("Ends", formEnd, cBlue) { pickTime(formEnd) { formEnd = it; render() } })
-    form.add(actionRow("Add schedule", enabled = formDays.isNotEmpty()) {
+    form.add(valueRow(getString(R.string.ui_starts), formStart, cBlue) { pickTime(formStart) { formStart = it; render() } })
+    form.add(valueRow(getString(R.string.ui_ends), formEnd, cBlue) { pickTime(formEnd) { formEnd = it; render() } })
+    form.add(actionRow(getString(R.string.ui_add_schedule), enabled = formDays.isNotEmpty()) {
         val entry = SleepSchedule.makeRecurring(formDays, formStart, formEnd)
         if (entry == null) toast("Pick at least one day, and different start and end times")
         else {
@@ -277,22 +277,22 @@ internal fun MainActivity.screenSchedule(s: Settings) {
             report(o)
         }
     })
-    footer(if (formDays.isEmpty()) "Tap the days this schedule should repeat on." else "Ends earlier than it starts means it runs overnight.")
+    footer(if (formDays.isEmpty()) getString(R.string.ui_tap_the_days_this_schedule_should) else getString(R.string.ui_ends_earlier_than_it_starts_means))
 
     val schedDelay = card().also { (it.layoutParams as LinearLayout.LayoutParams).topMargin = dp(16) }
-    schedDelay.add(delayRow(s, Groups.SLEEP, "Delay for removing or allowing (scheduled downtime)"))
+    schedDelay.add(delayRow(s, Groups.SLEEP, getString(R.string.ui_delay_for_removing_or_allowing_scheduled)))
 
 }
 
 internal fun MainActivity.screenAllowSchedule(s: Settings) {
     val now = Clock.now()
-    header("Allowed during scheduled downtime")
-    appChips(s.allowedPackages, "Allow an app",
+    header(getString(R.string.ui_allowed_during_scheduled_downtime))
+    appChips(s.allowedPackages, getString(R.string.ui_allow_an_app),
         { pkg, name -> confirm("Stop allowing $name?", "It will be blocked during scheduled downtime.", "Remove") { go(Change.disallow(pkg)) } },
         { pickApp(s) })
     help("allowed-apps")
     val d = card()
-    d.add(delayRow(s, Groups.SLEEP, "Delay for removing or allowing"))
+    d.add(delayRow(s, Groups.SLEEP, getString(R.string.ui_delay_for_removing_or_allowing)))
 }
 
 internal fun MainActivity.screenDim(s: Settings) {
@@ -302,41 +302,41 @@ internal fun MainActivity.screenDim(s: Settings) {
     val nOk = MediaEnforcer.hasAccess(this)
     // What is set up, at a glance; each pill opens the fix when something is missing.
     chipCard(listOf<Triple<String, Int, () -> Unit>>(
-        Triple((if (bOk) "✓ " else "! ") + "Brightness", if (bOk) cGreen else cOrange, {
+        Triple((if (bOk) "✓ " else "! ") + getString(R.string.ui_brightness), if (bOk) cGreen else cOrange, {
             if (bOk) toast("Brightness control is allowed.") else startActivity(Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:$packageName")))
         }),
-        Triple((if (xOk) "✓ " else "! ") + "Extra dim, Night light, B&W", if (xOk) cGreen else cOrange, {
-            if (xOk) toast("Already allowed.") else AlertDialog.Builder(this, dialogTheme)
-                .setTitle("Allow Extra dim, Night light and black and white")
-                .setMessage("Android only lets an app switch these on after a one-time grant from a computer. With the phone connected by USB and USB debugging on, run:\n\n${DisplayDim.GRANT_COMMAND}\n\nBrightness works without this.")
-                .setPositiveButton("Copy command") { _, _ ->
+        Triple((if (xOk) "✓ " else "! ") + getString(R.string.ui_extra_dim_night_light_b_w), if (xOk) cGreen else cOrange, {
+            if (xOk) toast(getString(R.string.ui_already_allowed)) else AlertDialog.Builder(this, dialogTheme)
+                .setTitle(getString(R.string.ui_allow_extra_dim_night_light_and))
+                .setMessage(getString(R.string.ui_android_only_lets_an_app_switch, (DisplayDim.GRANT_COMMAND)))
+                .setPositiveButton(getString(R.string.ui_copy_command)) { _, _ ->
                     (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("command", DisplayDim.GRANT_COMMAND))
-                    toast("Copied")
+                    toast(getString(R.string.ui_copied_2))
                 }
-                .setNegativeButton("Close", null)
+                .setNegativeButton(getString(R.string.ui_close), null)
                 .display()
             Unit
         }),
-        Triple((if (nOk) "✓ " else "! ") + "Notification access", if (nOk) cGreen else cOrange, {
-            if (nOk) toast("Already allowed.") else askNotificationAccess()
+        Triple((if (nOk) "✓ " else "! ") + getString(R.string.ui_notification_access), if (nOk) cGreen else cOrange, {
+            if (nOk) toast(getString(R.string.ui_already_allowed)) else askNotificationAccess()
         })
     ))
-    footer("✓ means allowed. Tap a pill marked ! to set it up.")
+    footer(getString(R.string.ui_means_allowed_tap_a_pill_marked))
 
     val dimCard = card().also { (it.layoutParams as LinearLayout.LayoutParams).topMargin = dp(16) }
-    dimCard.add(toggleRow(s, Features.DIM_BRIGHT, "Sets the brightness to the level below while downtime is on, then puts it back."))
+    dimCard.add(toggleRow(s, Features.DIM_BRIGHT, getString(R.string.ui_sets_the_brightness_to_the_level)))
     dimCard.add(optionRow(s, Options.DT_BRIGHT))
     dimCard.add(rowShell().apply {
         addView(grow(label(
-            if (!bOk) "Brightness needs \"Modify system settings\": tap the Brightness pill above to allow it."
-            else (DisplayDim.brightNote(this@screenDim)?.let { "Last change: $it" } ?: "Nothing changed yet. It applies when downtime starts."), 14f, if (bOk) cSecondary else cOrange)))
+            if (!bOk) getString(R.string.ui_brightness_needs_modify_system_settings_tap)
+            else (DisplayDim.brightNote(this@screenDim)?.let { getString(R.string.ui_last_change, it) } ?: getString(R.string.ui_nothing_changed_yet_it_applies_when)), 14f, if (bOk) cSecondary else cOrange)))
     })
-    dimCard.add(toggleRow(s, Features.DIM_EXTRA, "Pixel's Extra dim, at full strength."))
-    dimCard.add(toggleRow(s, Features.DIM_NIGHT, "Warm, low-blue Night light."))
-    dimCard.add(toggleRow(s, Features.MONO_SCHEDULED, "Grayscale during scheduled downtime."))
-    dimCard.add(rowShell().apply { addView(grow(label("Right now: " + DisplayDim.status(this@screenDim), 14f, cSecondary))) })
-    dimCard.add(actionRow("Try the three dim options for 6 seconds") {
-        if (!xOk && !bOk) toast("Allow brightness or the one-time setup first") else {
+    dimCard.add(toggleRow(s, Features.DIM_EXTRA, getString(R.string.ui_pixel_s_extra_dim_at_full)))
+    dimCard.add(toggleRow(s, Features.DIM_NIGHT, getString(R.string.ui_warm_low_blue_night_light)))
+    dimCard.add(toggleRow(s, Features.MONO_SCHEDULED, getString(R.string.ui_grayscale_during_scheduled_downtime)))
+    dimCard.add(rowShell().apply { addView(grow(label(getString(R.string.ui_right_now_2) + DisplayDim.status(this@screenDim), 14f, cSecondary))) })
+    dimCard.add(actionRow(getString(R.string.ui_try_the_three_dim_options_for)) {
+        if (!xOk && !bOk) toast(getString(R.string.ui_allow_brightness_or_the_one_time)) else {
             val r = DisplayDim.test(this)
             toast("Now: $r")
             handlerPost(6_500L) { render() }
@@ -344,7 +344,7 @@ internal fun MainActivity.screenDim(s: Settings) {
     })
     help("downtime-screen")
 
-    footer("Brightness changes apply at once in both directions, because the notification shade can change it anyway.")
+    footer(getString(R.string.ui_brightness_changes_apply_at_once_in))
 }
 
 internal fun MainActivity.screenWindDown(s: Settings) {
@@ -360,8 +360,8 @@ internal fun MainActivity.screenWindDown(s: Settings) {
 internal fun MainActivity.screenMedia(s: Settings) {
     val now = Clock.now()
     val media = card()
-    media.add(toggleRow(s, Features.PAUSE_MEDIA, "One pause when a block screen covers an app, or when downtime begins."))
-    media.add(toggleRow(s, Features.MEDIA_ENFORCE, "Pauses a blocked app again whenever it plays, even from the notification bar. Needs Notification access."))
+    media.add(toggleRow(s, Features.PAUSE_MEDIA, getString(R.string.ui_one_pause_when_a_block_screen)))
+    media.add(toggleRow(s, Features.MEDIA_ENFORCE, getString(R.string.ui_pauses_a_blocked_app_again_whenever)))
     help("downtime-media")
 
 }
@@ -370,31 +370,31 @@ internal fun MainActivity.screenReview(s: Settings) {
     val now = Clock.now()
     val ai = card()
     ai.add(toggleRow(s, Features.AI))
-    ai.add(valueRow("Last review", AppReviewer.status(this), cSecondary) { showReviewLog() })
-    ai.add(delayRow(s, Groups.AI, "Delay for allowing blocked apps"))
+    ai.add(valueRow(getString(R.string.ui_last_review), AppReviewer.status(this), cSecondary) { showReviewLog() })
+    ai.add(delayRow(s, Groups.AI, getString(R.string.ui_delay_for_allowing_blocked_apps)))
     AppReviewer.status(this).takeIf { it.startsWith("Failed") }?.let { footer(it, cRed) }
-    if (s.isOn(Features.AI) && !s.aiReady) footer("Review is on but there is no API key or local model, so every new app stays blocked until you add one.", cOrange)
+    if (s.isOn(Features.AI) && !s.aiReady) footer(getString(R.string.ui_review_is_on_but_there_is), cOrange)
             footer("Rules: " + s.aiRules)
     help("app-review")
 }
 
 internal fun MainActivity.screenBlockedAi(s: Settings) {
     val now = Clock.now()
-    if (present(s.aiBlocked).isEmpty()) footer("Nothing has been blocked by the review yet.") else {
+    if (present(s.aiBlocked).isEmpty()) footer(getString(R.string.ui_nothing_has_been_blocked_by_the)) else {
         chipCard(present(s.aiBlocked).map { (appLabel(it) ?: it) to it }.sortedBy { it.first.lowercase() }.map { (name, pkg) ->
             Triple(name, cLabel, {
-                confirm("Approve $name yourself?", (AppReviewer.reason(this, pkg)?.let { "$it\n\n" } ?: "") + "Approving waits for the delay set for allowing blocked apps.", "Approve") {
+                confirm(getString(R.string.ui_approve_yourself, name), (AppReviewer.reason(this, pkg)?.let { "$it\n\n" } ?: "") + getString(R.string.ui_approving_waits_for_the_delay_set), getString(R.string.ui_approve)) {
                     go(Change.aiAllow(pkg))
                 }
             })
         })
-        footer("Tap an app to approve it yourself. That waits for its delay.")
+        footer(getString(R.string.ui_tap_an_app_to_approve_it))
     }
 }
 
 internal fun MainActivity.screenBlockedYou(s: Settings) {
     val now = Clock.now()
-    appChips(s.userBlocked, "Block an app",
+    appChips(s.userBlocked, getString(R.string.ui_block_an_app),
         { pkg, name ->
             val wait = pendingFor(s, Change.USER_UNBLOCK, pkg)
             if (wait != null) keep(wait)
@@ -407,21 +407,21 @@ internal fun MainActivity.screenBlockedYou(s: Settings) {
 
 internal fun MainActivity.screenOkAi(s: Settings) {
     val now = Clock.now()
-    if (s.aiOk.isEmpty()) footer("Nothing yet.") else {
+    if (s.aiOk.isEmpty()) footer(getString(R.string.ui_nothing_yet)) else {
         chipCard(s.aiOk.map { (appLabel(it) ?: it) to it }.sortedBy { it.first.lowercase() }.map { (name, pkg) ->
             Triple(name, cLabel, {
-                confirm("Block $name?", (AppReviewer.reason(this, pkg)?.let { "The review said: $it\n\n" } ?: "") + "Blocking applies at once and stays under Blocked by you, so a new review can't undo it.", "Block") {
+                confirm(getString(R.string.ui_block, name), (AppReviewer.reason(this, pkg)?.let { getString(R.string.ui_the_review_said, it) } ?: "") + getString(R.string.ui_blocking_applies_at_once_and_stays), getString(R.string.ui_block_2)) {
                     go(Change.userBlock(pkg))
                 }
             })
         })
-        footer("Tap an app to overrule the review and block it. That is instant.")
+        footer(getString(R.string.ui_tap_an_app_to_overrule_the))
     }
 }
 
 internal fun MainActivity.screenOkYou(s: Settings) {
     val now = Clock.now()
-    appChips(s.aiManual, "Add an app",
+    appChips(s.aiManual, getString(R.string.ui_add_an_app),
         { pkg, name -> confirm("Take back your approval of $name?", "It will be checked by the review again if it is new.", "Take back") { go(Change.aiDisallow(pkg)) } },
         { pickAiApp(s) })
     help("never-reviewed")
@@ -430,7 +430,7 @@ internal fun MainActivity.screenOkYou(s: Settings) {
 
 /** The manual: sections that open and close, a search box, and examples you can copy with a tap. */
 internal fun MainActivity.showManual() {
-    val p = page("Manual")
+    val p = page(getString(R.string.ui_manual))
     val sections = ManualPages.parse(RuleManual.text)
     val open = HashSet<String>().apply { add(sections.first().title) }
     val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -438,8 +438,8 @@ internal fun MainActivity.showManual() {
     fun copy(text: String) {
         try {
             (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("command", text))
-            toast("Copied")
-        } catch (e: Exception) { toast("Couldn't copy") }
+            toast(getString(R.string.ui_copied_2))
+        } catch (e: Exception) { toast(getString(R.string.ui_couldn_t_copy)) }
     }
     fun codeBox(text: String): View = label(text, 13f, cLabel).apply {
         typeface = Typeface.MONOSPACE
@@ -468,7 +468,7 @@ internal fun MainActivity.showManual() {
     fun render() {
         list.removeAllViews()
         val shown = ManualPages.search(sections, query)
-        if (shown.isEmpty()) list.addView(label("Nothing found for “$query”", 15f, cSecondary).apply { gravity = Gravity.CENTER; setPadding(dp(22), dp(36), dp(22), dp(12)) })
+        if (shown.isEmpty()) list.addView(label(getString(R.string.ui_nothing_found_for, query), 15f, cSecondary).apply { gravity = Gravity.CENTER; setPadding(dp(22), dp(36), dp(22), dp(12)) })
         for (sec in shown) {
             val expanded = query.isNotBlank() || sec.title in open
             val c = list.pageCard()
@@ -479,8 +479,8 @@ internal fun MainActivity.showManual() {
             if (expanded) sec.entries.forEach { c.add(entry(it)) }
         }
     }
-    p.body.addView(searchBox("Search the manual") { query = it; render() })
-    p.body.addView(label("Tap an example to copy it.", 13f, cSecondary).apply { setPadding(dp(22), dp(2), dp(22), dp(4)) })
+    p.body.addView(searchBox(getString(R.string.ui_search_the_manual)) { query = it; render() })
+    p.body.addView(label(getString(R.string.ui_tap_an_example_to_copy_it), 13f, cSecondary).apply { setPadding(dp(22), dp(2), dp(22), dp(4)) })
     p.body.addView(list)
     render()
 }
@@ -508,9 +508,9 @@ internal fun MainActivity.applyEditNow(edit: RuleText.Edit, pauses: List<String>
     for (l in pauses) note(Store.request(this, Change.pauseRule(l)), l)
     toast(listOfNotNull(
         if (applied > 0) "$applied applied" else null,
-        if (queued > 0) "$queued waiting for the delay" else null,
+        if (queued > 0) getString(R.string.ui_waiting_for_the_delay, queued) else null,
         if (refused.isNotEmpty()) "refused: " + refused.joinToString("; ").take(200) else null
-    ).joinToString(". ").ifEmpty { "No changes" })
+    ).joinToString(". ").ifEmpty { getString(R.string.ui_no_changes) })
     if (RuleEffects.categories(Store.get(this).rules).isNotEmpty()) AppReviewer.tagAsync(this)
     render()
 }
@@ -522,7 +522,7 @@ internal fun MainActivity.editRules(s: Settings) {
         background = null
         gutter = dp(26); numberColor = cDisabled
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        hint = "block \"games\" when sat 15:00-16:00"
+        hint = getString(R.string.ui_block_games_when_sat_15_00)
         setText(RuleText.collapse(s.rules).joinToString("\n"))
         minLines = 8
         gravity = Gravity.TOP or Gravity.START
@@ -561,7 +561,7 @@ internal fun MainActivity.editRules(s: Settings) {
         highlight()
         val full = et.text.toString()
         val grp = RuleText.expand(full.lines())
-        val lineErrs = RuleHighlight.errors(full).map { (i, m) -> "• Line ${i + 1}: $m" }
+        val lineErrs = RuleHighlight.errors(full).map { (i, m) -> getString(R.string.ui_line, (i + 1), m) }
         val groupErrs = RuleText.parseAll(RuleText.linesOf(grp.lines.joinToString("\n"))).filter { it.parsed is RuleText.Parsed.Error && it.line.contains("# [") }
             .map { "• " + it.line.take(48) + " — " + (it.parsed as RuleText.Parsed.Error).message }
         problems.text = (grp.errors.map { "• $it" } + lineErrs + groupErrs).take(3).joinToString("\n")
@@ -575,7 +575,7 @@ internal fun MainActivity.editRules(s: Settings) {
     refresh()
     val find = EditText(this).apply {
         setTextColor(cLabel); setHintTextColor(cSecondary)
-        hint = "Find in rules"
+        hint = getString(R.string.ui_find_in_rules)
         isSingleLine = true
         imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
         setPadding(dp(22), dp(10), dp(8), dp(10))
@@ -611,7 +611,7 @@ internal fun MainActivity.editRules(s: Settings) {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         addView(find, LinearLayout.LayoutParams(0, wrap, 1f))
-        addView(chip("Next") { findNext() })
+        addView(chip(getString(R.string.ui_next)) { findNext() })
     }
     val toolRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
     fun insertText(snippet: String, ownLine: Boolean) {
@@ -636,8 +636,8 @@ internal fun MainActivity.editRules(s: Settings) {
         orientation = LinearLayout.HORIZONTAL
         setPadding(dp(18), dp(4), dp(8), dp(4))
         for (a in listOf("block", "allow", "limit", "check", "intent", "session", "pause", "mute", "open", "lock", "protect", "keepalive", "downtime", "define")) addView(chip(a) { insertText("$a ", true) })
-        for (c in listOf("when ", "wifi \"Name\"", "near 51.5,-0.12 200m", "focus", "charging", "driving", "calendar", "bluetooth \"Car\"", "start 09:00 weekdays", "break 5m", "delay 1h", "trial 7d", "priority 5", "strikes  over 5", "per week")) addView(chip(c.trim()) { insertText(c, false) })
-        addView(chip("group") { insertText("group name when weekdays:\n    ", true) })
+        for (c in listOf("when ", getString(R.string.ui_wifi_name), getString(R.string.ui_near_51_5_0_12_200m), "focus", "charging", "driving", "calendar", getString(R.string.ui_bluetooth_car), getString(R.string.ui_start_09_00_weekdays), getString(R.string.ui_break_5m), getString(R.string.ui_delay_1h), getString(R.string.ui_trial_7d), getString(R.string.ui_priority_5), getString(R.string.ui_strikes_over_5), getString(R.string.ui_per_week))) addView(chip(c.trim()) { insertText(c, false) })
+        addView(chip("group") { insertText(getString(R.string.ui_group_name_when_weekdays), true) })
     }
     val chipScroll = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chipRow) }
     val installed = launcherApps()
@@ -680,7 +680,7 @@ internal fun MainActivity.editRules(s: Settings) {
     lateinit var p: Page
     fun leave() {
         if (et.text.toString() == before) p.close()
-        else confirm("Discard your changes?", "Nothing has been saved.", "Discard") { p.close() }
+        else confirm(getString(R.string.ui_discard_your_changes), getString(R.string.ui_nothing_has_been_saved), getString(R.string.ui_discard)) { p.close() }
     }
     fun save() {
         val grp = RuleText.expand(et.text.toString().lines())
@@ -690,16 +690,16 @@ internal fun MainActivity.editRules(s: Settings) {
         if (grp.errors.isNotEmpty()) { toast(grp.errors.first()); return }
         if (errs.isNotEmpty()) { toast("Fix the marked line" + (if (errs.size == 1) "" else "s") + " first"); return }
         val edit = RuleText.diff(Store.get(this).rules, lines)
-        if (edit.adds.isEmpty() && edit.removes.isEmpty()) { p.close(); toast("No changes"); return }
+        if (edit.adds.isEmpty() && edit.removes.isEmpty()) { p.close(); toast(getString(R.string.ui_no_changes)); return }
         val risks = RuleText.risks(edit.adds, lines) + RuleText.conflicts(lines, Store.get(this).schedules.isNotEmpty()).filter { n -> n.line in edit.adds }.map { it.line + ": " + it.text }
         fun commit() {
             if (risks.isEmpty()) { p.close(); applyEdit(edit) }
-            else confirm("Risky edit", risks.joinToString("\n\n") + "\n\nSave anyway?", "Save anyway") { p.close(); applyEdit(edit) }
+            else confirm(getString(R.string.ui_risky_edit), risks.joinToString("\n\n") + getString(R.string.ui_save_anyway), getString(R.string.ui_save_anyway_2)) { p.close(); applyEdit(edit) }
         }
         val newCats = AppReviewer.categoriesToAsk(this, RuleEffects.categories(edit.adds))
         if (newCats.isNotEmpty() && Store.get(this).aiReady) previewThen(newCats) { commit() } else commit()
     }
-    p = page("Rules", left = "Cancel", right = "Save", onRight = { save() }, scrolls = false, onBack = { leave() })
+    p = page(getString(R.string.ui_rules), left = getString(R.string.ui_cancel), right = getString(R.string.ui_save), onRight = { save() }, scrolls = false, onBack = { leave() })
     val editorCard = LinearLayout(this).apply {
         background = fill(cCard, 16); clipToOutline = true
         addView(et, LinearLayout.LayoutParams(match, match))
@@ -715,14 +715,14 @@ internal fun MainActivity.editRules(s: Settings) {
     }
     toolRow.removeAllViews()
     toolRow.setPadding(dp(8), 0, dp(8), dp(2))
-    toolRow.addView(tool("＋ App") { searchApps("Insert an app") { pkg -> et.text.insert(et.selectionStart.coerceAtLeast(0), pkg); et.requestFocus() } })
-    toolRow.addView(tool("Find") {
+    toolRow.addView(tool(getString(R.string.ui_app_2)) { searchApps(getString(R.string.ui_insert_an_app)) { pkg -> et.text.insert(et.selectionStart.coerceAtLeast(0), pkg); et.requestFocus() } })
+    toolRow.addView(tool(getString(R.string.ui_find)) {
         val show = findRow.visibility != View.VISIBLE
         findRow.visibility = if (show) View.VISIBLE else View.GONE
         found.visibility = findRow.visibility
         if (show) find.requestFocus() else et.requestFocus()
     })
-    toolRow.addView(tool("Manual") { showManual() })
+    toolRow.addView(tool(getString(R.string.ui_manual)) { showManual() })
     p.body.addView(LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setBackgroundColor(cCard)
@@ -734,27 +734,27 @@ internal fun MainActivity.editRules(s: Settings) {
 /** Before saving a line that names a new category: offer to show which of the installed apps the AI would put in it. Nothing is stored by the preview. */
 internal fun MainActivity.previewThen(cats: List<String>, save: () -> Unit) {
     AlertDialog.Builder(this, dialogTheme)
-        .setTitle("Preview the check?")
-        .setMessage("These lines name " + cats.joinToString(", ") { "\"$it\"" } + ", which the AI hasn't sorted your apps into yet. Preview shows which apps it would catch before you save. It asks the AI once now (about one request per ${AppReview.MAX_BATCH} apps) and saves nothing.")
-        .setPositiveButton("Preview") { _, _ ->
-            toast("Asking…")
+        .setTitle(getString(R.string.ui_preview_the_check))
+        .setMessage(getString(R.string.ui_these_lines_name) + cats.joinToString(", ") { "\"$it\"" } + getString(R.string.ui_which_the_ai_hasn_t_sorted, (AppReview.MAX_BATCH)))
+        .setPositiveButton(getString(R.string.ui_preview)) { _, _ ->
+            toast(getString(R.string.ui_asking))
             AppReviewer.previewTags(this, cats) { found, err ->
                 if (found == null) {
-                    confirm("Preview failed", (err ?: "") + "\n\nSave the lines anyway?", "Save anyway") { save() }
+                    confirm(getString(R.string.ui_preview_failed), (err ?: "") + getString(R.string.ui_save_the_lines_anyway), getString(R.string.ui_save_anyway_2)) { save() }
                 } else {
-                    val text = if (found.isEmpty()) "No installed app would be caught right now. (New apps are checked as they appear.)"
+                    val text = if (found.isEmpty()) getString(R.string.ui_no_installed_app_would_be_caught)
                         else found.joinToString("\n") { it.first + "  (" + it.second.joinToString(", ") + ")" }
                     AlertDialog.Builder(this, dialogTheme)
                         .setTitle("Would catch ${found.size} app" + (if (found.size == 1) "" else "s"))
                         .setMessage(text)
-                        .setPositiveButton("Save the lines") { _, _ -> save() }
-                        .setNegativeButton("Back to editing", null)
+                        .setPositiveButton(getString(R.string.ui_save_the_lines)) { _, _ -> save() }
+                        .setNegativeButton(getString(R.string.ui_back_to_editing), null)
                         .display()
                 }
             }
         }
-        .setNeutralButton("Save without preview") { _, _ -> save() }
-        .setNegativeButton("Cancel", null)
+        .setNeutralButton(getString(R.string.ui_save_without_preview)) { _, _ -> save() }
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .display()
 }
 
@@ -763,22 +763,22 @@ internal fun MainActivity.showRuleChecks(s: Settings) {
     val notes = RuleText.conflicts(s.rules, s.schedules.isNotEmpty())
     val risks = RuleText.risks(s.rules, s.rules)
     val sb = StringBuilder()
-    if (notes.isEmpty() && risks.isEmpty()) sb.append("No clashes found among ${s.rules.size} line(s).\n\nThis only reports clear cases: nothing listed does not prove every line works as you meant. Use \"Test an app or category\" to check one.")
+    if (notes.isEmpty() && risks.isEmpty()) sb.append(getString(R.string.ui_no_clashes_found_among_line_s, (s.rules.size)))
     for (n in notes) sb.append(n.line).append("\n   ").append(n.text).append("\n\n")
     for (r in risks) sb.append("Careful: ").append(r.replace("`", "")).append("\n\n")
-    showText("Check my rules", sb.toString().trim())
+    showText(getString(R.string.ui_check_my_rules), sb.toString().trim())
 }
 
 /** "What applies to this app right now (or at a time I name)?" */
 internal fun MainActivity.testRules(s: Settings) {
     val target = EditText(this).apply {
         setTextColor(cLabel); setHintTextColor(cSecondary)
-        hint = "instagram, instagram/reels or a package name"
+        hint = getString(R.string.ui_instagram_instagram_reels_or_a_package)
         setPadding(dp(24), dp(14), dp(24), dp(6))
     }
     val at = EditText(this).apply {
         setTextColor(cLabel); setHintTextColor(cSecondary)
-        hint = "Pretend it is… (sat 16:00, mon, 22:30) — blank is now"
+        hint = getString(R.string.ui_pretend_it_is_sat_16_00)
         setPadding(dp(24), dp(6), dp(24), dp(14))
     }
     val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(target); addView(at) }
@@ -790,11 +790,11 @@ internal fun MainActivity.testRules(s: Settings) {
         showText("What applies", RuleText.explain(st, target.text.toString().trim(), when_, zone, down, UsageStore.snapshot(this, Clock.now())))
     }
     AlertDialog.Builder(this, dialogTheme)
-        .setTitle("Test an app")
+        .setTitle(getString(R.string.ui_test_an_app))
         .setView(box)
-        .setPositiveButton("Test") { _, _ -> run(null) }
-        .setNeutralButton("Test in downtime") { _, _ -> run(true) }
-        .setNegativeButton("Cancel", null)
+        .setPositiveButton(getString(R.string.ui_test)) { _, _ -> run(null) }
+        .setNeutralButton(getString(R.string.ui_test_in_downtime)) { _, _ -> run(true) }
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .display()
 }
 
@@ -838,24 +838,24 @@ internal fun MainActivity.ruleRow(rawLine: String, command: String, paused: Bool
 }
 
 internal fun MainActivity.showTools(s: Settings) {
-    val names = arrayOf("Find an app", "Manual", "Test an app or category", "Check my rules")
-    AlertDialog.Builder(this, dialogTheme).setTitle("Rule tools").setItems(names) { _, i ->
+    val names = arrayOf(getString(R.string.ui_find_an_app), getString(R.string.ui_manual), getString(R.string.ui_test_an_app_or_category), getString(R.string.ui_check_my_rules))
+    AlertDialog.Builder(this, dialogTheme).setTitle(getString(R.string.ui_rule_tools)).setItems(names) { _, i ->
         when (i) {
-            0 -> searchApps("Apps on this phone") { pkg -> appDetails(pkg) }
+            0 -> searchApps(getString(R.string.ui_apps_on_this_phone)) { pkg -> appDetails(pkg) }
             1 -> showManual()
             2 -> testRules(s)
             else -> showRuleChecks(s)
         }
-    }.setNegativeButton("Close", null).display()
+    }.setNegativeButton(getString(R.string.ui_close), null).display()
 }
 
 internal fun MainActivity.ruleDialog(rawLine: String, command: String, paused: Boolean) {
     val b = AlertDialog.Builder(this, dialogTheme).setTitle(command)
-        .setPositiveButton(if (paused) "Bring back" else "Pause") { _, _ ->
+        .setPositiveButton(if (paused) getString(R.string.ui_bring_back) else getString(R.string.ui_pause)) { _, _ ->
             applyEdit(if (paused) RuleText.Edit(listOf(command), listOf(rawLine)) else RuleText.Edit(listOf("# $rawLine"), listOf(rawLine)))
         }
         .setNegativeButton("Remove") { _, _ -> confirm("Remove this rule?", command, "Remove") { applyEdit(RuleText.Edit(emptyList(), listOf(rawLine))) } }
-        .setNeutralButton("Edit") { _, _ -> editRules(Store.get(this)) }
+        .setNeutralButton(getString(R.string.ui_edit)) { _, _ -> editRules(Store.get(this)) }
     b.display()
 }
 
@@ -866,46 +866,46 @@ internal fun MainActivity.askLimit(key: String, name: String, current: Int) {
     val et = EditText(this).apply {
         setTextColor(cLabel); setHintTextColor(cSecondary)
         inputType = InputType.TYPE_CLASS_NUMBER
-        hint = "Minutes per day"
+        hint = getString(R.string.ui_minutes_per_day)
         if (current > 0) setText(current.toString())
         setPadding(dp(24), dp(14), dp(24), dp(14))
     }
     val b = AlertDialog.Builder(this, dialogTheme)
-        .setTitle("Daily limit: $name")
-        .setMessage("Minutes per day, from 1 to 1440. Lowering applies at once; raising or removing waits for the delay." +
-            (if (Limits.overriddenBySwitch(Store.get(this), key)) "\n\nNote: a block switch is already on for this, so it is blocked outright and the limit does nothing until the block is turned off." else ""))
+        .setTitle(getString(R.string.ui_daily_limit, name))
+        .setMessage(getString(R.string.ui_minutes_per_day_from_1_to) +
+            (if (Limits.overriddenBySwitch(Store.get(this), key)) getString(R.string.ui_note_a_block_switch_is_already) else ""))
         .setView(et)
-        .setPositiveButton("Save") { _, _ ->
+        .setPositiveButton(getString(R.string.ui_save)) { _, _ ->
             val m = et.text.toString().trim().toIntOrNull()
             if (m == null || m < 1) toast("Enter a number of minutes") else go(Change.limit(key, m))
         }
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(getString(R.string.ui_cancel), null)
     if (current > 0) b.setNeutralButton("Remove") { _, _ -> go(Change.limit(key, 0)) }
     b.display()
 }
 
 internal fun MainActivity.pickLimitSection(s: Settings) {
     val keys = Limits.sectionKeys.filter { it !in s.limits }
-    if (keys.isEmpty()) { toast("Every section already has a limit"); return }
+    if (keys.isEmpty()) { toast(getString(R.string.ui_every_section_already_has_a_limit)); return }
     AlertDialog.Builder(this, dialogTheme)
-        .setTitle("Limit a section")
+        .setTitle(getString(R.string.ui_limit_a_section))
         .setItems(keys.map { Limits.sectionLabel(it) ?: it }.toTypedArray()) { _, idx ->
             val key = keys[idx]
             val name = Limits.sectionLabel(key) ?: key
             if (Limits.overriddenBySwitch(s, key)) {
                 AlertDialog.Builder(this, dialogTheme)
-                    .setTitle("$name is blocked outright")
-                    .setMessage("Its block switch is on, so a time limit would do nothing. To use a limit instead, turn the block off (that waits for its delay) and set the limit as well.")
-                    .setPositiveButton("Turn block off + set limit") { _, _ ->
+                    .setTitle(getString(R.string.ui_is_blocked_outright, name))
+                    .setMessage(getString(R.string.ui_its_block_switch_is_on_so))
+                    .setPositiveButton(getString(R.string.ui_turn_block_off_set_limit)) { _, _ ->
                         if (s.isOn(key)) go(Change.toggle(key, false))
                         askLimit(key, name, 0)
                     }
-                    .setNeutralButton("Set limit only") { _, _ -> askLimit(key, name, 0) }
-                    .setNegativeButton("Cancel", null)
+                    .setNeutralButton(getString(R.string.ui_set_limit_only)) { _, _ -> askLimit(key, name, 0) }
+                    .setNegativeButton(getString(R.string.ui_cancel), null)
                     .display()
             } else askLimit(key, name, 0)
         }
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .display()
 }
 
@@ -916,11 +916,11 @@ internal fun MainActivity.pickLimitApp(s: Settings) {
         .distinctBy { it.first }
         .filter { Limits.appKey(it.first) !in s.limits && it.first != packageName }
         .sortedBy { it.second.lowercase() }
-    if (apps.isEmpty()) { toast("No apps to add"); return }
+    if (apps.isEmpty()) { toast(getString(R.string.ui_no_apps_to_add)); return }
     AlertDialog.Builder(this, dialogTheme)
-        .setTitle("Limit an app")
+        .setTitle(getString(R.string.ui_limit_an_app))
         .setItems(apps.map { it.second }.toTypedArray()) { _, idx -> askLimit(Limits.appKey(apps[idx].first), apps[idx].second, 0) }
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .display()
 }
 
@@ -932,11 +932,11 @@ internal fun MainActivity.pickBlockTarget(s: Settings) {
     val keys = Features.blocks
     val items = keys.map { (if (it.startsWith("ig.")) "Instagram: " else "Snapchat: ") + targetLabel(it) } + "Another app…"
     AlertDialog.Builder(this, dialogTheme)
-        .setTitle("Block")
+        .setTitle(getString(R.string.ui_block_2))
         .setItems(items.toTypedArray()) { _, idx ->
             if (idx < keys.size) { bsTarget = keys[idx]; render() } else pickBlockApp()
         }
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .display()
 }
 
@@ -947,11 +947,11 @@ internal fun MainActivity.pickBlockApp() {
         .distinctBy { it.first }
         .filter { it.first != packageName }
         .sortedBy { it.second.lowercase() }
-    if (apps.isEmpty()) { toast("No apps found"); return }
+    if (apps.isEmpty()) { toast(getString(R.string.ui_no_apps_found)); return }
     AlertDialog.Builder(this, dialogTheme)
-        .setTitle("Block an app on a schedule")
+        .setTitle(getString(R.string.ui_block_an_app_on_a_schedule))
         .setItems(apps.map { it.second }.toTypedArray()) { _, idx -> bsTarget = apps[idx].first; render() }
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .display()
 }
 
@@ -962,11 +962,11 @@ internal fun MainActivity.pickUserBlockApp(s: Settings) {
         .distinctBy { it.first }
         .filter { it.first !in s.userBlocked && it.first != packageName && it.first != Packages.INSTAGRAM && it.first != Packages.SNAPCHAT }
         .sortedBy { it.second.lowercase() }
-    if (apps.isEmpty()) { toast("No apps to add"); return }
+    if (apps.isEmpty()) { toast(getString(R.string.ui_no_apps_to_add)); return }
     AlertDialog.Builder(this, dialogTheme)
-        .setTitle("Block an app")
+        .setTitle(getString(R.string.ui_block_an_app))
         .setItems(apps.map { it.second }.toTypedArray()) { _, idx -> go(Change.userBlock(apps[idx].first)) }
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .display()
 }
 
@@ -977,11 +977,11 @@ internal fun MainActivity.pickAiApp(s: Settings) {
         .distinctBy { it.first }
         .filter { it.first !in s.aiManual && it.first != packageName }
         .sortedBy { it.second.lowercase() }
-    if (apps.isEmpty()) { toast("No apps to add"); return }
+    if (apps.isEmpty()) { toast(getString(R.string.ui_no_apps_to_add)); return }
     AlertDialog.Builder(this, dialogTheme)
-        .setTitle("Approve an app yourself")
+        .setTitle(getString(R.string.ui_approve_an_app_yourself))
         .setItems(apps.map { it.second }.toTypedArray()) { _, idx -> go(Change.aiAllow(apps[idx].first)) }
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .display()
 }
 
@@ -993,26 +993,26 @@ internal fun MainActivity.pickApp(s: Settings) {
         .distinctBy { it.first }
         .filter { it.first !in current && it.first != packageName }
         .sortedBy { it.second.lowercase() }
-    if (apps.isEmpty()) { toast("No apps to add"); return }
+    if (apps.isEmpty()) { toast(getString(R.string.ui_no_apps_to_add)); return }
     AlertDialog.Builder(this, dialogTheme)
-        .setTitle("Allow during scheduled downtime")
+        .setTitle(getString(R.string.ui_allow_during_scheduled_downtime))
         .setItems(apps.map { it.second }.toTypedArray()) { _, idx ->
             val pkg = apps[idx].first
             go(Change.allow(pkg))
         }
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .display()
 }
 
 /** Picks a rule type, an app and the number it needs, then writes the command line. For the first weeks before the syntax is familiar. */
 internal fun MainActivity.showRuleBuilder() {
     // The shared rule kinds (SUITE-SPEC §2) that apply to one app; Lock and No loosening are on Today and in the manual.
-    val kinds = listOf("Block", "Allow during downtime", "Limit per day", "Downtime: block during set hours", "Ask why first", "Pause before opening", "Silence notifications")
-    AlertDialog.Builder(this, dialogTheme).setTitle("New rule").setItems(kinds.toTypedArray()) { _, k ->
+    val kinds = listOf(getString(R.string.ui_block_2), getString(R.string.ui_allow_during_downtime), getString(R.string.ui_limit_per_day), getString(R.string.ui_downtime_block_during_set_hours), getString(R.string.ui_ask_why_first), getString(R.string.ui_pause_before_opening), getString(R.string.ui_silence_notifications))
+    AlertDialog.Builder(this, dialogTheme).setTitle(getString(R.string.ui_new_rule_2)).setItems(kinds.toTypedArray()) { _, k ->
         val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val apps = packageManager.queryIntentActivities(i, 0).map { it.activityInfo.packageName to it.loadLabel(packageManager).toString() }
             .distinctBy { it.first }.filter { it.first != packageName }.sortedBy { it.second.lowercase() }
-        if (apps.isEmpty()) { toast("No apps found"); return@setItems }
+        if (apps.isEmpty()) { toast(getString(R.string.ui_no_apps_found)); return@setItems }
         AlertDialog.Builder(this, dialogTheme).setTitle(kinds[k]).setItems(apps.map { it.second }.toTypedArray()) { _, a ->
             val pkg = apps[a].first
             fun finish(line: String) {
@@ -1027,18 +1027,18 @@ internal fun MainActivity.showRuleBuilder() {
                 }
                 AlertDialog.Builder(this, dialogTheme).setTitle(title).setView(et)
                     .setPositiveButton("Next") { _, _ -> val line = make(et.text.toString().trim()); if (line == null) toast("That doesn't look right") else finish(line) }
-                    .setNegativeButton("Cancel", null).display()
+                    .setNegativeButton(getString(R.string.ui_cancel), null).display()
             }
             when (k) {
                 0 -> finish("block $pkg")
-                1 -> finish("allow $pkg when downtime")
-                2 -> ask("Minutes per day", "e.g. 30", true) { v -> v.toIntOrNull()?.takeIf { it in 1..1440 }?.let { "limit $pkg ${it}m" } }
+                1 -> finish(getString(R.string.ui_allow_when_downtime, pkg))
+                2 -> ask(getString(R.string.ui_minutes_per_day), "e.g. 30", true) { v -> v.toIntOrNull()?.takeIf { it in 1..1440 }?.let { getString(R.string.ui_limit_m, pkg, it) } }
                 4 -> finish("intent $pkg")
-                5 -> ask("Seconds to wait before it opens", "e.g. 15", true) { v -> v.toIntOrNull()?.takeIf { it in 1..600 }?.let { "pause $pkg ${it}s" } }
+                5 -> ask(getString(R.string.ui_seconds_to_wait_before_it_opens), "e.g. 15", true) { v -> v.toIntOrNull()?.takeIf { it in 1..600 }?.let { getString(R.string.ui_pause_s, pkg, it) } }
                 6 -> finish("mute $pkg")
                 else -> ask("Hours to block it", "e.g. 22:00-06:00", false) { v -> if (Regex("\\d{1,2}:\\d{2}-\\d{1,2}:\\d{2}").matches(v)) "block $pkg when $v" else null }
             }
-        }.setNegativeButton("Cancel", null).display()
-    }.setNegativeButton("Cancel", null).display()
+        }.setNegativeButton(getString(R.string.ui_cancel), null).display()
+    }.setNegativeButton(getString(R.string.ui_cancel), null).display()
 }
 

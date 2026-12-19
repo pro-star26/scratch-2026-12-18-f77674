@@ -63,36 +63,36 @@ internal fun MainActivity.pageProtection(s: Settings) {
     val bad = healthItems(s).count { !it.ok && !it.optional }
     val stops = try { AliveLog.recent(this, 7 * 24 * 3600_000L).size } catch (e: Throwable) { 0 }
     section("state") {
-        header("Checks")
+        header(getString(R.string.ui_checks))
         statusCard(if (bad == 0) "All checks pass" else "$bad open " + (if (bad == 1) "gap" else "gaps"),
             "Stopped $stops time" + (if (stops == 1) "" else "s") + " this week", if (bad == 0) cGreen else cOrange, "Details") { open("health") }
-        if (s.protection && (!overlayOk || !usageOk)) footer("Turn on the items under Permissions. Until then your apps are covered.", cRed)
+        if (s.protection && (!overlayOk || !usageOk)) footer(getString(R.string.ui_turn_on_the_items_under_permissions), cRed)
         if (s.protection && s.delaySeconds(Groups.GUARD) == 0L) footer("The Protection delay is none, so an unlock is instant and the guard is easy to get round. Set one under Delays.", cOrange)
-        if (Watchdog.debuggingOn(this) && s.protection) footer("USB or wireless debugging is on, so a connected computer can remove this app. Turn it off in Developer options.", cOrange)
+        if (Watchdog.debuggingOn(this) && s.protection) footer(getString(R.string.ui_usb_or_wireless_debugging_is_on), cOrange)
     }
 
     section("phone") {
-        header("This device")
+        header(getString(R.string.ui_this_device))
         val c = card()
         c.add(toggleRow(s, Features.GUARD))
         val granted = listOf(svc, overlayOk, usageOk).count { it }
-        c.add(iconRow(R.drawable.ic_nav_protection, "Permissions", "Accessibility, overlay, usage (admin is optional)",
+        c.add(iconRow(R.drawable.ic_nav_protection, getString(R.string.ui_permissions), getString(R.string.ui_accessibility_overlay_usage_admin_is_optiona),
             if (granted == 3) "All on" else "$granted of 3", if (granted == 3) cGreen else cOrange, if (granted == 3) cGreen else cOrange) { open("permissions") })
         val owner = OwnerMode.isOwner(this)
-        c.add(iconRow(R.drawable.ic_r_phone, "Device owner", "Blocks safe mode and factory reset", if (owner) "On" else "Off", if (owner) cGreen else cSecondary, if (owner) cGreen else cBlue) { open("owner") })
+        c.add(iconRow(R.drawable.ic_r_phone, getString(R.string.ui_device_owner), getString(R.string.ui_blocks_safe_mode_and_factory_reset), if (owner) getString(R.string.ui_on) else getString(R.string.ui_off), if (owner) cGreen else cSecondary, if (owner) cGreen else cBlue) { open("owner") })
         val unlocked = s.unlocked(now)
-        c.add(iconRow(R.drawable.ic_r_key, "Unlock for 10 minutes", "To change app settings",
+        c.add(iconRow(R.drawable.ic_r_key, getString(R.string.ui_unlock_for_10_minutes), getString(R.string.ui_to_change_app_settings),
             if (unlocked) Engine.formatSeconds((s.unlockUntil - now) / 1000) + " left" else null, cOrange) {
             if (unlocked) toast("Settings is unlocked.") else go(Change.unlock())
         })
     }
 
     section("browser") {
-        header("Browsers")
+        header(getString(R.string.ui_browsers))
         val b = card()
         val beat = ExtServer.beats.values.maxByOrNull { it.at }
         val age = beat?.let { (Clock.now() - it.at) / 1000 }
-        b.add(iconRow(R.drawable.ic_r_web, "Browser extension",
+        b.add(iconRow(R.drawable.ic_r_web, getString(R.string.ui_browser_extension),
             if (age == null) "Not heard from yet" else if (age <= 20) "Connected" else "Heard from " + Engine.formatSeconds(age) + " ago",
             if (age == null) "Pair" else "Paired", if (age == null) cBlue else cGreen, if (age == null) cBlue else cGreen) { open("ext") })
         val cur = RuleEffects.rulesOf(s.rules).firstOrNull { it.action == "require" && it.browserOnly }
@@ -101,33 +101,33 @@ internal fun MainActivity.pageProtection(s: Settings) {
     }
 
     section("harder") {
-        header("Making loosening harder")
+        header(getString(R.string.ui_making_loosening_harder))
         val m = card()
-        m.add(iconRow(R.drawable.ic_r_clock, "Delays", "Set for each group of settings") { open("delays") })
+        m.add(iconRow(R.drawable.ic_r_clock, getString(R.string.ui_delays), getString(R.string.ui_set_for_each_group_of_settings)) { open("delays") })
     }
 
     section("partner") {
-        header("Partner")
+        header(getString(R.string.ui_partner))
         val friend = s.friendKey.isNotEmpty()
-        card().add(iconRow(R.drawable.ic_r_person, "Friend code", "A friend holds the code", if (friend) "On" else "Off", if (friend) cGreen else cSecondary) { open("friend") })
+        card().add(iconRow(R.drawable.ic_r_person, getString(R.string.ui_friend_code), getString(R.string.ui_a_friend_holds_the_code), if (friend) getString(R.string.ui_on) else getString(R.string.ui_off), if (friend) cGreen else cSecondary) { open("friend") })
     }
 }
 
 internal fun MainActivity.screenDelays(s: Settings) {
     val now = Clock.now()
-    header("How long loosening waits", help = "delays")
+    header(getString(R.string.ui_how_long_loosening_waits), help = "delays")
     val c = card()
-    c.add(delayRow(s, Groups.RULES, "Rules (including limits)"))
-    c.add(delayRow(s, Groups.GUARD, "Protection"))
-    c.add(delayRow(s, Groups.SLEEP, "Scheduled downtime"))
-    c.add(delayRow(s, Groups.AI, "Allowing blocked apps"))
+    c.add(delayRow(s, Groups.RULES, getString(R.string.ui_rules_including_limits)))
+    c.add(delayRow(s, Groups.GUARD, getString(R.string.ui_protection)))
+    c.add(delayRow(s, Groups.SLEEP, getString(R.string.ui_scheduled_downtime)))
+    c.add(delayRow(s, Groups.AI, getString(R.string.ui_allowing_blocked_apps)))
     c.add(optionRow(s, Options.COOL_S))
 }
 
 internal fun MainActivity.screenHealth(s: Settings) {
     val now = Clock.now()
     val svc = Watchdog.isServiceEnabled(this)
-    header("Reliability")
+    header(getString(R.string.ui_reliability))
     val rel = Reliability.sorted(Reliability.checks(reliabilityFacts(s)))
     val relCard = card()
     relCard.add(rowShell {
@@ -136,39 +136,39 @@ internal fun MainActivity.screenHealth(s: Settings) {
         val okN = rel.count { it.ok }
         addView(RingView(okN, rel.size, if (rel.all { it.ok }) cGreen else cOrange, cFill, "$okN/${rel.size}", cLabel), LinearLayout.LayoutParams(dp(64), dp(64)).apply { rightMargin = dp(14) })
         addView(grow(label(Reliability.summary(rel), 17f, if (rel.all { it.ok }) cGreen else cOrange)))
-        addView(label(if (relAll()) "Hide ok" else "Show all", 14f, cBlue))
+        addView(label(if (relAll()) getString(R.string.ui_hide_ok) else getString(R.string.ui_show_all), 14f, cBlue))
     })
     for (ck in rel.filter { relAll() || !it.ok }) relCard.add(valueRow((if (ck.ok) "✓ " else "✗ ") + ck.name, ck.detail, if (ck.ok) cSecondary else cOrange) { if (ck.name == "Battery" && !ck.ok) requestBatteryUnrestricted() else if (ck.fixHint.isNotEmpty()) showText(ck.name, ck.detail + "\n\n" + ck.fixHint) })
     run {
         val gaps = AliveLog.recent(this, 7 * 24 * 3600_000L)
-        relCard.add(valueRow("Times it wasn't running (7 days)", if (gaps.isEmpty()) "None" else "${gaps.size}: tap for the times", if (gaps.isEmpty()) cSecondary else cOrange) {
+        relCard.add(valueRow(getString(R.string.ui_times_it_wasn_t_running_7), if (gaps.isEmpty()) getString(R.string.ui_none) else getString(R.string.ui_tap_for_the_times, (gaps.size)), if (gaps.isEmpty()) cSecondary else cOrange) {
             showText("Not running", if (gaps.isEmpty()) "Focus Filter Suite has been running the whole time since it was last switched on." else gaps.reversed().joinToString("\n\n") { AliveLog.describe(it) })
         })
     }
     val streakCard = card()
     run {
         val st2 = Streaks.compute(ReportStore.loosened(this), ReportStore.first(this, now), java.time.LocalDate.now().toEpochDay())
-        streakCard.add(valueRow("Days without loosening", "${st2.current} (best ${st2.best})", if (st2.current > 0) cGreen else cSecondary))
-        streakCard.add(valueRow("Weekly report", "Open", cBlue) { showText("Your week", ReportStore.lines(this).joinToString("\n\n")) })
+        streakCard.add(valueRow(getString(R.string.ui_days_without_loosening), getString(R.string.ui_best, (st2.current), (st2.best)), if (st2.current > 0) cGreen else cSecondary))
+        streakCard.add(valueRow(getString(R.string.ui_weekly_report), getString(R.string.ui_open), cBlue) { showText(getString(R.string.ui_your_week), ReportStore.lines(this).joinToString("\n\n")) })
     }
-    header("Ways around protection", help = "ways-around")
+    header(getString(R.string.ui_ways_around_protection), help = "ways-around")
     val health = healthItems(s)
     val hc = card()
-    for (h in health) hc.add(valueRow(h.label, if (h.ok) "OK" else if (h.optional) "Optional" else "Fix", if (h.ok) cGreen else if (h.optional) cSecondary else cOrange) {
-        toast(if (h.ok) "${h.label}: fine" else h.advice)
+    for (h in health) hc.add(valueRow(h.label, if (h.ok) getString(R.string.ui_ok) else if (h.optional) getString(R.string.ui_optional) else getString(R.string.ui_fix), if (h.ok) cGreen else if (h.optional) cSecondary else cOrange) {
+        toast(if (h.ok) getString(R.string.ui_fine, (h.label)) else h.advice)
     })
-    header("Service")
+    header(getString(R.string.ui_service))
     val status = card()
     status.add(valueRow("Accessibility service", if (svc) "On" else "Off", if (svc) cGreen else cRed) { startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) })
     CrashLog.noteOf(this, "svc-ok")?.let { status.add(valueRow("Last check by the service", it.removeSuffix(" checking"), cSecondary)) }
-    status.add(actionRow("Run the self-test") { runSelfTest() })
+    status.add(actionRow(getString(R.string.ui_run_the_self_test)) { runSelfTest() })
 }
 
 internal fun MainActivity.screenFriend(s: Settings) {
     val now = Clock.now()
     val fc = card()
-    if (s.friendKey.isEmpty()) fc.add(valueRow("Friend code", "Off · set up", cBlue) { startFriendSetup() })
-    else fc.add(valueRow("Friend code", "On: loosening needs a code from your friend", cGreen) {
+    if (s.friendKey.isEmpty()) fc.add(valueRow(getString(R.string.ui_friend_code), getString(R.string.ui_off_set_up), cBlue) { startFriendSetup() })
+    else fc.add(valueRow(getString(R.string.ui_friend_code), getString(R.string.ui_on_loosening_needs_a_code_from), cGreen) {
         confirm("Remove the friend code?", "Removing it needs a code from your friend, and then waits for the delay.", "Remove") { go(Change.friendClear()) }
     })
     help("friend-code")
@@ -178,16 +178,16 @@ internal fun MainActivity.screenFriend(s: Settings) {
 internal fun MainActivity.screenExt(s: Settings) {
     val now = Clock.now()
     val extCard = card()
-    extCard.add(valueRow("Pairing token", "Tap to copy, then paste it into the extension", cBlue) {
+    extCard.add(valueRow(getString(R.string.ui_pairing_token), getString(R.string.ui_tap_to_copy_then_paste_it), cBlue) {
         (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Focus Filter Suite pairing token", ExtServer.token(this)))
-        toast("Copied. Paste it into the extension's Pixel pairing box.")
+        toast(getString(R.string.ui_copied_paste_it_into_the_extension))
     })
     run {
         val nowE = Clock.now()
         if (ExtServer.beats.isEmpty()) extCard.add(valueRow("Heartbeat", if (ExtServer.port == 0) "Server not running (turn the accessibility service on)" else "None yet (port ${ExtServer.port})", cSecondary))
         for ((ch, b) in ExtServer.beats) {
             val age = (nowE - b.at) / 1000
-            extCard.add(valueRow(when (ch) { "nightly" -> "Firefox Nightly"; "beta" -> "Firefox Beta"; "release" -> "Firefox"; "edge" -> "Microsoft Edge"; else -> "Chromium browser" }, (if (age <= 20) "connected" else "last seen " + Engine.formatSeconds(age) + " ago") + (if (!b.privateAllowed) " · NOT allowed in private windows" else "") + (if (b.extVersion.isNotEmpty()) " · v" + b.extVersion else ""), if (age <= 20 && b.privateAllowed) cGreen else cOrange))
+            extCard.add(valueRow(when (ch) { "nightly" -> getString(R.string.ui_firefox_nightly); "beta" -> getString(R.string.ui_firefox_beta); "release" -> getString(R.string.ui_firefox); "edge" -> getString(R.string.ui_microsoft_edge); else -> getString(R.string.ui_chromium_browser) }, (if (age <= 20) "connected" else getString(R.string.ui_last_seen) + Engine.formatSeconds(age) + " ago") + (if (!b.privateAllowed) getString(R.string.ui_not_allowed_in_private_windows) else "") + (if (b.extVersion.isNotEmpty()) " · v" + b.extVersion else ""), if (age <= 20 && b.privateAllowed) cGreen else cOrange))
         }
         val ca = ExtServer.committedAt(this)
         extCard.add(valueRow("Extension rules kept for reinstalls", if (ca == 0L) "None yet" else "Saved " + SleepSchedule.formatClock(ca, nowE) + (if (ExtServer.hasPending(this)) " · a looser copy is waiting out the delay" else ""), cSecondary))
@@ -208,72 +208,72 @@ internal fun MainActivity.screenPermissions(s: Settings) {
     prot.add(valueRow("Accessibility service", if (svc) "On" else "Off", if (svc) cGreen else cRed) { startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) })
     val overlayOk = LockState.overlayGranted(this)
     val usageOk = LockState.usageGranted(this)
-    prot.add(valueRow("Display over other apps", if (overlayOk) "On" else "Needed", if (overlayOk) cGreen else cRed) {
-        if (overlayOk) toast("Already on. It can't be switched off while Protection is on.") else LockState.openSettings(this, Need.OVERLAY)
+    prot.add(valueRow(getString(R.string.ui_display_over_other_apps), if (overlayOk) getString(R.string.ui_on) else getString(R.string.ui_needed), if (overlayOk) cGreen else cRed) {
+        if (overlayOk) toast(getString(R.string.ui_already_on_it_can_t_be)) else LockState.openSettings(this, Need.OVERLAY)
     })
-    prot.add(valueRow("Usage access", if (usageOk) "On" else "Needed", if (usageOk) cGreen else cRed) {
-        if (usageOk) toast("Already on. It can't be switched off while Protection is on.") else LockState.openSettings(this, Need.USAGE)
+    prot.add(valueRow(getString(R.string.ui_usage_access), if (usageOk) getString(R.string.ui_on) else getString(R.string.ui_needed), if (usageOk) cGreen else cRed) {
+        if (usageOk) toast(getString(R.string.ui_already_on_it_can_t_be)) else LockState.openSettings(this, Need.USAGE)
     })
     val adminOn = AdminReceiver.isActive(this)
-    prot.add(valueRow("Device administrator (optional)", if (adminOn) "On" else "Off", if (adminOn) cGreen else cSecondary) {
-        if (adminOn) toast("Already on. Deactivating it is a protected page.") else startActivity(AdminReceiver.activateIntent(this))
+    prot.add(valueRow(getString(R.string.ui_device_administrator_optional), if (adminOn) getString(R.string.ui_on) else getString(R.string.ui_off), if (adminOn) cGreen else cSecondary) {
+        if (adminOn) toast(getString(R.string.ui_already_on_deactivating_it_is_a)) else startActivity(AdminReceiver.activateIntent(this))
     })
     help("protected-pages")
-    if (!svc) footer("On Android 13+ the Accessibility switch can be greyed out: open this app's App info, tap ⋮, then Allow restricted settings.", cRed)
+    if (!svc) footer(getString(R.string.ui_on_android_13_the_accessibility_switch), cRed)
 }
 
 internal fun MainActivity.screenOwner(s: Settings) {
     val now = Clock.now()
     val ownerCard = card()
     val isOwner = OwnerMode.isOwner(this)
-    ownerCard.add(valueRow("Device owner", if (isOwner) "Yes" else "No", if (isOwner) cGreen else cSecondary) {
-        if (isOwner) toast("The app is the device owner.") else showOwnerSetup()
+    ownerCard.add(valueRow(getString(R.string.ui_device_owner), if (isOwner) getString(R.string.ui_yes) else getString(R.string.ui_no), if (isOwner) cGreen else cSecondary) {
+        if (isOwner) toast(getString(R.string.ui_the_app_is_the_device_owner)) else showOwnerSetup()
     })
-    if (isOwner && Watchdog.debuggingOn(this)) ownerCard.add(valueRow("USB debugging is still on", "Turn it off now that device owner is set (tap to open Developer options)", cOrange) {
+    if (isOwner && Watchdog.debuggingOn(this)) ownerCard.add(valueRow(getString(R.string.ui_usb_debugging_is_still_on), getString(R.string.ui_turn_it_off_now_that_device), cOrange) {
         try { startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) } catch (e: Exception) { toast("Open Settings → System → Developer options.") }
     })
     if (isOwner) {
-        ownerCard.add(toggleRow(s, Features.OWNER_LOCK, "Android itself refuses: safe mode, factory reset, USB debugging, changing the date, time or time zone, Force stop / Clear data (this app included), new users, switching users, work, clone and private profiles, changing default apps (launcher, keyboard, browser), unknown-source installs, and removing apps named by protect lines."))
-        ownerCard.add(toggleRow(s, Features.OWNER_SUSPEND, "Blocked apps are suspended by Android and can't start, so there is no screen to get round. You see Android's \"app paused\" box instead of the block screen. System and essential apps are never suspended."))
+        ownerCard.add(toggleRow(s, Features.OWNER_LOCK, getString(R.string.ui_android_itself_refuses_safe_mode_factory)))
+        ownerCard.add(toggleRow(s, Features.OWNER_SUSPEND, getString(R.string.ui_blocked_apps_are_suspended_by_android)))
         val canGive = !s.isOn(Features.OWNER_LOCK) && !s.isOn(Features.OWNER_SUSPEND)
-        ownerCard.add(actionRow(if (canGive) "Give up device owner" else "Give up device owner (switch both off first; that waits for the Protection delay)") {
-            if (!canGive) toast("Turn both switches off first. Turning them off waits for the delay.")
-            else confirm("Give up device owner?", "Android's locks come off and the app is an ordinary app again. Getting it back needs the computer command again.", "Give up") {
-                toast(if (OwnerMode.giveUp(this)) "Done" else "Couldn't give it up")
+        ownerCard.add(actionRow(if (canGive) getString(R.string.ui_give_up_device_owner) else getString(R.string.ui_give_up_device_owner_switch_both)) {
+            if (!canGive) toast(getString(R.string.ui_turn_both_switches_off_first_turning))
+            else confirm(getString(R.string.ui_give_up_device_owner_2), getString(R.string.ui_android_s_locks_come_off_and), getString(R.string.ui_give_up)) {
+                toast(if (OwnerMode.giveUp(this)) getString(R.string.ui_done) else getString(R.string.ui_couldn_t_give_it_up))
                 render()
             }
         })
     } else {
         // A live checklist for the one-time computer step. The app can't see accounts, so that step is by hand.
         val unlockedNow = !s.protection || s.unlocked(now)
-        ownerCard.add(valueRow("1. Unlock Settings", if (!s.protection) "Protection is off: nothing to unlock" else if (unlockedNow) "Unlocked for " + Engine.formatSeconds((s.unlockUntil - now) / 1000) else "Locked: tap to request (waits for the Protection delay, then 10 minutes)", if (unlockedNow) cGreen else cOrange) {
+        ownerCard.add(valueRow(getString(R.string.ui_1_unlock_settings), if (!s.protection) getString(R.string.ui_protection_is_off_nothing_to_unlock) else if (unlockedNow) getString(R.string.ui_unlocked_for) + Engine.formatSeconds((s.unlockUntil - now) / 1000) else getString(R.string.ui_locked_tap_to_request_waits_for), if (unlockedNow) cGreen else cOrange) {
             if (!unlockedNow) go(Change.unlock()) else toast("Settings is unlocked. Do steps 2 to 5 before the window ends.")
         })
         val dbg = Watchdog.debuggingOn(this)
-        ownerCard.add(valueRow("2. USB debugging", if (dbg) "On" else "Off: tap to open Developer options", if (dbg) cGreen else cOrange) {
-            if (!unlockedNow) toast("Settings is locked. Request the unlock in step 1 first.")
+        ownerCard.add(valueRow(getString(R.string.ui_2_usb_debugging), if (dbg) getString(R.string.ui_on) else getString(R.string.ui_off_tap_to_open_developer_options), if (dbg) cGreen else cOrange) {
+            if (!unlockedNow) toast(getString(R.string.ui_settings_is_locked_request_the_unlock))
             else try { startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) } catch (e: Exception) { toast("Open Settings → System → Developer options (turn them on by tapping Build number 7 times).") }
         })
         val ticks = backupTicks().size
-        ownerCard.add(valueRow("3. Save your data", if (backupDone()) "All ticked" else "$ticks of ${backupItems.size} ticked. Removing an account deletes data kept only on the phone (Google Fit history, chats). Tap to tick them off", if (backupDone()) cGreen else cOrange) { showBackupCheck() })
+        ownerCard.add(valueRow(getString(R.string.ui_3_save_your_data), if (backupDone()) getString(R.string.ui_all_ticked) else getString(R.string.ui_of_ticked_removing_an_account_deletes, ticks, (backupItems.size)), if (backupDone()) cGreen else cOrange) { showBackupCheck() })
         val multi = multipleUsersOn()
-        ownerCard.add(valueRow("4. Accounts and other users", if (multi) "Other users exist: remove them" else "Remove your Google account (the app can't check this). Tap to open accounts", if (multi) cOrange else cSecondary) {
+        ownerCard.add(valueRow(getString(R.string.ui_4_accounts_and_other_users), if (multi) getString(R.string.ui_other_users_exist_remove_them) else getString(R.string.ui_remove_your_google_account_the_app), if (multi) cOrange else cSecondary) {
             val openAccounts = { try { startActivity(Intent(AndroidSettings.ACTION_SYNC_SETTINGS)) } catch (e: Exception) { toast("Open Settings → Passwords & accounts.") } }
             if (backupDone()) openAccounts()
-            else confirm("Data not saved yet", "You haven't ticked everything on the save list. Removing an account can delete health history, chats and other data kept only on this phone, and it can't be undone.", "Open accounts anyway") { openAccounts() }
+            else confirm(getString(R.string.ui_data_not_saved_yet), getString(R.string.ui_you_haven_t_ticked_everything_on), getString(R.string.ui_open_accounts_anyway)) { openAccounts() }
         })
         val cmdLine = OwnerMode.setupCommand(this)
-        ownerCard.add(valueRow("5. Run on a computer", "Tap to copy the command; plug in, allow debugging, paste it", cBlue) {
+        ownerCard.add(valueRow(getString(R.string.ui_5_run_on_a_computer), getString(R.string.ui_tap_to_copy_the_command_plug), cBlue) {
             (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("command", cmdLine))
             toast("Copied: $cmdLine")
         })
-        ownerCard.add(actionRow("Send the command to my computer") {
+        ownerCard.add(actionRow(getString(R.string.ui_send_the_command_to_my_computer)) {
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, cmdLine), "Send the command"))
         })
-        ownerCard.add(valueRow("6. Check", "This card turns to Yes when it worked. Then add your accounts back and switch the lock on", cSecondary))
-        ownerCard.add(actionRow("Full instructions") { showOwnerSetup() })
+        ownerCard.add(valueRow(getString(R.string.ui_6_check), getString(R.string.ui_this_card_turns_to_yes_when), cSecondary))
+        ownerCard.add(actionRow(getString(R.string.ui_full_instructions)) { showOwnerSetup() })
     }
-    footer("Device owner is what apps like Andoff use to block safe mode, factory reset and uninstalling. It can only be set from a computer, and Android usually insists no accounts are on the phone at that moment. Two things to know first: with the lock on, factory reset and USB debugging are refused until you switch the lock off, which waits for the Protection delay; and only one app can be device owner, so this can't be used together with Andoff. This has not been tried on a real phone.", cOrange)
+    footer(getString(R.string.ui_device_owner_is_what_apps_like), cOrange)
 
 }
 
@@ -307,19 +307,19 @@ internal fun MainActivity.accessibilityCards() {
 internal fun MainActivity.showOwnerSetup() {
     val cmd = OwnerMode.setupCommand(this)
     AlertDialog.Builder(this, dialogTheme)
-        .setTitle("Make this app the device owner")
-        .setMessage("0. Save your data first. Removing an account deletes what is kept only on the phone, such as Google Fit history or chat backups that never finished. Use the Save your data list on this screen.\n" +
-            "1. Remove your Google (and any other) accounts from the phone for now: Android refuses otherwise. You add them back afterwards.\n" +
-            "2. Turn on Developer options and USB debugging, and plug the phone into a computer with adb.\n" +
-            "3. Run:\n\n$cmd\n\n" +
-            "4. Come back here: this row should say Yes. Add your accounts back, then switch the lock on.\n\n" +
-            "Once the lock is on, USB debugging is refused until the lock is switched off (which waits for the delay), so finish everything you need adb for first. If Android says the device is already set up or has accounts, it will not work on this phone without a factory reset. I could not test this on Android 17.")
-        .setPositiveButton("Copy command") { _, _ ->
+        .setTitle(getString(R.string.ui_make_this_app_the_device_owner))
+        .setMessage(getString(R.string.ui_0_save_your_data_first_removing) +
+            getString(R.string.ui_1_remove_your_google_and_any) +
+            getString(R.string.ui_2_turn_on_developer_options_and) +
+            getString(R.string.ui_3_run, cmd) +
+            getString(R.string.ui_4_come_back_here_this_row) +
+            getString(R.string.ui_once_the_lock_is_on_usb))
+        .setPositiveButton(getString(R.string.ui_copy_command)) { _, _ ->
             (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("command", cmd))
-            toast("Copied")
+            toast(getString(R.string.ui_copied_2))
         }
-        .setNeutralButton("Save list") { _, _ -> showBackupCheck() }
-        .setNegativeButton("Close", null)
+        .setNeutralButton(getString(R.string.ui_save_list)) { _, _ -> showBackupCheck() }
+        .setNegativeButton(getString(R.string.ui_close), null)
         .display()
 }
 
@@ -336,9 +336,9 @@ internal fun MainActivity.installedKnownBrowsers(): List<ExtGuard.Known> {
 internal fun MainActivity.showBrowserPicker() {
     val options = installedKnownBrowsers()
     if (options.isEmpty()) {
-        AlertDialog.Builder(this, dialogTheme).setTitle("No supported browser installed")
-            .setMessage("Install one that can run the Focus Filter Suite extension: Firefox Nightly, Firefox, Firefox Beta or Microsoft Edge (Chrome on Android can't run extensions). Then come back here.")
-            .setPositiveButton("OK", null).display()
+        AlertDialog.Builder(this, dialogTheme).setTitle(getString(R.string.ui_no_supported_browser_installed))
+            .setMessage(getString(R.string.ui_install_one_that_can_run_the))
+            .setPositiveButton(getString(R.string.ui_ok), null).display()
         return
     }
     val s = Store.get(this)
@@ -346,36 +346,36 @@ internal fun MainActivity.showBrowserPicker() {
     val currentPkg = current.firstOrNull()?.targets?.firstOrNull()?.pkg
     var picked = options.indexOfFirst { it.pkg == currentPkg }.coerceAtLeast(0)
     AlertDialog.Builder(this, dialogTheme)
-        .setTitle("Only browser")
+        .setTitle(getString(R.string.ui_only_browser))
         .setSingleChoiceItems(options.map { it.label + if (it.chromium) "  (Chromium)" else "" }.toTypedArray(), picked) { _, i -> picked = i }
-        .setPositiveButton("Use this browser") { _, _ ->
+        .setPositiveButton(getString(R.string.ui_use_this_browser)) { _, _ ->
             val k = options[picked]
-            val line = "require browser " + k.alias
+            val line = getString(R.string.ui_require_browser) + k.alias
             val removes = current.map { it.text }.filter { it != line }
             if (currentPkg == k.pkg && removes.isEmpty()) { toast("Already set"); return@setPositiveButton }
             applyEdit(RuleText.Edit(listOf(line), removes))
-            if (!OwnerMode.isOwner(this)) toast("Links opened from other apps may still try another browser; they are blocked, not redirected. Device owner mode can make " + k.label + " the forced default.")
+            if (!OwnerMode.isOwner(this)) toast(getString(R.string.ui_links_opened_from_other_apps_may) + k.label + getString(R.string.ui_the_forced_default))
         }
-        .setNeutralButton("Remove") { _, _ ->
+        .setNeutralButton(getString(R.string.ui_remove)) { _, _ ->
             if (current.isEmpty()) toast("Nothing to remove") else applyEdit(RuleText.Edit(emptyList(), current.map { it.text }))
         }
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .display()
 }
 
 internal fun MainActivity.askFriendCode(partner: (() -> Unit)? = null, then: () -> Unit) {
     val et = EditText(this).apply {
-        setTextColor(cLabel); setHintTextColor(cSecondary); hint = "6-digit code"
+        setTextColor(cLabel); setHintTextColor(cSecondary); hint = getString(R.string.ui_6_digit_code)
         inputType = InputType.TYPE_CLASS_NUMBER
         filters = arrayOf(android.text.InputFilter.LengthFilter(6))
         setPadding(dp(24), dp(14), dp(24), dp(14))
     }
     AlertDialog.Builder(this, dialogTheme)
-        .setTitle("Friend code")
-        .setMessage("This loosens something. Ask your friend for the 6-digit code from their authenticator app.")
+        .setTitle(getString(R.string.ui_friend_code))
+        .setMessage(getString(R.string.ui_this_loosens_something_ask_your_friend))
         .setView(et)
-        .setPositiveButton("Continue") { _, _ -> Store.setCode(et.text.toString().trim()); then() }
-        .setNegativeButton("Cancel", null)
+        .setPositiveButton(getString(R.string.ui_continue)) { _, _ -> Store.setCode(et.text.toString().trim()); then() }
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .apply { if (partner != null) setNeutralButton(R.string.partner_ask_later) { _, _ -> partner() } }
         .display()
 }
@@ -399,19 +399,19 @@ internal fun MainActivity.askPartnerApproval(title: String, pendingId: String?, 
             else if (requestId != null) toast(GistSync.approveOther(this, requestId, code))
             render()
         }
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .display()
 }
 
 internal fun MainActivity.startFriendSetup() {
     val secret = Totp.newSecret()
-    val text = "Focus Filter Suite friend code key: $secret\n\nAdd it to an authenticator app (Google Authenticator, Aegis, 2FA…): choose 'enter a setup key', type 'time based'.\n(Or open this link on a phone with one: ${Totp.uri(secret)})"
+    val text = getString(R.string.ui_focus_filter_suite_friend_code_key, secret, (Totp.uri(secret)))
     val dlg = AlertDialog.Builder(this, dialogTheme)
-        .setTitle("Set up a friend code")
-        .setMessage("1. Send this key to your friend now (Share), then do NOT add it to your own authenticator: this phone can't stop you, only you can.\n\n2. Tap Turn on. From then on, anything that loosens needs a code from your friend, as well as its delay.\n\n" + secret.chunked(4).joinToString(" "))
+        .setTitle(getString(R.string.ui_set_up_a_friend_code))
+        .setMessage(getString(R.string.ui_1_send_this_key_to_your) + secret.chunked(4).joinToString(" "))
         .setPositiveButton("Turn on") { _, _ -> go(Change.friendSet(secret)) }
-        .setNeutralButton("Share", null)
-        .setNegativeButton("Cancel", null)
+        .setNeutralButton(getString(R.string.ui_share), null)
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .create()
     dlg.display()
     dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {

@@ -122,7 +122,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         loadLook()
         CrashLog.install(this)
-        title = "Focus Filter Suite"
+        title = getString(R.string.ui_focus_filter_suite_2)
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
@@ -191,7 +191,7 @@ class MainActivity : Activity() {
         OwnerMode.sync(this, force = true)
         LockService.ensure(this)
         // Opening the app is a moment to make sure blocking is really running (and to put it right if it isn't).
-        try { GuardHealth.check(this, "app opened") } catch (e: Throwable) { }
+        try { GuardHealth.check(this, getString(R.string.ui_app_opened)) } catch (e: Throwable) { }
         handler.postDelayed(refresher, 3000)
         try { GistSync.tick(this) } catch (e: Throwable) { }
         maybeFirstRun()
@@ -249,7 +249,7 @@ class MainActivity : Activity() {
                 .setShortLabel(label)
                 .setIntent(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("shortcut", action))
                 .build()
-            sm.setDynamicShortcuts(listOf(sc("why", "Why was this blocked?", "why"), sc("search", "Search", "search"), sc("downtime", "Downtime", "downtime")))
+            sm.setDynamicShortcuts(listOf(sc("why", getString(R.string.ui_why_was_this_blocked), "why"), sc("search", getString(R.string.ui_search), "search"), sc("downtime", getString(R.string.ui_downtime), "downtime")))
         } catch (e: Throwable) { }
     }
 
@@ -536,22 +536,22 @@ class MainActivity : Activity() {
                 val out = pendingRulesExport ?: return
                 contentResolver.openOutputStream(uri, "wt")?.use { it.write(out.toByteArray(Charsets.UTF_8)) }
                 pendingRulesExport = null
-                toast("focus-rules.json saved.")
+                toast(getString(R.string.ui_focus_rules_json_saved))
                 return
             }
             if (requestCode == REQ_EXPORT) {
                 contentResolver.openOutputStream(uri, "wt")?.use { it.write(Transfer.export(Store.get(this)).toByteArray(Charsets.UTF_8)) }
-                toast("Settings saved. The API key is not included.")
+                toast(getString(R.string.ui_settings_saved_the_api_key_is))
             } else if (requestCode == REQ_IMPORT) {
                 val text = contentResolver.openInputStream(uri)?.use { it.readBytes().take(200_000).toByteArray().toString(Charsets.UTF_8) } ?: ""
                 val want = Transfer.read(text)
                 if (want == null) { toast("That isn't a Focus Filter Suite settings file"); return }
                 val cs = Transfer.changes(Store.get(this), want)
-                if (cs.isEmpty()) { toast("Nothing to change: these settings are already in place"); return }
+                if (cs.isEmpty()) { toast(getString(R.string.ui_nothing_to_change_these_settings_are)); return }
                 AlertDialog.Builder(this, dialogTheme)
                     .setTitle("Import ${cs.size} change" + (if (cs.size == 1) "" else "s") + "?")
-                    .setMessage("Stricter settings apply at once. Anything that loosens a setting waits for its normal delay, and the loosening lock still applies.")
-                    .setPositiveButton("Import") { _, _ ->
+                    .setMessage(getString(R.string.ui_stricter_settings_apply_at_once_anything))
+                    .setPositiveButton(getString(R.string.ui_import)) { _, _ ->
                         var done = 0; var queued = 0; var refused = 0
                         for (c in cs) when (Store.request(this, c)) {
                             is Outcome.Applied -> done++
@@ -559,14 +559,14 @@ class MainActivity : Activity() {
                             is Outcome.Rejected -> refused++
                             else -> {}
                         }
-                        toast("Imported: $done applied, $queued waiting" + (if (refused > 0) ", $refused refused" else ""))
+                        toast(getString(R.string.ui_imported_applied_waiting, done, queued) + (if (refused > 0) getString(R.string.ui_refused, refused) else ""))
                         render()
                     }
-                    .setNegativeButton("Cancel", null)
+                    .setNegativeButton(getString(R.string.ui_cancel), null)
                     .display()
             }
         } catch (e: Exception) {
-            toast("That didn't work: " + (e.message ?: e.javaClass.simpleName).take(60))
+            toast(getString(R.string.ui_that_didn_t_work) + (e.message ?: e.javaClass.simpleName).take(60))
         }
     }
 
@@ -616,15 +616,15 @@ class MainActivity : Activity() {
         dockBar.visibility = View.GONE
         root.removeAllViews()
         curBody = null
-        largeTitle("Focus Filter Suite", "Before you continue")
-        header("How this app uses Accessibility")
+        largeTitle(getString(R.string.ui_focus_filter_suite_2), getString(R.string.ui_before_you_continue))
+        header(getString(R.string.ui_how_this_app_uses_accessibility))
         accessibilityCards()
-        root.addView(pill("Agree and continue") {
+        root.addView(pill(getString(R.string.ui_agree_and_continue)) {
             getSharedPreferences("ui", Context.MODE_PRIVATE).edit().putBoolean("disclosure_ok", true).apply()
             render()
         })
-        root.addView(pill("Decline", filled = false) { finish() })
-        footer("If you decline, the app closes and nothing is turned on.")
+        root.addView(pill(getString(R.string.ui_decline), filled = false) { finish() })
+        footer(getString(R.string.ui_if_you_decline_the_app_closes))
         lastSig = signature()
     }
 
@@ -651,18 +651,18 @@ class MainActivity : Activity() {
         dockBar.visibility = View.GONE
         root.removeAllViews()
         curBody = null
-        root.addView(label("Something went wrong drawing this screen", 22f, cLabel, true).apply { setPadding(dp(20), dp(24), dp(20), dp(8)) })
-        root.addView(label("Nothing was lost, and blocking keeps working. Copy the text below and send it to be fixed.", 14f, cSecondary).apply { setPadding(dp(20), 0, dp(20), dp(12)) })
+        root.addView(label(getString(R.string.ui_something_went_wrong_drawing_this_screen), 22f, cLabel, true).apply { setPadding(dp(20), dp(24), dp(20), dp(8)) })
+        root.addView(label(getString(R.string.ui_nothing_was_lost_and_blocking_keeps), 14f, cSecondary).apply { setPadding(dp(20), 0, dp(20), dp(12)) })
         val text = (CrashLog.last(this) ?: e.toString())
         root.addView(label(text, 11f).apply { setPadding(dp(20), dp(4), dp(20), dp(12)); typeface = Typeface.MONOSPACE; setTextIsSelectable(true) })
-        root.addView(pill("Copy the error") {
+        root.addView(pill(getString(R.string.ui_copy_the_error)) {
             try {
                 (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
                     .setPrimaryClip(android.content.ClipData.newPlainText("Focus Filter Suite error", text))
-                toast("Copied")
-            } catch (x: Exception) { toast("Couldn't copy. Select the text and copy it.") }
+                toast(getString(R.string.ui_copied_2))
+            } catch (x: Exception) { toast(getString(R.string.ui_couldn_t_copy_select_the_text)) }
         })
-        root.addView(pill("Try again", filled = false) { render() })
+        root.addView(pill(getString(R.string.ui_try_again), filled = false) { render() })
         root.addView(pill("Open Accessibility settings", filled = false) { startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) })
     }
 
@@ -754,16 +754,16 @@ class MainActivity : Activity() {
         val now = Clock.now()
         drawn.clear()
         largeTitle(pages.first { it.first == page }.second, when (page) {
-            "today" -> java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM"))
-            "rules" -> when (rulesTab()) { 0 -> "Tightening is instant. Loosening waits."; 1 -> downtimeSubtitle(s, now); else -> "New apps are held until checked." }
-            "protection" -> "What stops you undoing your rules."
-            "history" -> "What was blocked, and why."
-            else -> "Look, AI and backup."
+            "today" -> java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern(getString(R.string.ui_eeee_d_mmmm)))
+            "rules" -> when (rulesTab()) { 0 -> getString(R.string.ui_tightening_is_instant_loosening_waits); 1 -> downtimeSubtitle(s, now); else -> getString(R.string.ui_new_apps_are_held_until_checked) }
+            "protection" -> getString(R.string.ui_what_stops_you_undoing_your_rules)
+            "history" -> getString(R.string.ui_what_was_blocked_and_why)
+            else -> getString(R.string.ui_look_ai_and_backup)
         })
         when (page) {
             "today" -> pageToday(s)
             "rules" -> {
-                root.addView(subTabs(listOf("Written", "Downtime", "Apps"), rulesTab()) { i ->
+                root.addView(subTabs(listOf(getString(R.string.ui_written), getString(R.string.ui_downtime), getString(R.string.ui_apps)), rulesTab()) { i ->
                     slideDir = if (i > rulesTab()) 1 else -1
                     goTab("rules", i)
                 }, LinearLayout.LayoutParams(match, wrap).apply { setMargins(dp(20), dp(4), dp(20), dp(8)) })

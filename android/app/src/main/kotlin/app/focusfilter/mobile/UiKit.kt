@@ -233,7 +233,7 @@ internal fun MainActivity.footer(s: String, color: Int = cSecondary) {
         host.addView(label(s, 13f, color).apply { setPadding(dp(22), dp(6), dp(22), dp(2)) })
         return
     }
-    val title = (lastHeader?.getChildAt(0) as? TextView)?.text?.toString()?.takeIf { it.isNotBlank() } ?: "More"
+    val title = (lastHeader?.getChildAt(0) as? TextView)?.text?.toString()?.takeIf { it.isNotBlank() } ?: getString(R.string.ui_more)
     host.addView(moreLine(first, color) { showHelp(title, s) })
 }
 
@@ -247,12 +247,12 @@ internal fun MainActivity.help(key: String) {
 /** "First sentence.  More ›": the whole line is the tap target. */
 internal fun MainActivity.moreLine(first: String, color: Int, onMore: () -> Unit): View =
     label("", 13f, color).apply {
-        val more = "  More ›"
+        val more = getString(R.string.ui_more_2)
         text = android.text.SpannableString(first + more).apply {
             setSpan(android.text.style.ForegroundColorSpan(cBlue), first.length, first.length + more.length, 0)
         }
         setPadding(dp(22), dp(6), dp(22), dp(6)); minHeight = dp(40)
-        contentDescription = "$first More"
+        contentDescription = getString(R.string.ui_more_3, first)
         isClickable = true; setOnClickListener { onMore() }
     }
 
@@ -270,12 +270,12 @@ internal fun MainActivity.helpIcon(title: String, text: () -> String): View = an
 
 /** One sentence, with More for the rest. Never a dead tap: with no text, or if the dialog can't open, it says so. */
 internal fun MainActivity.showHelp(title: String, text: String) {
-    val body = text.trim().ifEmpty { "No help is written for this yet." }
+    val body = text.trim().ifEmpty { getString(R.string.ui_no_help_is_written_for_this) }
     val (first, rest) = HelpText.split(body)
     try {
         if (isFinishing || isDestroyed) return
-        val b = AlertDialog.Builder(this, dialogTheme).setTitle(title).setMessage(first).setPositiveButton("OK", null)
-        if (rest.isNotEmpty()) b.setNeutralButton("More") { _, _ -> showText(title, body) }
+        val b = AlertDialog.Builder(this, dialogTheme).setTitle(title).setMessage(first).setPositiveButton(getString(R.string.ui_ok), null)
+        if (rest.isNotEmpty()) b.setNeutralButton(getString(R.string.ui_more)) { _, _ -> showText(title, body) }
         b.display()
     } catch (e: Throwable) {
         try { CrashLog.record(this, e) } catch (x: Throwable) { }
@@ -316,7 +316,7 @@ internal fun MainActivity.confirm(title: String, message: String?, yes: String, 
         .setTitle(title)
         .apply { if (message != null) setMessage(message) }
         .setPositiveButton(yes) { _, _ -> run() }
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .display()
 }
 
@@ -443,7 +443,7 @@ internal fun MainActivity.subTabs(options: List<String>, selected: Int, onSelect
             row.addView(LinearLayout(this@subTabs).apply {
                 orientation = LinearLayout.VERTICAL
                 isClickable = true
-                contentDescription = o + if (on) ", selected" else ""
+                contentDescription = o + if (on) getString(R.string.ui_selected) else ""
                 setOnClickListener { if (!on) onSelect(i) }
                 addView(label(o, Look.BODY, if (on) cBlue else cSecondary, on).apply {
                     setPadding(dp(4), dp(12), dp(4), dp(10))
@@ -480,10 +480,10 @@ internal fun MainActivity.gated(changes: List<Change>, run: () -> Unit) {
     val now = Clock.now()
     val dlg = AlertDialog.Builder(this, dialogTheme)
         .setTitle("Cool-off")
-        .setMessage(loosens.take(6).joinToString("\n") { "• " + Engine.describe(it, now) } + (if (loosens.size > 6) "\n• and ${loosens.size - 6} more" else "") +
-            "\n\nThis loosens something. You set a cool-off of $secs seconds: wait, then confirm. " + impactLine(s, loosens))
-        .setPositiveButton("Wait…", null)
-        .setNegativeButton("Never mind", null)
+        .setMessage(loosens.take(6).joinToString("\n") { "• " + Engine.describe(it, now) } + (if (loosens.size > 6) getString(R.string.ui_and_more_3, (loosens.size - 6)) else "") +
+            getString(R.string.ui_this_loosens_something_you_set_a, secs) + impactLine(s, loosens))
+        .setPositiveButton(getString(R.string.ui_wait), null)
+        .setNegativeButton(getString(R.string.ui_never_mind), null)
         .create()
     dlg.display()
     val btn = dlg.getButton(AlertDialog.BUTTON_POSITIVE)
@@ -493,7 +493,7 @@ internal fun MainActivity.gated(changes: List<Change>, run: () -> Unit) {
         override fun run() {
             if (!dlg.isShowing) return
             val left = secs - ((android.os.SystemClock.elapsedRealtime() - start) / 1000).toInt()
-            if (left > 0) { btn.text = "Wait $left s"; handler.postDelayed(this, 500) } else { btn.text = "Ask for it"; btn.isEnabled = true }
+            if (left > 0) { btn.text = getString(R.string.ui_wait_s, left); handler.postDelayed(this, 500) } else { btn.text = getString(R.string.ui_ask_for_it); btn.isEnabled = true }
         }
     }
     btn.setOnClickListener { dlg.dismiss(); run() }
@@ -503,9 +503,9 @@ internal fun MainActivity.gated(changes: List<Change>, run: () -> Unit) {
 /** One line saying whether a change applies at once or waits, and until when. */
 internal fun MainActivity.impactLine(s: Settings, changes: List<Change>): String {
     val waits = changes.filter { Engine.validate(s, it) == null && !Engine.isNoop(s, it) && Engine.isLoosening(s, it) }
-    if (waits.isEmpty()) return "Applies instantly."
+    if (waits.isEmpty()) return getString(R.string.ui_applies_instantly)
     val secs = waits.maxOf { Engine.delaySecondsFor(s, it) }
-    return "Waits " + Engine.formatSeconds(secs) + " (until " + SleepSchedule.formatClock(Clock.now() + secs * 1000L, Clock.now()) + "). You can't undo it sooner."
+    return getString(R.string.ui_waits) + Engine.formatSeconds(secs) + " (until " + SleepSchedule.formatClock(Clock.now() + secs * 1000L, Clock.now()) + getString(R.string.ui_you_can_t_undo_it_sooner)
 }
 
 internal fun MainActivity.report(o: Outcome) {
@@ -514,8 +514,8 @@ internal fun MainActivity.report(o: Outcome) {
         is Outcome.Queued -> {
             haptic(1)
             val left = Engine.formatSeconds(((Engine.dueAt(o.settings, o.pending) - Clock.now()) / 1000).coerceAtLeast(0))
-            val what = try { Engine.describe(o.pending.change, Clock.now()) } catch (e: Throwable) { "Change" }
-            showNotice("$what in $left", "Cancel") { Store.cancel(this, o.pending.id); render() }
+            val what = try { Engine.describe(o.pending.change, Clock.now()) } catch (e: Throwable) { getString(R.string.ui_change) }
+            showNotice("$what in $left", getString(R.string.ui_cancel)) { Store.cancel(this, o.pending.id); render() }
         }
         is Outcome.Unchanged -> toast(o.message)
         is Outcome.Rejected -> { haptic(2); toast(o.message) }
@@ -547,13 +547,13 @@ internal fun MainActivity.askOption(sp: Options.Spec, cur: Int) {
     }
     AlertDialog.Builder(this, dialogTheme)
         .setTitle(sp.label)
-        .setMessage("From ${sp.min} to ${sp.max}${sp.unit}. " + (if (sp.higherLoosens) "Lowering it applies at once; raising it waits for the delay." else "Raising it applies at once; lowering it waits for the delay."))
+        .setMessage(getString(R.string.ui_from_to, (sp.min), (sp.max), (sp.unit)) + (if (sp.higherLoosens) getString(R.string.ui_lowering_it_applies_at_once_raising) else getString(R.string.ui_raising_it_applies_at_once_lowering)))
         .setView(et)
-        .setPositiveButton("Set") { _, _ ->
+        .setPositiveButton(getString(R.string.ui_set)) { _, _ ->
             val v = et.text.toString().toIntOrNull()
             if (v == null || v < sp.min || v > sp.max) toast("Enter ${sp.min} to ${sp.max}") else go(Change.option(sp.key, v))
         }
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .display()
 }
 
@@ -567,13 +567,13 @@ internal fun MainActivity.askMinutes(titleText: String, currentMin: Long, onSet:
     }
     AlertDialog.Builder(this, dialogTheme)
         .setTitle(titleText)
-        .setMessage("In minutes. Raising it applies at once; lowering it waits for the current delay.")
+        .setMessage(getString(R.string.ui_in_minutes_raising_it_applies_at))
         .setView(et)
-        .setPositiveButton("Set") { _, _ ->
+        .setPositiveButton(getString(R.string.ui_set)) { _, _ ->
             val m = et.text.toString().toLongOrNull()
             if (m == null || m < 0) toast("Enter a number of minutes") else onSet(m)
         }
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .display()
 }
 
@@ -593,7 +593,7 @@ internal fun MainActivity.dueText(s: Settings, p: Pending): String = Glance.appl
 /** Cancels a waiting change: the thing it would have removed stays exactly as it was. */
 internal fun MainActivity.keep(p: Pending) {
     Store.cancel(this, p.id)
-    toast("Kept")
+    toast(getString(R.string.ui_kept))
     render()
 }
 
@@ -609,8 +609,8 @@ internal fun MainActivity.toggleRow(s: Settings, key: String, subtitle: String? 
         addView(row)
         addView(rowShell().apply {
             minimumHeight = dp(36)
-            addView(grow(label((if (turningOff) "Turning off · " else "Turning on · ") + dueText(s, p), 14f, cOrange)))
-            addView(label("Cancel", 16f, cBlue).apply {
+            addView(grow(label((if (turningOff) getString(R.string.ui_turning_off) else getString(R.string.ui_turning_on)) + dueText(s, p), 14f, cOrange)))
+            addView(label(getString(R.string.ui_cancel), 16f, cBlue).apply {
                 setPadding(dp(14), dp(8), 0, dp(8))
                 isClickable = true
                 setOnClickListener { keep(p) }

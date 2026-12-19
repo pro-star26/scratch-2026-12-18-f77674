@@ -68,35 +68,35 @@ internal fun MainActivity.arrange(key: String) {
 // ---------------------------------------------------------------- Settings
 internal fun MainActivity.pageSettings(s: Settings) {
     section("look") {
-        header("Look")
+        header(getString(R.string.ui_look))
         val l = card()
-        l.add(iconRow(R.drawable.ic_r_eye, "Look", "Theme, accent, text size, block screen") { open("appearance") })
+        l.add(iconRow(R.drawable.ic_r_eye, getString(R.string.ui_look), getString(R.string.ui_theme_accent_text_size_block_screen)) { open("appearance") })
     }
     section("sync") {
-        header("Sync")
+        header(getString(R.string.ui_sync))
         val on = GistSync.configured(this)
-        card().add(iconRow(R.drawable.ic_r_share, "Sync through your gist", if (on) GistSync.status(this).ifEmpty { "Set up" } else "With the extension, your Mac and other phones",
-            if (on) "On" else "Off", if (on) cGreen else cSecondary) { open("sync") })
+        card().add(iconRow(R.drawable.ic_r_share, getString(R.string.ui_sync_through_your_gist), if (on) GistSync.status(this).ifEmpty { getString(R.string.ui_set_up) } else getString(R.string.ui_with_the_extension_your_mac_and),
+            if (on) getString(R.string.ui_on) else getString(R.string.ui_off), if (on) cGreen else cSecondary) { open("sync") })
     }
     section("ai") {
-        header("AI")
+        header(getString(R.string.ui_ai))
         val a = card()
-        a.add(iconRow(R.drawable.ic_r_key, "AI model and key", "For rule checks and App review",
-            if (s.aiReady) "Set" else "Not set", if (s.aiReady) cGreen else cOrange) { open("ai") })
+        a.add(iconRow(R.drawable.ic_r_key, getString(R.string.ui_ai_model_and_key), getString(R.string.ui_for_rule_checks_and_app_review),
+            if (s.aiReady) getString(R.string.ui_set) else getString(R.string.ui_not_set), if (s.aiReady) cGreen else cOrange) { open("ai") })
     }
     section("data") {
-        header("Data")
-        card().add(iconRow(R.drawable.ic_r_share, "Backup and sharing", "Export, import, focus-rules file") { open("backup") })
+        header(getString(R.string.ui_data))
+        card().add(iconRow(R.drawable.ic_r_share, getString(R.string.ui_backup_and_sharing), getString(R.string.ui_export_import_focus_rules_file)) { open("backup") })
     }
     section("help") {
-        header("Help")
+        header(getString(R.string.ui_help))
         val h = card()
-        h.add(iconRow(R.drawable.ic_r_search, "Search", "Find a setting, rule or app") { showSearch() })
-        h.add(iconRow(R.drawable.ic_r_help, "Take the tour") { showTour() })
-        h.add(iconRow(R.drawable.ic_nav_protection, "How Accessibility is used") { open("a11y") })
-        h.add(iconRow(R.drawable.ic_nav_settings, "Advanced", "Screen capture, older switches") { open("advanced") })
+        h.add(iconRow(R.drawable.ic_r_search, getString(R.string.ui_search), getString(R.string.ui_find_a_setting_rule_or_app)) { showSearch() })
+        h.add(iconRow(R.drawable.ic_r_help, getString(R.string.ui_take_the_tour)) { showTour() })
+        h.add(iconRow(R.drawable.ic_nav_protection, getString(R.string.ui_how_accessibility_is_used)) { open("a11y") })
+        h.add(iconRow(R.drawable.ic_nav_settings, getString(R.string.ui_advanced), getString(R.string.ui_screen_capture_older_switches)) { open("advanced") })
     }
-    root.addView(label("Focus Filter Suite " + versionName(), 12f, cSecondary).apply { gravity = Gravity.CENTER; setPadding(0, dp(24), 0, 0) })
+    root.addView(label(getString(R.string.ui_focus_filter_suite) + versionName(), 12f, cSecondary).apply { gravity = Gravity.CENTER; setPadding(0, dp(24), 0, 0) })
 }
 
 // ---------------------------------------------------------------- detail screens
@@ -104,50 +104,50 @@ internal fun MainActivity.pageSettings(s: Settings) {
 /** Settings > Sync: the GitHub token and gist id shared with the extension (SUITE-SPEC §5). */
 internal fun MainActivity.screenSync(s: Settings) {
     val on = GistSync.configured(this)
-    header("Gist")
+    header(getString(R.string.ui_gist))
     val g = card()
-    g.add(valueRow("Token and gist id", if (on) "Saved on this phone · tap to change" else "Not set", cBlue) { askGist() })
+    g.add(valueRow(getString(R.string.ui_token_and_gist_id), if (on) getString(R.string.ui_saved_on_this_phone_tap_to) else getString(R.string.ui_not_set), cBlue) { askGist() })
     if (on) {
-        g.add(valueRow("Last sync", GistSync.status(this).ifEmpty { "Not yet" } + (GistSync.lastOk(this).takeIf { it > 0 }?.let { " · " + SleepSchedule.formatClock(it, System.currentTimeMillis()) } ?: "")))
-        g.add(actionRow("Sync now") { toast("Syncing…"); GistSync.syncNow(this) { m -> toast(m); render() } })
-        g.add(actionRow("Stop syncing on this phone", cRed) {
-            confirm("Stop syncing?", "The token and gist id are removed from this phone. What was already applied stays.", "Stop") { GistSync.forget(this); render() }
+        g.add(valueRow(getString(R.string.ui_last_sync), GistSync.status(this).ifEmpty { getString(R.string.ui_not_yet) } + (GistSync.lastOk(this).takeIf { it > 0 }?.let { " · " + SleepSchedule.formatClock(it, System.currentTimeMillis()) } ?: "")))
+        g.add(actionRow(getString(R.string.ui_sync_now)) { toast(getString(R.string.ui_syncing)); GistSync.syncNow(this) { m -> toast(m); render() } })
+        g.add(actionRow(getString(R.string.ui_stop_syncing_on_this_phone), cRed) {
+            confirm(getString(R.string.ui_stop_syncing), getString(R.string.ui_the_token_and_gist_id_are), getString(R.string.ui_stop)) { GistSync.forget(this); render() }
         })
     }
     help("sync")
-    header("This device")
-    card().add(valueRow("Name", GistSync.deviceName(this), cBlue) {
+    header(getString(R.string.ui_this_device))
+    card().add(valueRow(getString(R.string.ui_name), GistSync.deviceName(this), cBlue) {
         val et = EditText(this).apply { setText(GistSync.deviceName(this@screenSync)); setSingleLine(true); setPadding(dp(24), dp(14), dp(24), dp(14)) }
-        AlertDialog.Builder(this, dialogTheme).setTitle("Device name").setView(et)
-            .setPositiveButton("Save") { _, _ -> if (et.text.isNotBlank()) { GistSync.setDeviceName(this, et.text.toString()); render() } }
-            .setNegativeButton("Cancel", null).display()
+        AlertDialog.Builder(this, dialogTheme).setTitle(getString(R.string.ui_device_name)).setView(et)
+            .setPositiveButton(getString(R.string.ui_save)) { _, _ -> if (et.text.isNotBlank()) { GistSync.setDeviceName(this, et.text.toString()); render() } }
+            .setNegativeButton(getString(R.string.ui_cancel), null).display()
     })
 }
 
 internal fun MainActivity.askGist() {
     val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
     val token = EditText(this).apply {
-        hint = "GitHub token (ghp_… or github_pat_…)"; setSingleLine(true)
+        hint = getString(R.string.ui_github_token_ghp_or_github_pat); setSingleLine(true)
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
     }
-    val id = EditText(this).apply { hint = "Gist id or link"; setSingleLine(true) }
+    val id = EditText(this).apply { hint = getString(R.string.ui_gist_id_or_link); setSingleLine(true) }
     col.addView(token); col.addView(id)
-    AlertDialog.Builder(this, dialogTheme).setTitle("Sync through your gist").setView(col)
-        .setMessage("The same token and gist id as the extension's Settings > Sync.")
-        .setPositiveButton("Save") { _, _ ->
+    AlertDialog.Builder(this, dialogTheme).setTitle(getString(R.string.ui_sync_through_your_gist)).setView(col)
+        .setMessage(getString(R.string.ui_the_same_token_and_gist_id))
+        .setPositiveButton(getString(R.string.ui_save)) { _, _ ->
             val t = token.text.toString().trim(); val g = GistSync.gistIdOf(id.text.toString())
             when {
-                !GistSync.validToken(t) -> toast("That doesn't look like a GitHub token.")
-                !GistSync.validGistId(g) -> toast("That doesn't look like a gist id.")
+                !GistSync.validToken(t) -> toast(getString(R.string.ui_that_doesn_t_look_like_a))
+                !GistSync.validGistId(g) -> toast(getString(R.string.ui_that_doesn_t_look_like_a_2))
                 else -> {
                     GistSync.save(this, t, g)
-                    toast("Saved. Syncing…")
+                    toast(getString(R.string.ui_saved_syncing))
                     GistSync.syncNow(this) { m -> toast(m); render() }
                     render()
                 }
             }
         }
-        .setNegativeButton("Cancel", null).display()
+        .setNegativeButton(getString(R.string.ui_cancel), null).display()
 }
 
 /** Settings > Look (SUITE-SPEC §8): Theme, Accent, Text size, and a pure-black block screen. Nothing else. */
@@ -155,15 +155,15 @@ internal fun MainActivity.screenAppearance(s: Settings) {
     fun put(change: android.content.SharedPreferences.Editor.() -> Unit) {
         uiPrefs().edit().apply(change).apply(); loadLook(); render(); GistSync.changed(this)
     }
-    header("Theme")
-    card().add(choiceRow("Theme", Look.themes, themeMode) { mode ->
+    header(getString(R.string.ui_theme))
+    card().add(choiceRow(getString(R.string.ui_theme), Look.themes, themeMode) { mode ->
         themeMode = mode
         scroll.setBackgroundColor(cBg)
         applyBarStyle()
         render()
         GistSync.changed(this)
     })
-    header("Accent", accentNames[accentI])
+    header(getString(R.string.ui_accent), accentNames[accentI])
     val keep = accentI
     val ac = card()
     ac.add(ChipFlow(this, dp(10), dp(10)).apply {
@@ -179,88 +179,88 @@ internal fun MainActivity.screenAppearance(s: Settings) {
             })
         }
     })
-    header("Text size")
+    header(getString(R.string.ui_text_size))
     card().add(choiceRow("Text size", Look.textSizes, uiPrefs().getInt("textSize", 1).coerceIn(0, 2)) { i -> put { putInt("textSize", i) } })
-    header("Block screen")
+    header(getString(R.string.ui_block_screen))
     card().add(switchRow("Pure black background", uiPrefs().getBoolean("pureBlack", false), "Instead of the suite's dark grey") { on -> put { putBoolean("pureBlack", on) } })
 }
 
 internal fun MainActivity.screenAi(s: Settings) {
     val now = Clock.now()
-    header("Which AI checks your apps")
+    header(getString(R.string.ui_which_ai_checks_your_apps))
     val ai = card()
     val usesLocal = s.aiProvider != AppReview.ANTHROPIC
-    ai.add(valueRow("Which AI", AppReview.providerLabel(s.aiProvider), cBlue) { askAiProvider(s) })
-    ai.add(valueRow("Anthropic API key", if (s.aiKey.isEmpty()) "Not set" else "Set", if (s.aiKey.isEmpty()) cOrange else cGreen) { askAiKey(s) })
+    ai.add(valueRow(getString(R.string.ui_which_ai), AppReview.providerLabel(s.aiProvider), cBlue) { askAiProvider(s) })
+    ai.add(valueRow(getString(R.string.ui_anthropic_api_key), if (s.aiKey.isEmpty()) getString(R.string.ui_not_set) else getString(R.string.ui_set), if (s.aiKey.isEmpty()) cOrange else cGreen) { askAiKey(s) })
     if (usesLocal) {
-        ai.add(valueRow("Local address", AppReview.localUrl(s.localAi), cSecondary) { askAiLocal(s, address = true) })
-        ai.add(valueRow("Local model", AppReview.localModel(s.localAi), cSecondary) { askAiLocal(s, address = false) })
+        ai.add(valueRow(getString(R.string.ui_local_address), AppReview.localUrl(s.localAi), cSecondary) { askAiLocal(s, address = true) })
+        ai.add(valueRow(getString(R.string.ui_local_model), AppReview.localModel(s.localAi), cSecondary) { askAiLocal(s, address = false) })
     }
-    ai.add(valueRow("Anthropic model", AppReview.modelLabel(s.aiModel), cSecondary) { askAiModel(s) })
-    ai.add(actionRow("Test the AI connection") { AppReviewer.testConnection(this); handlerPost(100) { render() }; handlerPost(2500) { render() }; handlerPost(8000) { render() }; handlerPost(30000) { render() } })
+    ai.add(valueRow(getString(R.string.ui_anthropic_model), AppReview.modelLabel(s.aiModel), cSecondary) { askAiModel(s) })
+    ai.add(actionRow(getString(R.string.ui_test_the_ai_connection)) { AppReviewer.testConnection(this); handlerPost(100) { render() }; handlerPost(2500) { render() }; handlerPost(8000) { render() }; handlerPost(30000) { render() } })
     AppReviewer.testStatus(this)?.let { t -> ai.add(rowShell().apply { addView(grow(label(t, 13f, if (t.startsWith("Test failed")) cRed else cSecondary))) }) }
     help("ai-choice")
     if (usesLocal) {
-        header("Morning reminder")
+        header(getString(R.string.ui_morning_reminder))
         val mr = card()
         mr.add(choiceRow("Tell me if it isn't running", MorningCheck.hours.map { if (it == 0) "Off" else "$it:00" }, MorningCheck.hours.indexOf(MorningCheck.hour(this)).coerceAtLeast(0)) { i -> MorningCheck.setHour(this, MorningCheck.hours[i]); render() })
-        footer("A notification around this time, once a day. Tapping it opens Termux.")
+        footer(getString(R.string.ui_a_notification_around_this_time_once))
     }
 }
 
 internal fun MainActivity.screenBackup(s: Settings) {
     val now = Clock.now()
-    header("Settings")
+    header(getString(R.string.ui_settings))
     val bk = card()
-    bk.add(actionRow("Export settings to a file") {
+    bk.add(actionRow(getString(R.string.ui_export_settings_to_a_file)) {
         startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
             .setType("application/json").putExtra(Intent.EXTRA_TITLE, "focus-filter-settings.json"), REQ_EXPORT)
     })
-    bk.add(actionRow("Import settings from a file") {
+    bk.add(actionRow(getString(R.string.ui_import_settings_from_a_file)) {
         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_IMPORT)
     })
-    bk.add(actionRow("Import focus-rules.json") {
+    bk.add(actionRow(getString(R.string.ui_import_focus_rules_json)) {
         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_RULES_IN)
     })
-    bk.add(valueRow("focus-rules gist link", if (SharedRulesSync.url(this).isEmpty()) "Not set" else "Set · tap to change or refresh", cBlue) { askRulesGist() })
-    bk.add(actionRow("Export focus-rules.json") {
-        AlertDialog.Builder(this, dialogTheme).setTitle("Export focus-rules.json")
-            .setMessage("Merge into an existing focus-rules.json (keeps the extension's and the Mac app's entries), or write a new file?")
+    bk.add(valueRow(getString(R.string.ui_focus_rules_gist_link), if (SharedRulesSync.url(this).isEmpty()) getString(R.string.ui_not_set) else getString(R.string.ui_set_tap_to_change_or_refresh), cBlue) { askRulesGist() })
+    bk.add(actionRow(getString(R.string.ui_export_focus_rules_json)) {
+        AlertDialog.Builder(this, dialogTheme).setTitle(getString(R.string.ui_export_focus_rules_json))
+            .setMessage(getString(R.string.ui_merge_into_an_existing_focus_rules))
             .setPositiveButton("Merge into a file…") { _, _ -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_RULES_MERGE) }
-            .setNeutralButton("New file") { _, _ ->
+            .setNeutralButton(getString(R.string.ui_new_file)) { _, _ ->
                 val (out, msg) = SharedRules.export(Store.get(this), null, java.time.Instant.now().toString(), rulesGeneratedBy())
                 if (out == null) toast(msg) else { pendingRulesExport = out; startRulesSave() }
             }
-            .setNegativeButton("Cancel", null).display()
+            .setNegativeButton(getString(R.string.ui_cancel), null).display()
     })
 }
 
 internal fun MainActivity.screenAdvanced(s: Settings) {
     val now = Clock.now()
-    header("Screen capture")
+    header(getString(R.string.ui_screen_capture))
     val adv = card()
     for (secs in listOf(8, 20, 40)) {
-        adv.add(actionRow("Capture next screen (${secs}s)") {
+        adv.add(actionRow(getString(R.string.ui_capture_next_screen_s, secs)) {
             val g = GuardService.instance
             if (g == null) toast("Accessibility service isn't running") else {
                 g.captureScreenIn(secs * 1000L)
-                toast("Open the app and the screen you want within $secs seconds…")
+                toast(getString(R.string.ui_open_the_app_and_the_screen, secs))
                 startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
         })
     }
-    adv.add(actionRow("Share last capture") {
+    adv.add(actionRow(getString(R.string.ui_share_last_capture)) {
         val d = Store.lastDump(this)
         if (d == null) toast("No capture yet") else
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
                 .putExtra(Intent.EXTRA_TEXT, d), "Share capture"))
     })
-    adv.add(actionRow("Copy last capture") {
+    adv.add(actionRow(getString(R.string.ui_copy_last_capture)) {
         val d = Store.lastDump(this)
         if (d == null) toast("No capture yet") else {
             (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                 .setPrimaryClip(ClipData.newPlainText("capture", d))
-            toast("Copied")
+            toast(getString(R.string.ui_copied_2))
         }
     })
     help("capture")
@@ -268,11 +268,11 @@ internal fun MainActivity.screenAdvanced(s: Settings) {
     val rs = card()
     val older = Features.blocks.filter { s.isOn(it) }
     if (older.isNotEmpty() || s.blockSchedules.isNotEmpty() || s.limits.isNotEmpty()) {
-        rs.add(valueRow("Older switches still on", "${older.size + s.blockSchedules.size + s.limits.size}", cOrange) {
+        rs.add(valueRow(getString(R.string.ui_older_switches_still_on), "${older.size + s.blockSchedules.size + s.limits.size}", cOrange) {
             val lines = RuleText.fromSettings(s).filter { it.startsWith("hide ") || it.startsWith("block ") || it.startsWith("limit ") } + s.blockSchedules.map { "schedule: $it" } + s.limits.map { (k, m) -> "limit ${limitName(k)} $m min a day" }
-            showText("Older switches still on", lines.joinToString("\n") + "\n\nThe Instagram, Snapchat and blocking-schedule screens are gone, so write what you want as rules. These older settings still apply until you turn them off.")
+            showText(getString(R.string.ui_older_switches_still_on), lines.joinToString("\n") + getString(R.string.ui_the_instagram_snapchat_and_blocking_schedule))
         })
-        rs.add(actionRow("Turn the older switches off (waits for their delays)") {
+        rs.add(actionRow(getString(R.string.ui_turn_the_older_switches_off_waits)) {
             older.forEach { Store.request(this, Change.toggle(it, false)) }
             s.blockSchedules.forEach { Store.request(this, Change.removeBlockSchedule(it)) }
             s.limits.keys.forEach { Store.request(this, Change.limit(it, 0)) }
@@ -300,9 +300,9 @@ internal fun MainActivity.searchIndex(): List<SearchHit> {
     }
     for ((key, name) in pages) {
         if (key == "rules") {
-            build(key, 0, null, "Rules · Written") { pageCommands(s) }
-            build(key, 1, null, "Rules · Downtime") { pageDowntime(s) }
-            build(key, 2, null, "Rules · Apps") { pageApps(s) }
+            build(key, 0, null, getString(R.string.ui_rules_written)) { pageCommands(s) }
+            build(key, 1, null, getString(R.string.ui_rules_downtime)) { pageDowntime(s) }
+            build(key, 2, null, getString(R.string.ui_rules_apps)) { pageApps(s) }
         } else build(key, null, null, name) {
             page = key
             buildTab(s)
@@ -329,14 +329,14 @@ internal fun MainActivity.showSearch() {
     page0.setOnApplyWindowInsetsListener { v, ins -> @Suppress("DEPRECATION") v.setPadding(0, ins.systemWindowInsetTop, 0, ins.systemWindowInsetBottom); ins }
     val et = EditText(this).apply {
         setTextColor(cLabel); setHintTextColor(cSecondary)
-        hint = "Search"
+        hint = getString(R.string.ui_search)
         textSize = 17f * textScale
         isSingleLine = true
         background = null
         imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
     }
     val clear = label("✕", 16f, cSecondary).apply {
-        setPadding(dp(12), dp(12), dp(14), dp(12)); visibility = View.GONE; contentDescription = "Clear"
+        setPadding(dp(12), dp(12), dp(14), dp(12)); visibility = View.GONE; contentDescription = getString(R.string.ui_clear)
         isClickable = true; setOnClickListener { et.setText("") }
     }
     val bar = LinearLayout(this).apply {
@@ -350,7 +350,7 @@ internal fun MainActivity.showSearch() {
             addView(et, LinearLayout.LayoutParams(0, dp(48), 1f))
             addView(clear)
         }, LinearLayout.LayoutParams(0, wrap, 1f))
-        addView(label("Cancel", 16f, cBlue).apply { setPadding(dp(12), dp(12), dp(10), dp(12)); isClickable = true; setOnClickListener { dlg.dismiss() } })
+        addView(label(getString(R.string.ui_cancel), 16f, cBlue).apply { setPadding(dp(12), dp(12), dp(10), dp(12)); isClickable = true; setOnClickListener { dlg.dismiss() } })
     }
     val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(24)) }
     page0.addView(bar)
@@ -381,7 +381,7 @@ internal fun MainActivity.showSearch() {
         clear.visibility = if (q.isEmpty()) View.GONE else View.VISIBLE
         val words = q.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (words.isEmpty()) {
-            heading("Go to")
+            heading(getString(R.string.ui_go_to))
             val c = box()
             for ((title, id) in listOf("Downtime schedules" to "schedule", "App review" to "review", "Delays" to "delays",
                     "Health checks" to "health", "AI model and key" to "ai", "Look" to "appearance", "Backup and sharing" to "backup"))
@@ -390,7 +390,7 @@ internal fun MainActivity.showSearch() {
         }
         val hits = index.filter { h -> val hay = (h.place + " " + h.text).lowercase(); words.all { it in hay } }
             .distinctBy { it.place + "|" + it.text }.take(30)
-        if (hits.isEmpty()) results.addView(label("Nothing found for “$q”", 15f, cSecondary).apply { gravity = Gravity.CENTER; setPadding(dp(22), dp(40), dp(22), dp(12)) })
+        if (hits.isEmpty()) results.addView(label(getString(R.string.ui_nothing_found_for, q), 15f, cSecondary).apply { gravity = Gravity.CENTER; setPadding(dp(22), dp(40), dp(22), dp(12)) })
         for ((place, group) in hits.groupBy { it.place }) {
             heading(place)
             val c = box()
@@ -429,18 +429,18 @@ internal fun MainActivity.backupDone(): Boolean = backupTicks().size >= backupIt
 internal fun MainActivity.showBackupCheck(then: (() -> Unit)? = null) {
     val ticked = BooleanArray(backupItems.size) { backupTicks().contains(it.toString()) }
     AlertDialog.Builder(this, dialogTheme)
-        .setTitle("Save your data first")
+        .setTitle(getString(R.string.ui_save_your_data_first))
         .setMultiChoiceItems(backupItems.toTypedArray(), ticked) { _, i, on -> ticked[i] = on }
-        .setPositiveButton("Save ticks") { _, _ ->
+        .setPositiveButton(getString(R.string.ui_save_ticks)) { _, _ ->
             val set = HashSet<String>(); for (i in ticked.indices) if (ticked[i]) set.add(i.toString())
             getSharedPreferences("ui", Context.MODE_PRIVATE).edit().putStringSet("backupTicks", set).apply()
-            toast(if (set.size >= backupItems.size) "All ticked. You can remove the accounts." else "${set.size} of ${backupItems.size} ticked")
+            toast(if (set.size >= backupItems.size) getString(R.string.ui_all_ticked_you_can_remove_the) else getString(R.string.ui_of_ticked, (set.size), (backupItems.size)))
             render(); then?.invoke()
         }
-        .setNeutralButton("Open Takeout") { _, _ ->
+        .setNeutralButton(getString(R.string.ui_open_takeout)) { _, _ ->
             try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://takeout.google.com"))) } catch (e: Exception) { toast("Go to takeout.google.com in a browser.") }
         }
-        .setNegativeButton("Close", null)
+        .setNegativeButton(getString(R.string.ui_close), null)
         .display()
 }
 
@@ -452,23 +452,23 @@ internal fun MainActivity.askAiKey(s: Settings) {
         setPadding(dp(24), dp(14), dp(24), dp(14))
     }
     AlertDialog.Builder(this, dialogTheme)
-        .setTitle("Anthropic API key")
-        .setMessage("Stored only on this phone and sent only to Anthropic. Replacing it applies at once; removing it waits for the delay. Leave empty to remove.")
+        .setTitle(getString(R.string.ui_anthropic_api_key))
+        .setMessage(getString(R.string.ui_stored_only_on_this_phone_and))
         .setView(et)
         .setPositiveButton("Save") { _, _ -> go(Change.aiKey(et.text.toString().trim())) }
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .display()
 }
 
 internal fun MainActivity.askAiProvider(s: Settings) {
     val opts = AppReview.providers
     AlertDialog.Builder(this, dialogTheme)
-        .setTitle("Which AI checks your apps")
+        .setTitle(getString(R.string.ui_which_ai_checks_your_apps))
         .setSingleChoiceItems(opts.map { it.second }.toTypedArray(), opts.indexOfFirst { it.first == s.aiProvider }.coerceAtLeast(0)) { d, idx ->
             d.dismiss()
             go(Change.aiProvider(opts[idx].first))
         }
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .display()
 }
 
@@ -483,27 +483,27 @@ internal fun MainActivity.askAiLocal(s: Settings, address: Boolean) {
         setPadding(dp(22), dp(12), dp(22), dp(12))
     }
     AlertDialog.Builder(this, dialogTheme)
-        .setTitle(if (address) "Local address" else "Local model")
-        .setMessage(if (address) "The chat server on this phone, such as Ollama in Termux. Only this phone's own address works." else "The model's name, as the server knows it.")
+        .setTitle(if (address) getString(R.string.ui_local_address) else getString(R.string.ui_local_model))
+        .setMessage(if (address) getString(R.string.ui_the_chat_server_on_this_phone) else getString(R.string.ui_the_model_s_name_as_the))
         .setView(et)
-        .setPositiveButton("Save") { _, _ ->
+        .setPositiveButton(getString(R.string.ui_save)) { _, _ ->
             val v = et.text.toString().trim()
             val next = if (address) v.ifEmpty { AppReview.DEFAULT_LOCAL_URL } + " " + model else url + " " + v.ifEmpty { AppReview.DEFAULT_LOCAL_MODEL }
             go(Change.aiLocal(next))
         }
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .display()
 }
 
 internal fun MainActivity.askAiModel(s: Settings) {
     val opts = AppReview.models
     AlertDialog.Builder(this, dialogTheme)
-        .setTitle("Anthropic model")
+        .setTitle(getString(R.string.ui_anthropic_model))
         .setSingleChoiceItems(opts.map { it.name + "\n" + it.blurb }.toTypedArray(), AppReview.tier(s.aiModel).coerceAtLeast(0)) { d, idx ->
             d.dismiss()
             go(Change.aiModel(opts[idx].id))
         }
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .display()
 }
 
@@ -517,12 +517,12 @@ internal fun MainActivity.askAiRules(s: Settings) {
         setPadding(dp(24), dp(14), dp(24), dp(14))
     }
     AlertDialog.Builder(this, dialogTheme)
-        .setTitle("What counts as appropriate")
-        .setMessage("Written in your own words. Changing it waits for the delay.")
+        .setTitle(getString(R.string.ui_what_counts_as_appropriate))
+        .setMessage(getString(R.string.ui_written_in_your_own_words_changing))
         .setView(et)
         .setPositiveButton("Save") { _, _ -> go(Change.aiRules(et.text.toString().trim())) }
         .setNeutralButton("Reset") { _, _ -> go(Change.aiRules(AppReview.DEFAULT_RULES)) }
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(getString(R.string.ui_cancel), null)
         .display()
 }
 
@@ -541,17 +541,17 @@ internal fun MainActivity.showRulesPlan(plan: SharedRules.Plan) {
     val cs = SharedRules.changes(s, plan, prevText.split('\n').filter { it.isNotBlank() }.toSet())
     val adds = cs.filter { it.kind == Change.RULE_ADD }; val rems = cs.filter { it.kind == Change.RULE_REMOVE }
     val sb = StringBuilder()
-    if (cs.isEmpty()) sb.append("Nothing to change: everything usable in this file is already here.")
+    if (cs.isEmpty()) sb.append(getString(R.string.ui_nothing_to_change_everything_usable_in))
     else {
         sb.append("Adds ${adds.size} line" + (if (adds.size == 1) "" else "s") + " (instant):\n").append(adds.joinToString("\n") { "  " + it.value })
         if (rems.isNotEmpty()) sb.append("\n\nRemoves ${rems.size} line" + (if (rems.size == 1) "" else "s") + " an earlier import added and the file no longer has (each waits the normal delay):\n").append(rems.joinToString("\n") { "  " + it.value })
     }
-    if (plan.skipped.isNotEmpty()) sb.append("\n\nSkipped ${plan.skipped.size}:\n").append(plan.skipped.take(8).joinToString("\n") { "  " + it }).append(if (plan.skipped.size > 8) "\n  …and ${plan.skipped.size - 8} more" else "")
-    val b = AlertDialog.Builder(this, dialogTheme).setTitle("Read focus-rules").setMessage(sb.toString()).setNegativeButton("Cancel", null)
-    if (cs.isNotEmpty()) b.setPositiveButton("Apply") { _, _ ->
+    if (plan.skipped.isNotEmpty()) sb.append(getString(R.string.ui_skipped, (plan.skipped.size))).append(plan.skipped.take(8).joinToString("\n") { "  " + it }).append(if (plan.skipped.size > 8) getString(R.string.ui_and_more, (plan.skipped.size - 8)) else "")
+    val b = AlertDialog.Builder(this, dialogTheme).setTitle(getString(R.string.ui_read_focus_rules)).setMessage(sb.toString()).setNegativeButton(getString(R.string.ui_cancel), null)
+    if (cs.isNotEmpty()) b.setPositiveButton(getString(R.string.ui_apply)) { _, _ ->
         gated(cs) {
             val r = SharedRulesSync.apply(this, plan)
-            toast("${r.applied} applied, ${r.queued} waiting" + (if (r.refused > 0) ", ${r.refused} refused" else ""))
+            toast(getString(R.string.ui_applied_waiting, (r.applied), (r.queued)) + (if (r.refused > 0) getString(R.string.ui_refused, (r.refused)) else ""))
             render()
         }
     }
@@ -564,18 +564,18 @@ internal fun MainActivity.askRulesGist() {
         setText(SharedRulesSync.url(this@askRulesGist)); setSingleLine(true)
         setPadding(dp(24), dp(14), dp(24), dp(14))
     }
-    AlertDialog.Builder(this, dialogTheme).setTitle("focus-rules gist link")
-        .setMessage("Paste the raw link of focus-rules.json from your gist. It is re-read every few hours; anything it would loosen waits the usual delay. Only https links to gist.githubusercontent.com or raw.githubusercontent.com are accepted.")
+    AlertDialog.Builder(this, dialogTheme).setTitle(getString(R.string.ui_focus_rules_gist_link))
+        .setMessage(getString(R.string.ui_paste_the_raw_link_of_focus))
         .setView(et)
-        .setPositiveButton("Save and read now") { _, _ ->
+        .setPositiveButton(getString(R.string.ui_save_and_read_now)) { _, _ ->
             val u = et.text.toString().trim()
             if (u.isEmpty()) { SharedRulesSync.setUrl(this, ""); render(); return@setPositiveButton }
-            if (!SharedRulesSync.validUrl(u)) { toast("That isn't a raw gist link."); return@setPositiveButton }
+            if (!SharedRulesSync.validUrl(u)) { toast(getString(R.string.ui_that_isn_t_a_raw_gist)); return@setPositiveButton }
             SharedRulesSync.setUrl(this, u)
-            toast("Fetching…")
+            toast(getString(R.string.ui_fetching))
             SharedRulesSync.fetch(u) { text, err -> handler.post { if (text == null) toast(err ?: "Failed") else showRulesPlan(SharedRules.parse(text)) } }
         }
-        .setNegativeButton("Cancel", null).display()
+        .setNegativeButton(getString(R.string.ui_cancel), null).display()
 }
 
 internal class SearchHit(val tab: String, val rules: Int?, val screen: String?, val place: String, val text: String)
